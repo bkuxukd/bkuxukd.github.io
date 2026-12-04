@@ -1,0 +1,66 @@
+{
+  "kpi": {
+    "conversion": {
+      "label": "转化率",
+      "period": "近 7 天 ▾",
+      "value": "75%",
+      "sub": "Conversion rate",
+      "progress": 7
+    },
+    "revenue": {
+      "label": "收益",
+      "period": "近 7 天 ▾",
+      "value": "$4,300",
+      "trend": "8%",
+      "trendType": "up",
+      "sub": "Revenue",
+      "spark": [12, 18, 14, 22, 19, 28, 24, 32]
+    },
+    "clients": {
+      "label": "新客户",
+      "period": "近 7 天 ▾",
+      "value": "6,782",
+      "trend": "0%",
+      "trendType": "flat",
+      "sub": "New clients",
+      "spark": [20, 16, 22, 18, 24, 19, 21]
+    },
+    "active": {
+      "label": "活跃用户",
+      "period": "近 7 天 ▾",
+      "value": "2,986",
+      "trend": "4%",
+      "trendType": "up",
+      "sub": "Active users",
+      "spark": [6, 9, 7, 11, 8, 13, 10, 14],
+      "sparkType": "bar"
+    }
+  },
+  "traffic": {
+    "labels": ["24 Jun", "Jul 20", "08 Jul", "16 Jul", "24 Jul"],
+    "series": [
+      { "label": "直接访问", "data": [5, 12, 20, 35, 45], "color": "#206bc4" },
+      { "label": "引荐", "data": [4, 6, 9, 15, 20], "color": "#4299e1" },
+      { "label": "社媒", "data": [3, 4, 6, 8, 10], "color": "#2fb344" }
+    ]
+  },
+  "activity": {
+    "ring": { "percent": 68, "title": "今日收益：$4,262.40", "trend": "↗ 较昨日 +5%" },
+    "line": {
+      "labels": ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+      "data": [12, 18, 14, 22, 19, 28, 34]
+    }
+  },
+  "quiz": {
+    "title": "题库答题正确率",
+    "type": "bar",
+    "labels": ["单选题", "多选题", "判断题", "测试题"],
+    "datasets": [{ "label": "正确率%", "data": [99, 72, 91, 80], "backgroundColor": "#206bc4" }]
+  },
+  "category": {
+    "title": "项目分类占比",
+    "type": "doughnut",
+    "labels": ["Python工具", "网页应用", "小工具", "大工具"],
+    "datasets": [{ "data": [4, 2, 3, 4], "backgroundColor": ["#206bc4", "#4299e1", "#7cc2f1", "#1a4e71"] }]
+  }
+}

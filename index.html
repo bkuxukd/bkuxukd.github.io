@@ -4,30 +4,80 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <title>Info | bxd.info</title>
-    <link rel="stylesheet" href="./pico.min.css">
+    <title>bxd.info</title>
+    <link rel="stylesheet" href="pico.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script>
+    (function () {
+        var saved = localStorage.getItem('theme');
+        var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+    })();
+    </script>
 </head>
 <body class="container">
+
     <header>
         <nav>
             <ul>
-                <li><strong>Info</strong></li>
+                <li>
+                    <img id="siteLogo" class="brand-logo" alt="bxd.info">
+                </li>
             </ul>
             <ul>
-                <li><a href="index.html" aria-current="page">首页</a></li>
-                <li><a href="about.html">关于</a></li>
-                <li><a href="notes.html">笔记</a></li>
+                <li><a href="index.html" aria-current="page">Home</a></li>
+                <li><a href="notes.html">Notes</a></li>
+                <li>
+                    <span id="themeBtn" tabindex="0" aria-label="切换明暗主题">
+                        <span id="themeIcon"></span>
+                    </span>
+                </li>
             </ul>
         </nav>
     </header>
 
-    <main>
-        <h2>信息站点</h2>
-        <p>用于存放个人记录、文档、资料索引。</p>
+    <main class="hero">
+        <h1><span class="gradient">Minimal Site</span></h1>
+        <h2>for bxd.info</h2>
+        <p class="lead">简洁轻量的个人站点，使用语义化 HTML + Pico CSS，开箱即用，明暗双主题自动适配。</p>
+        <p class="tagline">Write HTML, Add Pico CSS, and Voilà!</p>
+        <div class="hero-actions">
+            <a href="notes.html" role="button">Get Started ›</a>
+        </div>
     </main>
 
     <footer>
-        <small>© bxd.info</small>
+        <small>© 2026 bxd.info</small>
     </footer>
+
+    <script>
+    var btn = document.getElementById('themeBtn');
+    var icon = document.getElementById('themeIcon');
+    var logo = document.getElementById('siteLogo');
+    var html = document.documentElement;
+
+    var moonSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    var sunSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+
+    function currentTheme() {
+        return html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function updateUI() {
+        var dark = currentTheme() === 'dark';
+        icon.innerHTML = dark ? sunSVG : moonSVG;
+        logo.src = dark ? 'assets/logo-dark.png' : 'assets/logo-light.png';
+    }
+
+    btn.addEventListener('click', function () {
+        var next = currentTheme() === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        updateUI();
+    });
+
+    updateUI();
+    </script>
+
 </body>
 </html>

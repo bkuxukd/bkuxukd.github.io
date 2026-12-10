@@ -1,33 +1,92 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="light dark">
-    <title>笔记 | bxd.info</title>
-    <link rel="stylesheet" href="./pico.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>笔记管理 | bxd-notes</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
 </head>
-<body class="container">
-    <header>
-        <nav>
-            <ul>
-                <li><strong>Info</strong></li>
-            </ul>
-            <ul>
-                <li><a href="index.html">首页</a></li>
-                <li><a href="about.html">关于</a></li>
-                <li><a href="notes.html" aria-current="page">笔记</a></li>
-            </ul>
-        </nav>
-    </header>
+<body>
+  <main class="container">
+    <h1>笔记管理面板</h1>
+    <hr>
+    <section>
+      <h2>新建笔记</h2>
+      <form id="noteForm">
+        <label>标题
+          <input type="text" id="title" placeholder="笔记标题" required>
+        </label>
+        <label>内容
+          <textarea id="content" rows="5" placeholder="在这里写内容"></textarea>
+        </label>
+        <label>
+          <input type="checkbox" id="isPublic"> 公开笔记（可对外查看）
+        </label>
+        <button type="submit">保存笔记</button>
+      </form>
+    </section>
 
-    <main>
-        <h2>笔记索引</h2>
-        <p>这里用来放置各类文档、资料链接与文字记录。</p>
-    </main>
+    <section>
+      <h2>笔记列表</h2>
+      <div id="noteList"></div>
+    </section>
+  </main>
 
-    <footer>
-        <small>© bxd.info</small>
-    </footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ugvszzraxmsiehoyaeaj.supabase.co";
+const SUPABASE_PUBLISH_KEY = "sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H";
+// 变量改名，避开window.supabase冲突
+const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISH_KEY);
+
+async function loadNotes() {
+  const {data, error} = await sbClient
+    .from('notes')
+    .select('*')
+    .order('created_at', {desc:true});
+  if(error) {
+    console.error(error);
+    return;
+  }
+  const wrap = document.getElementById("noteList");
+  wrap.innerHTML = "";
+  data.forEach(item=>{
+    wrap.innerHTML += `
+    <article>
+      <h3>${item.title}</h3>
+      <p>${item.content || ""}</p>
+      <small>${item.is_public ? "公开" : "私有"} | ${new Date(item.created_at).toLocaleString()}</small>
+      <br>
+      <button onclick="delNote('${item.id}')" class="outline secondary">删除</button>
+    </article>
+    `
+  })
+}
+
+document.getElementById("noteForm").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const title = document.getElementById("title").value;
+  const content = document.getElementById("content").value;
+  const isPublic = document.getElementById("isPublic").checked;
+
+  const {error} = await sbClient.from("notes").insert([
+    {title, content, is_public: isPublic}
+  ])
+  if(error) alert(error.message);
+  else {
+    document.getElementById("noteForm").reset();
+    loadNotes();
+  }
+})
+
+async function delNote(id){
+  if(!confirm("确认删除？")) return;
+  const {error} = await sbClient.from("notes").delete().eq("id", id);
+  if(error) alert(error.message);
+  loadNotes();
+}
+
+loadNotes();
+</script>
 </body>
 </html>

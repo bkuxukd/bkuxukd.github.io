@@ -1,92 +1,149 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>笔记管理 | bxd-notes</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>Notes · bxd.info</title>
+    <link rel="stylesheet" href="pico.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script>
+    (function () {
+        var saved = localStorage.getItem('theme');
+        var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+    })();
+    </script>
 </head>
-<body>
-  <main class="container">
-    <h1>笔记管理面板</h1>
-    <hr>
-    <section>
-      <h2>新建笔记</h2>
-      <form id="noteForm">
-        <label>标题
-          <input type="text" id="title" placeholder="笔记标题" required>
-        </label>
-        <label>内容
-          <textarea id="content" rows="5" placeholder="在这里写内容"></textarea>
-        </label>
-        <label>
-          <input type="checkbox" id="isPublic"> 公开笔记（可对外查看）
-        </label>
-        <button type="submit">保存笔记</button>
-      </form>
-    </section>
+<body class="container">
 
-    <section>
-      <h2>笔记列表</h2>
-      <div id="noteList"></div>
-    </section>
-  </main>
+    <header>
+        <nav>
+            <ul>
+                <li>
+                    <img id="siteLogo" class="brand-logo" alt="bxd.info">
+                </li>
+            </ul>
+            <ul>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="notes.html" aria-current="page">Notes</a></li>
+                <li>
+                    <span id="themeBtn" tabindex="0" aria-label="切换明暗主题">
+                        <span id="themeIcon"></span>
+                    </span>
+                </li>
+            </ul>
+        </nav>
+    </header>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-const SUPABASE_URL = "https://ugvszzraxmsiehoyaeaj.supabase.co";
-const SUPABASE_PUBLISH_KEY = "sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H";
-// 变量改名，避开window.supabase冲突
-const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISH_KEY);
+    <main class="page">
+        <section>
+            <hgroup>
+                <h2>Notes</h2>
+                <p>按时间倒序排列的公开笔记，数据来自 Supabase 云端数据库。本页面为只读浏览，内容发布请前往管理员后台。</p>
+            </hgroup>
+        </section>
 
-async function loadNotes() {
-  const {data, error} = await sbClient
-    .from('notes')
-    .select('*')
-    .order('created_at', {desc:true});
-  if(error) {
-    console.error(error);
-    return;
-  }
-  const wrap = document.getElementById("noteList");
-  wrap.innerHTML = "";
-  data.forEach(item=>{
-    wrap.innerHTML += `
-    <article>
-      <h3>${item.title}</h3>
-      <p>${item.content || ""}</p>
-      <small>${item.is_public ? "公开" : "私有"} | ${new Date(item.created_at).toLocaleString()}</small>
-      <br>
-      <button onclick="delNote('${item.id}')" class="outline secondary">删除</button>
-    </article>
-    `
-  })
-}
+        <section>
+            <div id="noteList" aria-live="polite"></div>
+        </section>
+    </main>
 
-document.getElementById("noteForm").addEventListener("submit", async (e)=>{
-  e.preventDefault();
-  const title = document.getElementById("title").value;
-  const content = document.getElementById("content").value;
-  const isPublic = document.getElementById("isPublic").checked;
+    <footer>
+        <small>© 2026 bxd.info · 基于 Pico CSS</small>
+    </footer>
 
-  const {error} = await sbClient.from("notes").insert([
-    {title, content, is_public: isPublic}
-  ])
-  if(error) alert(error.message);
-  else {
-    document.getElementById("noteForm").reset();
+    <!-- Supabase JS SDK（jsDelivr CDN） -->
+    <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script>
+    // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
+    var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
+    var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
+    var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    var noteList = document.getElementById('noteList');
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function formatTime(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        return d.toLocaleString();
+    }
+
+    function renderNotes(notes) {
+        noteList.innerHTML = '';
+        if (!notes || notes.length === 0) {
+            noteList.innerHTML = '<article><p>还没有公开笔记。</p></article>';
+            return;
+        }
+        notes.forEach(function (note) {
+            var article = document.createElement('article');
+
+            var h3 = document.createElement('h3');
+            h3.textContent = note.title;
+            article.appendChild(h3);
+
+            var time = document.createElement('p');
+            time.className = 'note-time';
+            time.textContent = formatTime(note.created_at);
+            article.appendChild(time);
+
+            var body = document.createElement('p');
+            body.className = 'note-body';
+            body.textContent = note.content || '';
+            article.appendChild(body);
+
+            noteList.appendChild(article);
+        });
+    }
+
+    async function loadNotes() {
+        var { data, error } = await supabase
+            .from('notes')
+            .select('id, title, content, is_public, created_at')
+            .eq('is_public', true)
+            .order('created_at', { ascending: false });
+        if (error) {
+            noteList.innerHTML = '<article><p>加载笔记失败：' + escapeHtml(error.message) + '</p></article>';
+            return;
+        }
+        renderNotes(data);
+    }
+
+    // ===== 主题与 Logo（与首页一致） =====
+    var btn = document.getElementById('themeBtn');
+    var icon = document.getElementById('themeIcon');
+    var logo = document.getElementById('siteLogo');
+    var html = document.documentElement;
+
+    var moonSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    var sunSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+
+    function currentTheme() {
+        return html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function updateUI() {
+        var dark = currentTheme() === 'dark';
+        icon.innerHTML = dark ? sunSVG : moonSVG;
+        logo.src = dark ? 'assets/logo-dark.png' : 'assets/logo-light.png';
+    }
+
+    btn.addEventListener('click', function () {
+        var next = currentTheme() === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        updateUI();
+    });
+
+    updateUI();
     loadNotes();
-  }
-})
+    </script>
 
-async function delNote(id){
-  if(!confirm("确认删除？")) return;
-  const {error} = await sbClient.from("notes").delete().eq("id", id);
-  if(error) alert(error.message);
-  loadNotes();
-}
-
-loadNotes();
-</script>
 </body>
 </html>

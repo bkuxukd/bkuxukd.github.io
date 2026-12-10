@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>Admin · bxd.info</title>
+    <link rel="stylesheet" href="pico.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script>
+    (function () {
+        var saved = localStorage.getItem('theme');
+        var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+    })();
+    </script>
+</head>
+<body class="container">
+
+    <header>
+        <nav>
+            <ul>
+                <li>
+                    <img id="siteLogo" class="brand-logo" alt="bxd.info">
+                </li>
+            </ul>
+            <ul>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="notes.html">Notes</a></li>
+                <li>
+                    <span id="themeBtn" tabindex="0" aria-label="切换明暗主题">
+                        <span id="themeIcon"></span>
+                    </span>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="page">
+
+        <!-- ===== 未登录：登录表单 ===== -->
+        <section id="authArea">
+            <hgroup>
+                <h2>管理员登录</h2>
+                <p>仅登录后的管理员可以发布、编辑或删除笔记。</p>
+            </hgroup>
+            <form id="loginForm">
+                <label for="loginEmail">邮箱</label>
+                <input type="email" id="loginEmail" name="email" placeholder="you@example.com" required>
+
+                <label for="loginPwd">密码</label>
+                <input type="password" id="loginPwd" name="password" placeholder="登录密码" required>
+
+                <button type="submit">登录</button>
+            </form>
+        </section>
+
+        <!-- ===== 已登录：管理面板 ===== -->
+        <section id="adminPanel" style="display:none;">
+            <div class="admin-head">
+                <h2>笔记录入后台</h2>
+                <button type="button" id="logoutBtn" class="outline">登出</button>
+            </div>
+
+            <form id="noteForm">
+                <input type="hidden" id="noteId" value="">
+
+                <label for="noteTitle">标题</label>
+                <input type="text" id="noteTitle" name="title" placeholder="笔记标题" required>
+
+                <label for="noteContent">内容</label>
+                <textarea id="noteContent" name="content" rows="6" placeholder="在这里写内容"></textarea>
+
+                <label>
+                    <input type="checkbox" id="isPublic" name="is_public" checked>
+                    作为公开笔记发布（关闭后不在 Notes 页面显示）
+                </label>
+
+                <div class="form-actions">
+                    <button type="submit" id="submitBtn">保存笔记</button>
+                    <button type="button" id="cancelEditBtn" class="outline" style="display:none;">取消编辑</button>
+                </div>
+            </form>
+
+            <section>
+                <h3>全部笔记</h3>
+                <div id="noteListAdmin" aria-live="polite"></div>
+            </section>
+        </section>
+
+    </main>
+
+    <footer>
+        <small>© 2026 bxd.info · Admin</small>
+    </footer>
+
+    <!-- Supabase JS SDK（jsDelivr CDN） -->
+    <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script>
+    // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
+    var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
+    var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
+    var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    var authArea = document.getElementById('authArea');
+    var adminPanel = document.getElementById('adminPanel');
+    var loginForm = document.getElementById('loginForm');
+    var noteForm = document.getElementById('noteForm');
+    var noteListAdmin = document.getElementById('noteListAdmin');
+    var noteId = document.getElementById('noteId');
+    var noteTitle = document.getElementById('noteTitle');
+    var noteContent = document.getElementById('noteContent');
+    var isPublic = document.getElementById('isPublic');
+    var submitBtn = document.getElementById('submitBtn');
+    var cancelEditBtn = document.getElementById('cancelEditBtn');
+    var logoutBtn = document.getElementById('logoutBtn');
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function formatTime(iso) {
+        if (!iso) return '';
+        return new Date(iso).toLocaleString();
+    }
+
+    // ===== 登录状态 =====
+    function showAdmin() {
+        authArea.style.display = 'none';
+        adminPanel.style.display = 'block';
+        loadAdminNotes();
+    }
+
+    function showLogin() {
+        adminPanel.style.display = 'none';
+        authArea.style.display = 'block';
+        noteForm.reset();
+        resetEditState();
+    }
+
+    async function checkSession() {
+        var { data } = await supabase.auth.getUser();
+        if (data && data.user) showAdmin();
+        else showLogin();
+    }
+
+    loginForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var email = document.getElementById('loginEmail').value.trim();
+        var password = document.getElementById('loginPwd').value;
+        var { error } = await supabase.auth.signInWithPassword({ email: email, password: password });
+        if (error) {
+            alert('登录失败：' + error.message);
+            return;
+        }
+        showAdmin();
+    });
+
+    logoutBtn.addEventListener('click', async function () {
+        await supabase.auth.signOut();
+        showLogin();
+    });
+
+    // ===== 表单：新增 / 编辑 =====
+    function resetEditState() {
+        noteId.value = '';
+        submitBtn.textContent = '保存笔记';
+        cancelEditBtn.style.display = 'none';
+    }
+
+    noteForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var title = noteTitle.value.trim();
+        var content = noteContent.value.trim();
+        if (!title) return alert('标题不能为空');
+        var payload = { title: title, content: content, is_public: isPublic.checked };
+
+        var editingId = noteId.value;
+        var error;
+        if (editingId) {
+            ({ error } = await supabase.from('notes').update(payload).eq('id', editingId));
+        } else {
+            ({ error } = await supabase.from('notes').insert([payload]));
+        }
+
+        if (error) {
+            alert('保存失败：' + error.message);
+            return;
+        }
+        noteForm.reset();
+        isPublic.checked = true;
+        resetEditState();
+        loadAdminNotes();
+    });
+
+    cancelEditBtn.addEventListener('click', function () {
+        noteForm.reset();
+        isPublic.checked = true;
+        resetEditState();
+    });
+
+    function startEdit(note) {
+        noteId.value = note.id;
+        noteTitle.value = note.title;
+        noteContent.value = note.content || '';
+        isPublic.checked = note.is_public !== false;
+        submitBtn.textContent = '更新笔记';
+        cancelEditBtn.style.display = 'inline-block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ===== 列表：编辑 / 删除 =====
+    async function loadAdminNotes() {
+        var { data, error } = await supabase
+            .from('notes')
+            .select('id, title, content, is_public, created_at')
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            noteListAdmin.innerHTML = '<article><p>加载失败：' + escapeHtml(error.message) + '</p></article>';
+            return;
+        }
+
+        noteListAdmin.innerHTML = '';
+        if (!data || data.length === 0) {
+            noteListAdmin.innerHTML = '<article><p>还没有笔记。</p></article>';
+            return;
+        }
+
+        data.forEach(function (note) {
+            var article = document.createElement('article');
+
+            var h3 = document.createElement('h3');
+            h3.textContent = note.title;
+            article.appendChild(h3);
+
+            var time = document.createElement('p');
+            time.className = 'note-time';
+            var flag = note.is_public ? '公开' : '私有';
+            time.textContent = formatTime(note.created_at) + ' · ' + flag;
+            article.appendChild(time);
+
+            var body = document.createElement('p');
+            body.className = 'note-body';
+            body.textContent = note.content || '';
+            article.appendChild(body);
+
+            var actions = document.createElement('p');
+            actions.className = 'admin-actions';
+
+            var editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'outline';
+            editBtn.textContent = '编辑';
+            editBtn.addEventListener('click', function () { startEdit(note); });
+
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'outline';
+            delBtn.textContent = '删除';
+            delBtn.addEventListener('click', function () {
+                if (confirm('确认删除这条笔记？')) deleteNote(note.id);
+            });
+
+            actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
+            article.appendChild(actions);
+
+            noteListAdmin.appendChild(article);
+        });
+    }
+
+    async function deleteNote(id) {
+        var { error } = await supabase.from('notes').delete().eq('id', id);
+        if (error) {
+            alert('删除失败：' + error.message);
+            return;
+        }
+        if (noteId.value === id) resetEditState();
+        loadAdminNotes();
+    }
+
+    // ===== 主题与 Logo（与首页一致） =====
+    var btn = document.getElementById('themeBtn');
+    var icon = document.getElementById('themeIcon');
+    var logo = document.getElementById('siteLogo');
+    var html = document.documentElement;
+
+    var moonSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    var sunSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+
+    function currentTheme() {
+        return html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function updateUI() {
+        var dark = currentTheme() === 'dark';
+        icon.innerHTML = dark ? sunSVG : moonSVG;
+        logo.src = dark ? 'assets/logo-dark.png' : 'assets/logo-light.png';
+    }
+
+    btn.addEventListener('click', function () {
+        var next = currentTheme() === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        updateUI();
+    });
+
+    // 登录状态变化时同步界面
+    supabase.auth.onAuthStateChange(function (_event, session) {
+        if (session && session.user) showAdmin();
+        else showLogin();
+    });
+
+    updateUI();
+    checkSession();
+    </script>
+
+    <style>
+    .admin-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .form-actions {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        margin-top: 0.5rem;
+    }
+    .admin-actions {
+        display: flex;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+    }
+    </style>
+</body>
+</html>

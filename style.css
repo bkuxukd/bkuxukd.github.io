@@ -2,6 +2,7 @@
 
 :root {
   --hero-title-size: 2.75rem;
+  --note-scale: 1;
 }
 
 @media (min-width: 768px) {
@@ -215,6 +216,15 @@ article .note-body {
 }
 
 /* ===== 笔记分类：筛选器（小胶囊，与卡片标签同款） ===== */
+/* 分类筛选 + 字号调节 同处一行 */
+.notes-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 .cat-filter {
   display: flex;
   flex-wrap: wrap;
@@ -299,6 +309,68 @@ article .note-body {
   font-size: 0.7rem;
   opacity: 0.7;
   margin-left: 0.1rem;
+}
+
+/* ===== 字号调节按钮 ===== */
+.note-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.note-tools-label {
+  font-size: 0.72rem;
+  color: var(--pico-muted-color);
+  margin-right: 0.1rem;
+}
+
+.note-tools .font-btn {
+  width: 2rem;
+  margin: 0;
+  padding: 2px 0;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 999px;
+  border: 1px solid var(--pico-border-color);
+  background: transparent;
+  color: var(--pico-muted-color);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.note-tools .font-btn:hover:not(:disabled) {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+  background: transparent;
+}
+
+.note-tools .font-btn:focus,
+.note-tools .font-btn:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
+}
+
+.note-tools .font-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ===== 卡片文字跟随字号变量 ===== */
+article h3 {
+  font-size: calc(1.17rem * var(--note-scale));
+}
+
+article .note-time {
+  font-size: calc(0.9rem * var(--note-scale));
+}
+
+article .note-body {
+  font-size: calc(1rem * var(--note-scale));
+  line-height: 1.7;
 }
 
 /* ===== 笔记分类：标签 ===== */

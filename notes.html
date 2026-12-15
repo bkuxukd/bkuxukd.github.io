@@ -39,7 +39,14 @@
     <main class="page">
 
         <section>
-            <div id="catFilter" class="cat-filter" aria-label="按分类筛选笔记"></div>
+            <div class="notes-toolbar">
+                <div id="catFilter" class="cat-filter" aria-label="按分类筛选笔记"></div>
+                <div class="note-tools" aria-label="调整正文字号">
+                    <span class="note-tools-label">字号</span>
+                    <button type="button" id="fontMinus" class="font-btn" aria-label="缩小文字">A−</button>
+                    <button type="button" id="fontPlus" class="font-btn" aria-label="放大文字">A＋</button>
+                </div>
+            </div>
         </section>
 
         <section>
@@ -215,6 +222,33 @@
         renderNotes();
     });
 
+    // ===== 正文字号调节（A− / A＋，记忆到本地） =====
+    var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
+    var FONT_KEY = 'noteFontScale';
+    var fontMinus = document.getElementById('fontMinus');
+    var fontPlus = document.getElementById('fontPlus');
+    var fontIndex = 1;
+
+    function loadFontScale() {
+        var saved = parseFloat(localStorage.getItem(FONT_KEY));
+        var idx = FONT_SCALES.indexOf(saved);
+        fontIndex = idx >= 0 ? idx : 1;
+    }
+
+    function applyFontScale() {
+        document.documentElement.style.setProperty('--note-scale', FONT_SCALES[fontIndex]);
+        localStorage.setItem(FONT_KEY, FONT_SCALES[fontIndex]);
+        fontMinus.disabled = fontIndex === 0;
+        fontPlus.disabled = fontIndex === FONT_SCALES.length - 1;
+    }
+
+    fontMinus.addEventListener('click', function () {
+        if (fontIndex > 0) { fontIndex--; applyFontScale(); }
+    });
+    fontPlus.addEventListener('click', function () {
+        if (fontIndex < FONT_SCALES.length - 1) { fontIndex++; applyFontScale(); }
+    });
+
     // ===== 主题与 Logo（与首页一致） =====
     var btn = document.getElementById('themeBtn');
     var icon = document.getElementById('themeIcon');
@@ -242,6 +276,8 @@
     });
 
     updateUI();
+    loadFontScale();
+    applyFontScale();
     loadNotes();
     </script>
 

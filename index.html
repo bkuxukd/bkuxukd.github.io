@@ -40,15 +40,31 @@
         <h1><span class="gradient">你好！新世界</span></h1>
             <p class="lead">愿这世界继续热闹</p>
         <p class="tagline">愿我仍是我</p>
-        <div class="hero-actions">
-            <a href="notes.html" role="button">实用工具 ›</a>
-        </div>
+
+        <section class="hero-heat" aria-label="公开笔记一览，按分类排列">
+            <div class="heat-grid" id="heatGrid"></div>
+        </section>
     </main>
 
+    <div id="heatTip" class="heat-tip" role="tooltip" aria-hidden="true"></div>
+
+    <div id="heatModal" class="heat-modal" hidden>
+        <div class="heat-modal-card" role="dialog" aria-modal="true" aria-labelledby="heatModalTitle">
+            <div class="heat-modal-top">
+                <span class="heat-modal-meta" id="heatModalMeta"></span>
+                <button type="button" class="heat-modal-close" id="heatModalClose" aria-label="关闭">×</button>
+            </div>
+            <h3 class="heat-modal-title" id="heatModalTitle"></h3>
+            <div class="heat-modal-body" id="heatModalBody"></div>
+        </div>
+    </div>
+
     <footer>
+        <small class="footer-stat" id="heatSummary"></small>
         <small>© 2026 bxd.info</small>
     </footer>
 
+    <script src="https://fastly.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
     <script>
     var btn = document.getElementById('themeBtn');
     var icon = document.getElementById('themeIcon');
@@ -76,6 +92,267 @@
     });
 
     updateUI();
+
+    // ===== 首页笔记一览：一条笔记一个方块，按分类分行 =====
+    var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
+    var MAX_PER_ROW = 24; // 每类最多显示多少个方块
+
+    var heatGrid = document.getElementById('heatGrid');
+    var heatSummary = document.getElementById('heatSummary');
+    var heatTip = document.getElementById('heatTip');
+    var heatModal = document.getElementById('heatModal');
+    var heatModalTitle = document.getElementById('heatModalTitle');
+    var heatModalMeta = document.getElementById('heatModalMeta');
+    var heatModalBody = document.getElementById('heatModalBody');
+    var heatModalClose = document.getElementById('heatModalClose');
+    var heatById = {};
+
+    var CAT_DEFS = [
+        { v: 'general',  label: '通识' },
+        { v: 'music',    label: '音乐' },
+        { v: 'language', label: '语言' },
+        { v: 'other',    label: '其他' }
+    ];
+
+    function pad2(n) {
+        return n < 10 ? '0' + n : '' + n;
+    }
+
+    function fmtDate(iso) {
+        var d = new Date(iso);
+        return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate());
+    }
+
+    function normCat(v) {
+        return (v === 'music' || v === 'language' || v === 'general') ? v : 'other';
+    }
+
+    function renderHeat(notes) {
+        var total = notes.length;
+
+        // 本月（本地时区，当月 1 日至今）
+        var now = new Date();
+        var monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        var monthCount = 0;
+
+        var byCat = {};
+        CAT_DEFS.forEach(function (c) { byCat[c.v] = []; });
+        heatById = {};
+
+        notes.forEach(function (n) {
+            var c = normCat(n.category);
+            byCat[c].push(n);
+            heatById[n.id] = n;
+            if (new Date(n.created_at) >= monthStart) monthCount++;
+        });
+
+        heatGrid.innerHTML = '';
+
+        CAT_DEFS.forEach(function (c) {
+            var list = byCat[c.v] || [];
+            // "其他"类没有数据就不占一行
+            if (c.v === 'other' && list.length === 0) return;
+
+            // 只取最近的 MAX_PER_ROW 条，按时间正序从左往右排
+            list.sort(function (a, b) {
+                return new Date(a.created_at) - new Date(b.created_at);
+            });
+            var shown = list.slice(-MAX_PER_ROW);
+
+            var row = document.createElement('div');
+            row.className = 'heat-row cat-' + c.v;
+
+            var label = document.createElement('span');
+            label.className = 'heat-label';
+            label.textContent = c.label;
+            row.appendChild(label);
+
+            var cells = document.createElement('div');
+            cells.className = 'heat-cells';
+
+            if (shown.length === 0) {
+                var holder = document.createElement('span');
+                holder.className = 'heat-cell is-empty';
+                holder.title = '这一类还没有公开笔记';
+                cells.appendChild(holder);
+            } else {
+                shown.forEach(function (n) {
+                    var cell = document.createElement('button');
+                    cell.type = 'button';
+                    cell.className = 'heat-cell';
+                    cell.setAttribute('data-id', n.id);
+                    cell.setAttribute('aria-label', (n.title || '无标题') + '，' + fmtDate(n.created_at));
+                    cells.appendChild(cell);
+                });
+            }
+
+            row.appendChild(cells);
+
+            // 超出上限时给个提示
+            if (list.length > MAX_PER_ROW) {
+                var more = document.createElement('span');
+                more.className = 'heat-more';
+                more.textContent = '+' + (list.length - MAX_PER_ROW);
+                row.appendChild(more);
+            }
+
+            heatGrid.appendChild(row);
+        });
+
+        heatSummary.textContent = total === 0
+            ? 'No notes yet'
+            : monthCount + (monthCount === 1 ? ' note' : ' notes') + ' this month';
+    }
+
+    // ===== 悬停浮层：跟随鼠标显示标题 =====
+    function escapeHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
+    // ===== 正文渲染：老笔记纯文本 / 新笔记富文本都能正确显示 =====
+    function isRichContent(s) {
+        return /<(p|div|br|pre|code|span|h[1-6]|ul|ol|li|blockquote|strong|em|b|i|s|a|img)[\s\/>]/i.test(String(s || ''));
+    }
+
+    function plainToHtml(s) {
+        return String(s || '').split(/\r?\n/).map(function (line) {
+            return line ? escapeHtml(line) + '<br>' : '<br>';
+        }).join('');
+    }
+
+    function safeContentHtml(raw) {
+        var s = String(raw || '');
+        if (!s) return '';
+        var markup = isRichContent(s) ? s : plainToHtml(s);
+        if (window.DOMPurify) {
+            return DOMPurify.sanitize(markup, {
+                ALLOWED_TAGS: ['p', 'br', 'strong', 'b', 'em', 'i', 's', 'u', 'ul', 'ol', 'li',
+                    'blockquote', 'a', 'img', 'h1', 'h2', 'h3', 'h4', 'code', 'pre', 'span'],
+                ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'target', 'rel', 'style'],
+                ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i
+            });
+        }
+        var tmp = document.createElement('div');
+        tmp.innerHTML = markup;
+        return escapeHtml(tmp.textContent || '');
+    }
+
+    var lastTipId = '';
+
+    function hideTip() {
+        heatTip.classList.remove('show');
+        lastTipId = '';
+    }
+
+    function placeTip(e) {
+        var gap = 14;
+        var r = heatTip.getBoundingClientRect();
+        var x = e.clientX + gap;
+        var y = e.clientY + gap;
+        if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - gap;
+        if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - gap;
+        if (x < 8) x = 8;
+        if (y < 8) y = 8;
+        heatTip.style.left = x + 'px';
+        heatTip.style.top = y + 'px';
+    }
+
+    function showTip(e, cell) {
+        var id = cell.getAttribute('data-id');
+        var n = heatById[id];
+        if (!n) {
+            hideTip();
+            return;
+        }
+        if (id !== lastTipId) {
+            var cat = normCat(n.category);
+            var label = '其他';
+            CAT_DEFS.forEach(function (c) { if (c.v === cat) label = c.label; });
+            heatTip.innerHTML =
+                '<div class="heat-tip-head">' + fmtDate(n.created_at) + ' · ' + label + '</div>' +
+                '<div class="heat-tip-item">' + escapeHtml(n.title || '无标题') + '</div>' +
+                '<div class="heat-tip-hint">点击查看全文</div>';
+            lastTipId = id;
+        }
+        heatTip.classList.add('show');
+        placeTip(e);
+    }
+
+    // ===== 点击放大：原地看全文 =====
+    function openModal(n) {
+        var cat = normCat(n.category);
+        var label = '其他';
+        CAT_DEFS.forEach(function (c) { if (c.v === cat) label = c.label; });
+
+        heatModalMeta.textContent = fmtDate(n.created_at) + ' · ' + label;
+        heatModalTitle.textContent = n.title || '无标题';
+        var bodyHtml = safeContentHtml(n.content);
+        if (bodyHtml) {
+            heatModalBody.innerHTML = bodyHtml;
+        } else {
+            heatModalBody.textContent = '（暂无正文）';
+        }
+        heatModal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        hideTip();
+        heatModalBody.scrollTop = 0;
+        heatModalClose.focus();
+    }
+
+    function closeModal() {
+        heatModal.hidden = true;
+        document.body.style.overflow = '';
+    }
+
+    heatGrid.addEventListener('mousemove', function (e) {
+        var cell = e.target.closest ? e.target.closest('.heat-cell') : null;
+        if (!cell || !cell.getAttribute('data-id')) {
+            hideTip();
+            return;
+        }
+        showTip(e, cell);
+    });
+
+    heatGrid.addEventListener('mouseleave', hideTip);
+
+    heatGrid.addEventListener('click', function (e) {
+        var cell = e.target.closest ? e.target.closest('.heat-cell') : null;
+        if (!cell) return;
+        var id = cell.getAttribute('data-id');
+        var n = heatById[id];
+        if (n) openModal(n);
+    });
+
+    heatModalClose.addEventListener('click', closeModal);
+    heatModal.addEventListener('click', function (e) {
+        if (e.target === heatModal) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !heatModal.hidden) closeModal();
+    });
+    window.addEventListener('scroll', hideTip, true);
+
+    function loadHeat() {
+        var url = SUPABASE_URL + '/rest/v1/notes?select=id,category,title,content,created_at&is_public=eq.true&order=created_at.asc';
+        fetch(url, {
+            headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_KEY
+            }
+        }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(function (rows) {
+            renderHeat(rows || []);
+        }).catch(function () {
+            heatSummary.textContent = 'Stats unavailable';
+        });
+    }
+
+    loadHeat();
     </script>
 
 </body>

@@ -66,9 +66,9 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <!-- Supabase JS SDK（jsDelivr CDN） -->
-    <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-    <script src="https://fastly.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+    <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
+    <script src="assets/vendor/supabase.js"></script>
+    <script src="assets/vendor/purify.min.js"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -406,7 +406,40 @@
     }
 
     // ===== 数据加载 =====
+    // 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒）
+    var CACHE_KEY = 'bxd.cache.notes.v1';
+
+    function readCache() {
+        try {
+            var raw = localStorage.getItem(CACHE_KEY);
+            if (!raw) return null;
+            var obj = JSON.parse(raw);
+            return (obj && obj.list && obj.list.length) ? obj.list : null;
+        } catch (e) { return null; }
+    }
+
+    function writeCache(list) {
+        try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), list: list }));
+        } catch (e) { /* 隐私模式或超配额，忽略 */ }
+    }
+
+    function paint(initial) {
+        if (initial) {
+            currentCat = pickInitialCategory();
+            currentPage = 1;
+        }
+        renderFilter();
+        renderNotes();
+    }
+
     async function loadNotes() {
+        var cached = readCache();
+        if (cached) {
+            allNotes = cached;
+            paint(true);
+        }
+
         var { data, error } = await supabase
             .from('notes')
             .select('id, title, content, category, is_public, created_at')
@@ -414,14 +447,14 @@
             .order('created_at', { ascending: false });
 
         if (error) {
-            noteList.innerHTML = '<article class="empty-card"><p>加载笔记失败：' + escapeHtml(error.message) + '</p></article>';
+            if (!cached) {
+                noteList.innerHTML = '<article class="empty-card"><p>加载笔记失败：' + escapeHtml(error.message) + '</p></article>';
+            }
             return;
         }
         allNotes = data || [];
-        currentCat = pickInitialCategory();
-        currentPage = 1;
-        renderFilter();
-        renderNotes();
+        writeCache(allNotes);
+        paint(!cached);
     }
 
     window.addEventListener('hashchange', function () {

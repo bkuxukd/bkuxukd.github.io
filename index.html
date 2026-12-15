@@ -64,7 +64,7 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="https://fastly.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+    <script src="assets/vendor/purify.min.js"></script>
     <script>
     var btn = document.getElementById('themeBtn');
     var icon = document.getElementById('themeIcon');
@@ -126,7 +126,10 @@
     }
 
     function normCat(v) {
-        return (v === 'music' || v === 'language' || v === 'general') ? v : 'other';
+        for (var i = 0; i < CAT_DEFS.length; i++) {
+            if (CAT_DEFS[i].v === v) return v;
+        }
+        return 'other';
     }
 
     function renderHeat(notes) {
@@ -336,7 +339,28 @@
     });
     window.addEventListener('scroll', hideTip, true);
 
+    // ===== 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒） =====
+    var CACHE_KEY = 'bxd.cache.notes.v1';
+
+    function readCache() {
+        try {
+            var raw = localStorage.getItem(CACHE_KEY);
+            if (!raw) return null;
+            var obj = JSON.parse(raw);
+            return (obj && obj.list && obj.list.length) ? obj.list : null;
+        } catch (e) { return null; }
+    }
+
+    function writeCache(list) {
+        try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), list: list }));
+        } catch (e) { /* 隐私模式或超配额，忽略 */ }
+    }
+
     function loadHeat() {
+        var cached = readCache();
+        if (cached) renderHeat(cached);
+
         var url = SUPABASE_URL + '/rest/v1/notes?select=id,category,title,content,created_at&is_public=eq.true&order=created_at.asc';
         fetch(url, {
             headers: {
@@ -348,8 +372,9 @@
             return r.json();
         }).then(function (rows) {
             renderHeat(rows || []);
+            writeCache(rows || []);
         }).catch(function () {
-            heatSummary.textContent = 'Stats unavailable';
+            if (!cached) heatSummary.textContent = 'Stats unavailable';
         });
     }
 

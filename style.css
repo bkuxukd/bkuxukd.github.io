@@ -214,9 +214,156 @@ article .note-body {
   margin-top: 1.5rem;
 }
 
+/* ===== 笔记分类：筛选器（小胶囊，与卡片标签同款） ===== */
+.cat-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.cat-filter .cat-btn {
+  --cat-bg: rgba(148, 163, 184, 0.16);
+  --cat-fg: #475569;
+  width: auto;
+  margin: 0;
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  font-weight: 400;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  box-shadow: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cat-filter .cat-btn:hover {
+  border-color: var(--cat-fg);
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+}
+
+/* 去掉 Pico 给按钮的焦点外框，改成只落在按钮自己身上的细描边 */
+.cat-filter .cat-btn:focus,
+.cat-filter .cat-btn:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--cat-fg);
+  outline-offset: 2px;
+}
+
+.cat-filter .cat-btn.active {
+  border-color: var(--cat-fg);
+  font-weight: 600;
+}
+
+/* 各分类色：通识=中性灰、音乐=粉、语言=紫 */
+.cat-filter .cat-btn.cat-all {
+  --cat-bg: rgba(148, 163, 184, 0.16);
+  --cat-fg: #475569;
+}
+.cat-filter .cat-btn.cat-general {
+  --cat-bg: #f1f5f9;
+  --cat-fg: #475569;
+}
+.cat-filter .cat-btn.cat-music {
+  --cat-bg: #fce7f3;
+  --cat-fg: #be185d;
+}
+.cat-filter .cat-btn.cat-language {
+  --cat-bg: #ede9fe;
+  --cat-fg: #6d28d9;
+}
+
+[data-theme="dark"] .cat-filter .cat-btn.cat-all {
+  --cat-bg: rgba(148, 163, 184, 0.18);
+  --cat-fg: #cbd5e1;
+}
+[data-theme="dark"] .cat-filter .cat-btn.cat-general {
+  --cat-bg: rgba(148, 163, 184, 0.18);
+  --cat-fg: #cbd5e1;
+}
+[data-theme="dark"] .cat-filter .cat-btn.cat-music {
+  --cat-bg: rgba(236, 72, 153, 0.18);
+  --cat-fg: #f9a8d4;
+}
+[data-theme="dark"] .cat-filter .cat-btn.cat-language {
+  --cat-bg: rgba(139, 92, 246, 0.18);
+  --cat-fg: #c4b5fd;
+}
+
+.cat-filter .cat-count {
+  font-size: 0.7rem;
+  opacity: 0.7;
+  margin-left: 0.1rem;
+}
+
+/* ===== 笔记分类：标签 ===== */
+.note-cat {
+  margin: 0.35rem 0 0.6rem;
+}
+
+.cat-tag {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.cat-tag.cat-general {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.cat-tag.cat-music {
+  background: #fce7f3;
+  color: #be185d;
+  border-color: rgba(236, 72, 153, 0.28);
+}
+
+.cat-tag.cat-language {
+  background: #ede9fe;
+  color: #6d28d9;
+  border-color: rgba(139, 92, 246, 0.28);
+}
+
+.cat-tag.cat-other {
+  background: rgba(124, 58, 237, 0.12);
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.3);
+}
+
+[data-theme="dark"] .cat-tag.cat-general {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+[data-theme="dark"] .cat-tag.cat-music {
+  background: rgba(236, 72, 153, 0.18);
+  color: #f9a8d4;
+  border-color: rgba(236, 72, 153, 0.28);
+}
+[data-theme="dark"] .cat-tag.cat-language {
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.28);
+}
+[data-theme="dark"] .cat-tag.cat-other {
+  background: rgba(167, 139, 250, 0.18);
+  color: #ddd6fe;
+}
+
 footer {
   padding: 1.5rem 0 2rem;
   border-top: 1px solid var(--pico-border-color);
   color: var(--pico-muted-color);
   text-align: center;
 }
+/* （注：内容由AI生成） */

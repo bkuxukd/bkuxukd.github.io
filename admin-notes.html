@@ -68,6 +68,11 @@
                 <label for="noteTitle">标题</label>
                 <input type="text" id="noteTitle" name="title" placeholder="笔记标题" required>
 
+                <label for="noteCategory">分类</label>
+                <select id="noteCategory" name="category">
+                    <!-- 选项由脚本按 CATEGORIES 生成 -->
+                </select>
+
                 <label for="noteContent">内容</label>
                 <textarea id="noteContent" name="content" rows="6" placeholder="在这里写内容"></textarea>
 
@@ -83,7 +88,12 @@
             </form>
 
             <section>
-                <h3>全部笔记</h3>
+                <div class="admin-list-head">
+                    <h3>全部笔记</h3>
+                    <select id="adminFilter" aria-label="按分类筛选">
+                        <!-- 选项由脚本生成 -->
+                    </select>
+                </div>
                 <div id="noteListAdmin" aria-live="polite"></div>
             </section>
         </section>
@@ -102,6 +112,15 @@
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
     var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    // ===== 分类定义（改这里即可增删分类，注意与 notes.html 保持一致） =====
+    var CATEGORIES = [
+        { v: 'general',  label: '通识' },
+        { v: 'music',    label: '音乐' },
+        { v: 'language', label: '语言' }
+    ];
+
+    var FALLBACK_CAT = 'general';
+
     var authArea = document.getElementById('authArea');
     var adminPanel = document.getElementById('adminPanel');
     var loginForm = document.getElementById('loginForm');
@@ -109,11 +128,15 @@
     var noteListAdmin = document.getElementById('noteListAdmin');
     var noteId = document.getElementById('noteId');
     var noteTitle = document.getElementById('noteTitle');
+    var noteCategory = document.getElementById('noteCategory');
     var noteContent = document.getElementById('noteContent');
     var isPublic = document.getElementById('isPublic');
     var submitBtn = document.getElementById('submitBtn');
     var cancelEditBtn = document.getElementById('cancelEditBtn');
     var logoutBtn = document.getElementById('logoutBtn');
+    var adminFilter = document.getElementById('adminFilter');
+
+    var allNotes = [];
 
     function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, function (c) {
@@ -124,6 +147,45 @@
     function formatTime(iso) {
         if (!iso) return '';
         return new Date(iso).toLocaleString();
+    }
+
+    function normalizeCategory(v) {
+        if (!v) return FALLBACK_CAT;
+        for (var i = 0; i < CATEGORIES.length; i++) {
+            if (CATEGORIES[i].v === v) return v;
+        }
+        return 'other';
+    }
+
+    function categoryLabel(v) {
+        var key = normalizeCategory(v);
+        for (var i = 0; i < CATEGORIES.length; i++) {
+            if (CATEGORIES[i].v === key) return CATEGORIES[i].label;
+        }
+        return key;
+    }
+
+    // ===== 分类下拉初始化 =====
+    function buildCategoryOptions() {
+        noteCategory.innerHTML = '';
+        CATEGORIES.forEach(function (c) {
+            var opt = document.createElement('option');
+            opt.value = c.v;
+            opt.textContent = c.label;
+            noteCategory.appendChild(opt);
+        });
+
+        adminFilter.innerHTML = '';
+        var allOpt = document.createElement('option');
+        allOpt.value = 'all';
+        allOpt.textContent = '全部分类';
+        adminFilter.appendChild(allOpt);
+        CATEGORIES.forEach(function (c) {
+            var opt = document.createElement('option');
+            opt.value = c.v;
+            opt.textContent = c.label;
+            adminFilter.appendChild(opt);
+        });
     }
 
     // ===== 登录状态 =====
@@ -137,6 +199,7 @@
         adminPanel.style.display = 'none';
         authArea.style.display = 'block';
         noteForm.reset();
+        noteCategory.value = FALLBACK_CAT;
         resetEditState();
     }
 
@@ -175,7 +238,12 @@
         var title = noteTitle.value.trim();
         var content = noteContent.value.trim();
         if (!title) return alert('标题不能为空');
-        var payload = { title: title, content: content, is_public: isPublic.checked };
+        var payload = {
+            title: title,
+            content: content,
+            category: noteCategory.value || FALLBACK_CAT,
+            is_public: isPublic.checked
+        };
 
         var editingId = noteId.value;
         var error;
@@ -190,6 +258,7 @@
             return;
         }
         noteForm.reset();
+        noteCategory.value = FALLBACK_CAT;
         isPublic.checked = true;
         resetEditState();
         loadAdminNotes();
@@ -197,6 +266,7 @@
 
     cancelEditBtn.addEventListener('click', function () {
         noteForm.reset();
+        noteCategory.value = FALLBACK_CAT;
         isPublic.checked = true;
         resetEditState();
     });
@@ -206,30 +276,44 @@
         noteTitle.value = note.title;
         noteContent.value = note.content || '';
         isPublic.checked = note.is_public !== false;
+
+        // 回填分类；若数据库里是未知分类，临时补一个选项
+        var cat = normalizeCategory(note.category);
+        var exists = false;
+        for (var i = 0; i < noteCategory.options.length; i++) {
+            if (noteCategory.options[i].value === cat) { exists = true; break; }
+        }
+        if (!exists) {
+            var opt = document.createElement('option');
+            opt.value = cat;
+            opt.textContent = note.category || '(未知分类)';
+            noteCategory.appendChild(opt);
+        }
+        noteCategory.value = cat;
+
         submitBtn.textContent = '更新笔记';
         cancelEditBtn.style.display = 'inline-block';
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // ===== 列表：编辑 / 删除 =====
-    async function loadAdminNotes() {
-        var { data, error } = await supabase
-            .from('notes')
-            .select('id, title, content, is_public, created_at')
-            .order('created_at', { ascending: false });
-
-        if (error) {
-            noteListAdmin.innerHTML = '<article><p>加载失败：' + escapeHtml(error.message) + '</p></article>';
-            return;
-        }
+    function renderAdminNotes() {
+        var filter = adminFilter.value || 'all';
+        var list = allNotes.filter(function (n) {
+            if (filter === 'all') return true;
+            if (filter === 'other') return normalizeCategory(n.category) === 'other';
+            return normalizeCategory(n.category) === filter;
+        });
 
         noteListAdmin.innerHTML = '';
-        if (!data || data.length === 0) {
-            noteListAdmin.innerHTML = '<article><p>还没有笔记。</p></article>';
+        if (list.length === 0) {
+            noteListAdmin.innerHTML = '<article><p>' +
+                (allNotes.length === 0 ? '还没有笔记。' : '该分类下还没有笔记。') +
+                '</p></article>';
             return;
         }
 
-        data.forEach(function (note) {
+        list.forEach(function (note) {
             var article = document.createElement('article');
 
             var h3 = document.createElement('h3');
@@ -241,6 +325,15 @@
             var flag = note.is_public ? '公开' : '私有';
             time.textContent = formatTime(note.created_at) + ' · ' + flag;
             article.appendChild(time);
+
+            var catP = document.createElement('p');
+            catP.className = 'note-cat';
+            var catTag = document.createElement('span');
+            var catKey = normalizeCategory(note.category);
+            catTag.className = 'cat-tag ' + (catKey === 'other' ? 'cat-other' : 'cat-' + catKey);
+            catTag.textContent = categoryLabel(note.category);
+            catP.appendChild(catTag);
+            article.appendChild(catP);
 
             var body = document.createElement('p');
             body.className = 'note-body';
@@ -271,6 +364,23 @@
             noteListAdmin.appendChild(article);
         });
     }
+
+    async function loadAdminNotes() {
+        var { data, error } = await supabase
+            .from('notes')
+            .select('id, title, content, category, is_public, created_at')
+            .order('created_at', { ascending: false });
+
+        if (error) {
+            noteListAdmin.innerHTML = '<article><p>加载失败：' + escapeHtml(error.message) + '</p></article>';
+            return;
+        }
+
+        allNotes = data || [];
+        renderAdminNotes();
+    }
+
+    adminFilter.addEventListener('change', renderAdminNotes);
 
     async function deleteNote(id) {
         var { error } = await supabase.from('notes').delete().eq('id', id);
@@ -314,6 +424,7 @@
         else showLogin();
     });
 
+    buildCategoryOptions();
     updateUI();
     checkSession();
     </script>
@@ -325,6 +436,22 @@
         align-items: center;
         flex-wrap: wrap;
         gap: 1rem;
+    }
+    .admin-list-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+    .admin-list-head h3 {
+        margin: 0;
+    }
+    .admin-list-head select {
+        width: auto;
+        min-width: 9rem;
+        margin: 0;
     }
     .form-actions {
         display: flex;

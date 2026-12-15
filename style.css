@@ -438,4 +438,7 @@ footer {
   color: var(--pico-muted-color);
   text-align: center;
 }
-/* （注：内容由AI生成） */
+
+.note-card {
+  touch-action: manipulation;
+}

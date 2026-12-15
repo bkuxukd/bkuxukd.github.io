@@ -153,12 +153,14 @@ header nav li {
   --c-general: 168, 176, 187;
   --c-music: 194, 144, 164;
   --c-language: 155, 145, 189;
+  --c-tools: 107, 143, 126;
   --c-other: 157, 148, 184;
 }
 [data-theme="dark"] .hero-heat {
   --c-general: 190, 198, 208;
   --c-music: 214, 176, 192;
   --c-language: 185, 176, 214;
+  --c-tools: 157, 189, 171;
   --c-other: 186, 178, 210;
 }
 .footer-stat {
@@ -187,6 +189,7 @@ header nav li {
 .heat-row.cat-general { --c: var(--c-general); }
 .heat-row.cat-music { --c: var(--c-music); }
 .heat-row.cat-language { --c: var(--c-language); }
+.heat-row.cat-tools { --c: var(--c-tools); }
 .heat-row.cat-other { --c: var(--c-other); }
 .heat-label {
   flex: 0 0 auto;
@@ -516,6 +519,10 @@ article .note-body {
   --cat-bg: #f2f0f7;
   --cat-fg: #726a91;
 }
+.cat-filter .cat-btn.cat-tools {
+  --cat-bg: #edf3f0;
+  --cat-fg: #4f6d5d;
+}
 [data-theme="dark"] .cat-filter .cat-btn.cat-all {
   --cat-bg: rgba(168, 176, 187, 0.16);
   --cat-fg: #b8c0ca;
@@ -531,6 +538,10 @@ article .note-body {
 [data-theme="dark"] .cat-filter .cat-btn.cat-language {
   --cat-bg: rgba(155, 145, 189, 0.16);
   --cat-fg: #bcb3d5;
+}
+[data-theme="dark"] .cat-filter .cat-btn.cat-tools {
+  --cat-bg: rgba(107, 143, 126, 0.16);
+  --cat-fg: #a9c8b6;
 }
 .cat-filter .cat-count {
   font-size: 0.7rem;
@@ -627,10 +638,12 @@ article .note-body {
 .note-card.cat-general { --cat: #8e9cad; }
 .note-card.cat-music { --cat: #c07f97; }
 .note-card.cat-language { --cat: #8b81b8; }
+.note-card.cat-tools { --cat: #6b8f7e; }
 .note-card.cat-other { --cat: #8c84b0; }
 [data-theme="dark"] .note-card.cat-general { --cat: #a9b7c8; }
 [data-theme="dark"] .note-card.cat-music { --cat: #d99cb2; }
 [data-theme="dark"] .note-card.cat-language { --cat: #a99ed6; }
+[data-theme="dark"] .note-card.cat-tools { --cat: #9dbdab; }
 [data-theme="dark"] .note-card.cat-other { --cat: #a79fd0; }
 /* 元信息排在标题上方：日期前一条分类色竖条 */
 .note-meta {
@@ -851,10 +864,12 @@ article .note-body {
 .cat-tag.cat-general { --dot: #8e9cad; }
 .cat-tag.cat-music { --dot: #c07f97; }
 .cat-tag.cat-language { --dot: #8b81b8; }
+.cat-tag.cat-tools { --dot: #6b8f7e; }
 .cat-tag.cat-other { --dot: #8c84b0; }
 [data-theme="dark"] .cat-tag.cat-general { --dot: #a9b7c8; }
 [data-theme="dark"] .cat-tag.cat-music { --dot: #d99cb2; }
 [data-theme="dark"] .cat-tag.cat-language { --dot: #a99ed6; }
+[data-theme="dark"] .cat-tag.cat-tools { --dot: #9dbdab; }
 [data-theme="dark"] .cat-tag.cat-other { --dot: #a79fd0; }
 /* ===== 分页 ===== */
 .note-pager {

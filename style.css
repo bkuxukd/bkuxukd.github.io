@@ -1747,13 +1747,13 @@ footer {
     margin-bottom: 1rem;
   }
   .hero-heat {
-    --cell-size: 34px;
-    --cell-gap: 8px;
+    --cell-size: 22px;
+    --cell-gap: 6px;
   }
   .heat-grid {
     flex-direction: column;
     align-items: stretch;
-    gap: 9px;
+    gap: 7px;
     width: 100%;
     padding: 0.35rem 0;
   }
@@ -1767,7 +1767,7 @@ footer {
     flex: 0 0 auto;
     width: 3.4rem;
     text-align: center;
-    font-size: 0.88rem;
+    font-size: 0.82rem;
   }
   /* 左右两组等宽：标签永远咬在中轴线上，方块从中轴向两侧生长 */
   .heat-cells {
@@ -1785,11 +1785,11 @@ footer {
     justify-content: flex-start;
   }
   .heat-cell {
-    border-radius: 7px;
+    border-radius: 5px;
   }
   .heat-more {
     margin: 0 0 0 0.2rem;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
   }
 }
 /* （注：内容由AI生成） */

@@ -2025,8 +2025,8 @@ footer {
     margin-bottom: 1rem;
   }
   .hero-heat {
-    --cell-size: 22px;
-    --cell-gap: 6px;
+    --cell-size: 18px;
+    --cell-gap: 5px;
   }
   .heat-grid {
     flex-direction: column;
@@ -2063,7 +2063,7 @@ footer {
     justify-content: flex-start;
   }
   .heat-cell {
-    border-radius: 5px;
+    border-radius: 4px;
   }
   .heat-more {
     margin: 0 0 0 0.2rem;

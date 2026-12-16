@@ -1728,4 +1728,42 @@ footer {
     font-size: 0.85rem;
   }
 }
+/* ===== 桌面端：方块放大、留白收紧，让热图更有分量 ===== */
+@media (min-width: 768px) {
+  .hero {
+    padding: 1.5rem 0 1.25rem;
+  }
+  .hero hgroup,
+  .hero h1 {
+    margin-bottom: 0.7rem;
+  }
+  .hero .lead {
+    margin-bottom: 0.45rem;
+  }
+  .hero .tagline {
+    margin-bottom: 1rem;
+  }
+  .heat-grid {
+    gap: 2.8rem;
+    padding: 0.35rem 0;
+  }
+  .heat-col {
+    gap: 0.8rem;
+  }
+  .heat-cells {
+    gap: 10px;
+  }
+  .heat-cell {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    border-radius: 8px;
+  }
+  .heat-label {
+    font-size: 0.95rem;
+  }
+  .heat-more {
+    font-size: 0.75rem;
+  }
+}
 /* （注：内容由AI生成） */

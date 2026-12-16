@@ -1,4 +1,33 @@
 /* ===== 在 Pico 基础上的自定义覆盖 ===== */
+/* Pico CSS 已于 v2.1.1 停止维护。这里按 v2.1.1 的取值把本站用到的 Pico 变量固化下来，
+   配色和圆角不再依赖它的默认值；以后即便换成别的框架，改这一段就够了。
+   选择器与 Pico 保持同等特异性（:root:not([data-theme="dark"]) 等），靠 style.css 后加载取胜。
+   本站 <head> 里始终会写入 data-theme，所以系统偏好深色那条分支不必再抄一份。 */
+:root,
+:root:not([data-theme="dark"]),
+[data-theme="light"] {
+  --pico-background-color: #fff;
+  --pico-color: #373c44;
+  --pico-muted-color: #646b79;
+  --pico-muted-border-color: rgb(231, 234, 239.5);
+  --pico-primary: #0172ad;
+  --pico-primary-hover: #015887;
+  --pico-primary-focus: rgba(2, 154, 232, 0.5);
+  --pico-primary-inverse: #fff;
+  --pico-card-background-color: #fff;
+  --pico-border-radius: 0.25rem;
+}
+[data-theme="dark"] {
+  --pico-background-color: rgb(19, 22.5, 30.5);
+  --pico-color: #c2c7d0;
+  --pico-muted-color: #7b8495;
+  --pico-muted-border-color: #202632;
+  --pico-primary: #01aaff;
+  --pico-primary-hover: #79c0ff;
+  --pico-primary-focus: rgba(1, 170, 255, 0.375);
+  --pico-primary-inverse: #fff;
+  --pico-card-background-color: #181c25;
+}
 :root {
   --hero-title-size: 2.75rem;
   --note-scale: 1;

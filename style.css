@@ -104,7 +104,7 @@ header nav li {
   justify-content: center;
   height: 30px;
   margin: 0;
-  padding: 0 0.35rem;
+  padding: 0 0.18rem;
   line-height: 1;
   border-radius: var(--pico-border-radius);
   color: var(--pico-primary);
@@ -115,8 +115,16 @@ header nav li {
   color: var(--pico-primary-hover);
 }
 .nav-admin svg {
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.8rem;
+  height: 0.8rem;
+}
+/* 图标组与文字导航之间加一道细分隔，分组更清楚 */
+.nav-admin::before {
+  content: "";
+  width: 1px;
+  height: 0.9rem;
+  margin-right: 0.45rem;
+  background: var(--pico-muted-border-color);
 }
 .nav-admin[aria-current="page"] {
   color: var(--pico-primary-hover);
@@ -126,7 +134,7 @@ header nav li {
   align-items: center;
   justify-content: center;
   height: 30px;
-  padding: 0 0.35rem;
+  padding: 0 0.18rem;
   margin: 0;
   line-height: 1;
   cursor: pointer;
@@ -138,8 +146,8 @@ header nav li {
   color: var(--pico-primary-hover);
 }
 #themeBtn svg {
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.8rem;
+  height: 0.8rem;
   stroke: var(--pico-primary);
 }
 #themeBtn:hover svg {

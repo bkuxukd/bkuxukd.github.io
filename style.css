@@ -37,6 +37,10 @@
     --hero-title-size: 3.5rem;
   }
 }
+/* 页面长短不一，滚动条出现与否会让内容左右跳 15px；固定预留槽位，切页时头部不位移 */
+html {
+  scrollbar-gutter: stable;
+}
 body {
   min-height: 100vh;
   /* 手机浏览器地址栏会伸缩，vh 会算大，导致首屏溢出；svh 取最小视口高度 */
@@ -1286,8 +1290,11 @@ article .note-body {
   display: none;
 }
 /* ===== 管理后台：左侧编辑区 + 右侧列表 ===== */
-body.admin-page {
+/* body 沿用 Pico 默认容器宽度，与其他页面一致（头部才不跳）；只收窄编辑区内容 */
+.admin-page main {
   max-width: 62rem;
+  margin-left: auto;
+  margin-right: auto;
 }
 .admin-login {
   max-width: 22rem;

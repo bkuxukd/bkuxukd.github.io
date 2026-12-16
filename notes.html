@@ -413,6 +413,36 @@
         decorateCodeBlocks(body);
         article.appendChild(body);
 
+        // 正文超过折叠高度才挂「展开全文」，短笔记不加多余按钮
+        var expandBtn = document.createElement('button');
+        expandBtn.type = 'button';
+        expandBtn.className = 'note-expand';
+        expandBtn.textContent = '展开全文';
+        expandBtn.hidden = true;
+        expandBtn.addEventListener('click', function () {
+            var expanded = body.classList.toggle('is-expanded');
+            body.classList.toggle('is-clamped', !expanded);
+            expandBtn.textContent = expanded ? '收起' : '展开全文';
+        });
+        article.appendChild(expandBtn);
+
+        // 图片未加载完时高度量不准，所以图片加载后再量一次
+        var measure = function () {
+            if (body.classList.contains('is-expanded')) return;
+            if (body.scrollHeight > body.clientHeight + 24) {
+                body.classList.add('is-clamped');
+                expandBtn.hidden = false;
+            } else {
+                body.classList.remove('is-clamped');
+                expandBtn.hidden = true;
+            }
+        };
+        requestAnimationFrame(measure);
+        Array.prototype.forEach.call(body.querySelectorAll('img'), function (img) {
+            if (!img.complete) img.addEventListener('load', measure);
+        });
+        setTimeout(measure, 400);
+
         return article;
     }
 

@@ -828,6 +828,37 @@ article .note-body {
   color: var(--note-body-color);
   white-space: normal;
   word-break: break-word;
+  /* 折叠：列表里默认只露约 5 行，长文和图片不再把卡片撑成几屏 */
+  position: relative;
+  max-height: 10.5rem;
+  overflow: hidden;
+}
+.note-card .note-body.is-expanded {
+  max-height: none;
+  overflow: visible;
+}
+/* 折叠态底部渐隐：用 mask 而不是渐变底色，明暗主题都不用另调颜色 */
+.note-card .note-body.is-clamped {
+  -webkit-mask-image: linear-gradient(180deg, #000 68%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, #000 68%, rgba(0, 0, 0, 0) 100%);
+}
+.note-expand {
+  order: 5;
+  width: auto;
+  align-self: flex-start;
+  margin: 0.4rem 0 0;
+  padding: 0.12rem 0.7rem;
+  font-size: calc(0.74rem * var(--note-scale));
+  line-height: 1.7;
+  border-radius: 999px;
+  border: 1px solid var(--pico-muted-border-color);
+  background: transparent;
+  color: var(--pico-muted-color);
+}
+.note-expand:hover {
+  color: var(--pico-primary);
+  border-color: var(--pico-primary);
+  background: transparent;
 }
 /* 富文本正文内部的排版 */
 :is(.note-card .note-body, .heat-modal-body) p {

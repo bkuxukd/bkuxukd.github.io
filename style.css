@@ -93,6 +93,30 @@ header nav li {
   width: 1.1rem;
   height: 1.1rem;
 }
+/* 管理入口：锁形图标，低调但不藏 */
+.nav-admin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  margin: 0;
+  padding: 0 0.35rem;
+  line-height: 1;
+  border-radius: var(--pico-border-radius);
+  color: var(--pico-muted-color);
+  text-decoration: none;
+}
+.nav-admin:hover {
+  background: var(--pico-card-background-color);
+  color: var(--pico-primary);
+}
+.nav-admin svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.nav-admin[aria-current="page"] {
+  color: var(--pico-primary);
+}
 #themeBtn {
   display: inline-flex;
   align-items: center;

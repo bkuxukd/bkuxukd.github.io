@@ -115,8 +115,8 @@ header nav li {
   color: var(--pico-primary-hover);
 }
 .nav-admin svg {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 0.7rem;
+  height: 0.7rem;
 }
 .nav-admin[aria-current="page"] {
   color: var(--pico-primary-hover);
@@ -138,8 +138,8 @@ header nav li {
   color: var(--pico-primary-hover);
 }
 #themeBtn svg {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 0.7rem;
+  height: 0.7rem;
   stroke: var(--pico-primary);
 }
 #themeBtn:hover svg {

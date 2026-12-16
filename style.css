@@ -10,6 +10,8 @@
 }
 body {
   min-height: 100vh;
+  /* 手机浏览器地址栏会伸缩，vh 会算大，导致首屏溢出；svh 取最小视口高度 */
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
 }
@@ -383,27 +385,67 @@ header nav li {
   padding-right: 0.15rem;
 }
 @media (max-width: 640px) {
-  .hero-heat {
-    margin-top: 0.35rem;
+  :root {
+    --hero-title-size: 2.1rem;
   }
-  .heat-cell {
-    width: 11px;
-    height: 11px;
-    min-width: 11px;
+  /* 首屏压缩：导航、留白、标题一起收一收，让标题 + 热力图 + 页脚一屏放下 */
+  header nav {
+    margin-top: 0.5rem;
+  }
+  .brand-logo {
+    height: 2rem;
+  }
+  .hero {
+    padding: 0.85rem 0 0.6rem;
+  }
+  .hero hgroup {
+    margin-bottom: 0.7rem;
+  }
+  .hero h1 {
+    margin-bottom: 0.35rem;
+  }
+  .hero .lead {
+    font-size: 1rem;
+    margin-bottom: 0.3rem;
+  }
+  .hero .tagline {
+    margin-bottom: 0.85rem;
+  }
+  .hero-heat {
+    margin-top: 0.1rem;
+  }
+  /* 方块放大到手指能点准：44px 触控区（Apple 建议最小 44），一类一行，超出横向滑动 */
+  .heat-grid {
+    gap: 5px;
+    padding: 0.1rem 0 0.2rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .heat-row {
+    gap: 0.45rem;
   }
   .heat-cells {
-    gap: 3px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .heat-cell {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 6px;
   }
   .heat-label {
-    width: 1.9rem;
-    font-size: 0.62rem;
-  }
-  .heat-grid {
-    padding-bottom: 0.4rem;
+    width: 2.4rem;
+    font-size: 0.72rem;
   }
   .heat-modal-card {
     max-height: 82vh;
     padding: 0.9rem 1rem 1rem;
+  }
+}
+/* 触屏没有悬停，去掉放大位移，避免点完方块还“飘”着 */
+@media (hover: none) and (pointer: coarse) {
+  .heat-cell:hover {
+    transform: none;
   }
 }
 /* 次按钮：近黑实心（参照官网 Examples 按钮） */
@@ -1630,5 +1672,27 @@ footer {
   border-top: 1px solid var(--pico-muted-border-color);
   color: var(--pico-muted-color);
   text-align: center;
+}
+/* ===== 手机端补充覆盖（放末尾，确保压住上面同名的基础样式） ===== */
+@media (max-width: 640px) {
+  footer {
+    padding: 0.7rem 0 1rem;
+  }
+  footer small {
+    font-size: 0.68rem;
+  }
+  /* Notes 页分类胶囊放大，手指好点 */
+  .cat-filter {
+    gap: 0.5rem 0.45rem;
+  }
+  .cat-filter .cat-btn {
+    padding: 6px 11px;
+    font-size: 0.82rem;
+  }
+  .note-tools .font-btn {
+    width: 2.4rem;
+    padding: 6px 0;
+    font-size: 0.85rem;
+  }
 }
 /* （注：内容由AI生成） */

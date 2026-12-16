@@ -145,6 +145,13 @@ header nav li {
   background: var(--pico-card-background-color);
   color: var(--pico-primary-hover);
 }
+/* 图标容器也要 flex 居中：svg 作为 inline 元素会按基线落位，看着比旁边图标低一截 */
+#themeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
 #themeBtn svg {
   width: 0.8rem;
   height: 0.8rem;

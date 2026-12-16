@@ -226,12 +226,22 @@
             });
         }
 
-        // 按可用高度定每列块数：从上限往下试，直到整页不超出视口
+        // 手机竖列：按可用高度试排，保证一屏放下
+        // 桌面横排：只按宽度算一行能放几块，不追求一屏
         var limit = MAX_PER_COL;
-        draw(limit);
-        while (limit > 2 && document.documentElement.scrollHeight > window.innerHeight + 1) {
-            limit--;
+        if (window.matchMedia('(min-width: 768px)').matches) {
+            var cs = getComputedStyle(heatGrid.parentNode);
+            var size = parseFloat(cs.getPropertyValue('--cell-size')) || 30;
+            var gap = parseFloat(cs.getPropertyValue('--cell-gap')) || 8;
+            var avail = heatGrid.parentNode.clientWidth - 66; // 左侧标签 3rem + 行间距与余量
+            limit = Math.max(2, Math.floor((avail + gap) / (size + gap)));
             draw(limit);
+        } else {
+            draw(limit);
+            while (limit > 2 && document.documentElement.scrollHeight > window.innerHeight + 1) {
+                limit--;
+                draw(limit);
+            }
         }
 
         heatSummary.textContent = total === 0

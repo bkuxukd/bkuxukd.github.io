@@ -181,6 +181,9 @@ header nav li {
   gap: 0.4rem;
   width: 100%;
   max-width: 100%;
+  /* 方块尺寸与间距集中在这里，JS 会读这两个值算每行/每列能放几块 */
+  --cell-size: 30px;
+  --cell-gap: 8px;
   /* 分类色：与笔记卡片、Notes 胶囊同一套色板（rgb 三元组，方便叠透明度） */
   --c-general: 200, 155, 94;
   --c-music: 91, 63, 191;
@@ -238,12 +241,12 @@ header nav li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--cell-gap, 8px);
 }
 .heat-cell {
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
+  width: var(--cell-size, 30px);
+  height: var(--cell-size, 30px);
+  min-width: var(--cell-size, 30px);
   margin: 0;
   padding: 0;
   border: none;
@@ -1728,7 +1731,7 @@ footer {
     font-size: 0.85rem;
   }
 }
-/* ===== 桌面端：方块放大、留白收紧，让热图更有分量 ===== */
+/* ===== 桌面端：切成横向一行一类，标签在左、方块向右铺 ===== */
 @media (min-width: 768px) {
   .hero {
     padding: 1.5rem 0 1.25rem;
@@ -1743,27 +1746,43 @@ footer {
   .hero .tagline {
     margin-bottom: 1rem;
   }
+  .hero-heat {
+    --cell-size: 34px;
+    --cell-gap: 8px;
+  }
   .heat-grid {
-    gap: 2.8rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
     padding: 0.35rem 0;
   }
   .heat-col {
-    gap: 0.8rem;
-  }
-  .heat-cells {
-    gap: 10px;
-  }
-  .heat-cell {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    border-radius: 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
   }
   .heat-label {
-    font-size: 0.95rem;
+    flex: 0 0 auto;
+    width: 3rem;
+    text-align: right;
+    font-size: 0.88rem;
+  }
+  .heat-cells {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--cell-gap);
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .heat-cell {
+    border-radius: 7px;
   }
   .heat-more {
-    font-size: 0.75rem;
+    margin: 0 0 0 0.15rem;
+    font-size: 0.72rem;
   }
 }
 /* （注：内容由AI生成） */

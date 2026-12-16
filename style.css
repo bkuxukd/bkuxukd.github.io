@@ -210,7 +210,7 @@ header nav li {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 1.15rem;
+  gap: 1.6rem;
   width: 100%;
   max-width: 100%;
   padding: 0.15rem 0;
@@ -238,16 +238,16 @@ header nav li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 .heat-cell {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   background: rgba(var(--c, 168, 176, 187), var(--a, 1));
   box-shadow: none;
   cursor: pointer;
@@ -451,16 +451,13 @@ header nav li {
   .hero-heat {
     margin-top: 0.1rem;
   }
-  /* 竖列排布在手机上收紧列距，方块保持 40px 方便点 */
+  /* 竖列排布在手机上收紧一点列距 */
   .heat-grid {
-    gap: 0.8rem;
+    gap: 1.55rem;
     padding: 0.1rem 0 0.2rem;
   }
   .heat-col {
     gap: 0.45rem;
-  }
-  .heat-cells {
-    gap: 6px;
   }
   .heat-label {
     font-size: 0.84rem;

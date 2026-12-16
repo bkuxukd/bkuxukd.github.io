@@ -181,6 +181,37 @@
         });
         cols = orderByCount(cols);
 
+        // 桌面走中轴对称（左组 | 标签 | 右组），手机走一竖列；两套 DOM 分开生成
+        var wide = window.matchMedia('(min-width: 768px)').matches;
+
+        function makeCell(n, depth) {
+            var cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'heat-cell';
+            cell.setAttribute('data-id', n.id);
+            // 离中轴（手机为离顶部）每远一层多 10% 透明，最淡留 20%
+            cell.style.setProperty('--a', Math.max(0.2, 1 - depth * 0.1));
+            cell.setAttribute('aria-label', (n.title || '无标题') + '，' + fmtDate(n.created_at));
+            return cell;
+        }
+
+        function makeHolder() {
+            var holder = document.createElement('span');
+            holder.className = 'heat-cell is-empty';
+            holder.title = '这一类还没有公开笔记';
+            return holder;
+        }
+
+        function makeMore(def, rest) {
+            var more = document.createElement('a');
+            more.className = 'heat-more';
+            more.href = 'notes.html#' + def.v;
+            more.textContent = '+' + rest;
+            more.title = '这一类还有 ' + rest + ' 条，去 Notes 页看';
+            return more;
+        }
+
+        // 桌面：limit 是单侧块数上限，合计 2×limit；手机：limit 是整列块数上限
         function draw(limit) {
             heatGrid.innerHTML = '';
             cols.forEach(function (col) {
@@ -190,51 +221,66 @@
                 var label = document.createElement('span');
                 label.className = 'heat-label';
                 label.textContent = col.def.label;
-                wrap.appendChild(label);
 
-                var cells = document.createElement('div');
-                cells.className = 'heat-cells';
+                if (wide) {
+                    var cap = limit * 2;
+                    var shown = Math.min(col.notes.length, cap);
+                    var leftBox = document.createElement('div');
+                    leftBox.className = 'heat-cells heat-left';
+                    var rightBox = document.createElement('div');
+                    rightBox.className = 'heat-cells heat-right';
 
-                if (col.notes.length === 0) {
-                    var holder = document.createElement('span');
-                    holder.className = 'heat-cell is-empty';
-                    holder.title = '这一类还没有公开笔记';
-                    cells.appendChild(holder);
-                } else {
-                    col.notes.slice(0, limit).forEach(function (n, i) {
-                        var cell = document.createElement('button');
-                        cell.type = 'button';
-                        cell.className = 'heat-cell';
-                        cell.setAttribute('data-id', n.id);
-                        // 自上而下每块多 10% 透明，最淡留 20%
-                        cell.style.setProperty('--a', Math.max(0.2, 1 - i * 0.1));
-                        cell.setAttribute('aria-label', (n.title || '无标题') + '，' + fmtDate(n.created_at));
-                        cells.appendChild(cell);
-                    });
-                    if (col.notes.length > limit) {
-                        var more = document.createElement('a');
-                        more.className = 'heat-more';
-                        more.href = 'notes.html#' + col.def.v;
-                        more.textContent = '+' + (col.notes.length - limit);
-                        more.title = '这一列还有 ' + (col.notes.length - limit) + ' 条，去 Notes 页看';
-                        cells.appendChild(more);
+                    if (shown === 0) {
+                        rightBox.appendChild(makeHolder());
+                    } else {
+                        // 第 1 条贴轴落在左侧，第 2 条贴轴落在右侧，然后逐层向外
+                        var leftN = Math.ceil(shown / 2);
+                        for (var i = (leftN - 1) * 2; i >= 0; i -= 2) {
+                            leftBox.appendChild(makeCell(col.notes[i], i / 2));
+                        }
+                        for (var j = 1; j < shown; j += 2) {
+                            rightBox.appendChild(makeCell(col.notes[j], (j - 1) / 2));
+                        }
+                        if (col.notes.length > cap) {
+                            rightBox.appendChild(makeMore(col.def, col.notes.length - cap));
+                        }
                     }
+
+                    wrap.appendChild(leftBox);
+                    wrap.appendChild(label);
+                    wrap.appendChild(rightBox);
+                } else {
+                    wrap.appendChild(label);
+                    var cells = document.createElement('div');
+                    cells.className = 'heat-cells';
+
+                    if (col.notes.length === 0) {
+                        cells.appendChild(makeHolder());
+                    } else {
+                        col.notes.slice(0, limit).forEach(function (n, k) {
+                            cells.appendChild(makeCell(n, k));
+                        });
+                        if (col.notes.length > limit) {
+                            cells.appendChild(makeMore(col.def, col.notes.length - limit));
+                        }
+                    }
+
+                    wrap.appendChild(cells);
                 }
 
-                wrap.appendChild(cells);
                 heatGrid.appendChild(wrap);
             });
         }
 
         // 手机竖列：按可用高度试排，保证一屏放下
-        // 桌面横排：只按宽度算一行能放几块，不追求一屏
+        // 桌面横排：按宽度算单侧能放几块，不追求一屏
         var limit = MAX_PER_COL;
-        if (window.matchMedia('(min-width: 768px)').matches) {
+        if (wide) {
             var cs = getComputedStyle(heatGrid.parentNode);
-            var size = parseFloat(cs.getPropertyValue('--cell-size')) || 30;
+            var size = parseFloat(cs.getPropertyValue('--cell-size')) || 34;
             var gap = parseFloat(cs.getPropertyValue('--cell-gap')) || 8;
-            var avail = heatGrid.parentNode.clientWidth - 66; // 左侧标签 3rem + 行间距与余量
-            limit = Math.max(2, Math.floor((avail + gap) / (size + gap)));
+            var side = (heatGrid.parentNode.clientWidth - 84) / 2; // 扣掉正中标签与两侧行距
+            limit = Math.max(2, Math.floor((side + gap) / (size + gap)));
             draw(limit);
         } else {
             draw(limit);

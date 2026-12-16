@@ -27,6 +27,7 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="notes.html" aria-current="page">Notes</a></li>
+                <li><a href="tags.html">Tags</a></li>
                 <li>
                     <span id="themeBtn" tabindex="0" aria-label="切换明暗主题">
                         <span id="themeIcon"></span>
@@ -45,6 +46,10 @@
         </section>
 
         <section id="toolbarSection">
+            <div class="notes-search">
+                <input type="search" id="noteSearch" placeholder="搜索标题、正文、标签…" autocomplete="off" aria-label="搜索笔记">
+                <p id="searchMeta" class="search-meta" hidden></p>
+            </div>
             <div class="notes-toolbar">
                 <div id="catFilter" class="cat-filter" aria-label="按分类筛选笔记"></div>
                 <div class="note-tools" aria-label="调整正文字号">
@@ -93,10 +98,14 @@
     var pageSummary = document.getElementById('pageSummary');
     var toolbarSection = document.getElementById('toolbarSection');
     var catFilter = document.getElementById('catFilter');
+    var noteSearch = document.getElementById('noteSearch');
+    var searchMeta = document.getElementById('searchMeta');
 
     var allNotes = [];
     var filteredNotes = [];
     var currentCat = 'all';
+    var currentTag = '';      // 从 Tags 页带过来的标签（?tag=xxx）
+    var currentKw = '';       // 搜索关键词
     var currentPage = 1;
 
     function escapeHtml(str) {
@@ -137,10 +146,82 @@
         return 'cat-' + normalizeCategory(v);
     }
 
+    // 标签归一：逗号/顿号/空格分隔，统一小写、去重、最多 8 个（与后台一致）
+    function normalizeTags(v) {
+        var arr = Array.isArray(v) ? v : String(v || '').split(/[,，、;；\s]+/);
+        var out = [], seen = {};
+        arr.forEach(function (t) {
+            t = String(t || '').trim().toLowerCase().replace(/^#+/, '');
+            if (!t) return;
+            if (t.length > 24) t = t.slice(0, 24);
+            if (seen[t]) return;
+            seen[t] = 1;
+            out.push(t);
+        });
+        return out.slice(0, 8);
+    }
+
+    // 剥掉 HTML 标签再搜索，避免命中标签字符
+    function htmlToText(html) {
+        var d = document.createElement('div');
+        d.innerHTML = String(html || '');
+        return d.textContent || '';
+    }
+
     // ===== 分类筛选按钮（小胶囊，与卡片标签同款） =====
+    function matchKeyword(note, kw) {
+        if (!kw) return true;
+        if ((note.title || '').toLowerCase().indexOf(kw) >= 0) return true;
+        if (normalizeTags(note.tags).join(' ').indexOf(kw) >= 0) return true;
+        return htmlToText(note.content).toLowerCase().indexOf(kw) >= 0;
+    }
+
+    function matchTag(note, tag) {
+        if (!tag) return true;
+        return normalizeTags(note.tags).indexOf(tag) >= 0;
+    }
+
+    function passes(note) {
+        if (currentCat !== 'all' && normalizeCategory(note.category) !== currentCat) return false;
+        if (!matchTag(note, currentTag)) return false;
+        return matchKeyword(note, currentKw);
+    }
+
     function countOf(catValue) {
-        if (catValue === 'all') return allNotes.length;
-        return allNotes.filter(function (n) { return normalizeCategory(n.category) === catValue; }).length;
+        return allNotes.filter(function (n) {
+            if (catValue !== 'all' && normalizeCategory(n.category) !== catValue) return false;
+            if (!matchTag(n, currentTag)) return false;
+            return matchKeyword(n, currentKw);
+        }).length;
+    }
+
+    // 当前生效的筛选提示（标签 / 关键词），带一键清除
+    function renderSearchMeta() {
+        var parts = [];
+        if (currentTag) parts.push('#' + currentTag);
+        if (currentKw) parts.push('“' + currentKw + '”');
+        if (!parts.length) {
+            searchMeta.hidden = true;
+            searchMeta.innerHTML = '';
+            return;
+        }
+        searchMeta.hidden = false;
+        searchMeta.innerHTML = '筛选 ' + escapeHtml(parts.join(' + ')) +
+            ' · ' + allNotes.filter(passes).length + ' 条 <button type="button" id="clearFilter" class="meta-clear">清除</button>';
+        var clr = document.getElementById('clearFilter');
+        if (clr) clr.addEventListener('click', clearFilters);
+    }
+
+    function clearFilters() {
+        currentTag = '';
+        currentKw = '';
+        noteSearch.value = '';
+        var url = new URL(location.href);
+        url.searchParams.delete('tag');
+        history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+        currentPage = 1;
+        renderFilter();
+        renderNotes();
     }
 
     function applyHash(catValue) {
@@ -170,6 +251,7 @@
             });
             catFilter.appendChild(btnEl);
         });
+        renderSearchMeta();
     }
 
     function pickInitialCategory() {
@@ -179,6 +261,13 @@
             if (CATEGORIES[i].v === hash) return hash;
         }
         return 'all';
+    }
+
+    // ?tag=xxx 从 Tags 页跳过来时预置标签筛选
+    function pickInitialTag() {
+        try {
+            return normalizeTags(new URLSearchParams(location.search).get('tag') || '')[0] || '';
+        } catch (e) { return ''; }
     }
 
     // ===== 正文渲染 =====
@@ -293,6 +382,31 @@
 
         article.appendChild(meta);
 
+        var tagList = normalizeTags(note.tags);
+        if (tagList.length) {
+            var tagWrap = document.createElement('div');
+            tagWrap.className = 'tag-row';
+            tagList.forEach(function (t) {
+                var chip = document.createElement('a');
+                chip.className = 'tag-chip';
+                chip.href = 'notes.html?tag=' + encodeURIComponent(t);
+                chip.textContent = '#' + t;
+                chip.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    currentTag = t;
+                    currentPage = 1;
+                    var url = new URL(location.href);
+                    url.searchParams.set('tag', t);
+                    history.replaceState(null, '', url.pathname + url.search + (url.hash || ''));
+                    renderFilter();
+                    renderNotes();
+                    if (toolbarSection) toolbarSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+                tagWrap.appendChild(chip);
+            });
+            article.appendChild(tagWrap);
+        }
+
         var body = document.createElement('div');
         body.className = 'note-body';
         body.innerHTML = safeContentHtml(note.content);
@@ -303,9 +417,7 @@
     }
 
     function renderNotes() {
-        filteredNotes = allNotes.filter(function (n) {
-            return currentCat === 'all' || normalizeCategory(n.category) === currentCat;
-        });
+        filteredNotes = allNotes.filter(passes);
 
         var totalPages = Math.max(1, Math.ceil(filteredNotes.length / PAGE_SIZE));
         if (currentPage > totalPages) currentPage = totalPages;
@@ -317,10 +429,15 @@
             var empty = document.createElement('article');
             empty.className = 'empty-card';
             var p = document.createElement('p');
-            p.textContent = currentCat === 'all' ? '还没有公开笔记。' : '该分类下还没有公开笔记。';
+            if (currentKw || currentTag) {
+                p.textContent = '没有匹配的笔记，换个词试试，或清除筛选。';
+            } else {
+                p.textContent = currentCat === 'all' ? '还没有公开笔记。' : '该分类下还没有公开笔记。';
+            }
             empty.appendChild(p);
             noteList.appendChild(empty);
             renderPager(0, 1);
+            renderSearchMeta();
             return;
         }
 
@@ -331,6 +448,7 @@
         });
 
         renderPager(filteredNotes.length, totalPages);
+        renderSearchMeta();
     }
 
     // ===== 分页控件 =====
@@ -406,7 +524,9 @@
 
     // ===== 数据加载 =====
     // 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒）
-    var CACHE_KEY = 'bxd.cache.notes.v1';
+    // v2：多了 tags 字段，旧 v1 缓存直接丢弃
+    var CACHE_KEY = 'bxd.cache.notes.v2';
+    try { localStorage.removeItem('bxd.cache.notes.v1'); } catch (e) { }
 
     function readCache() {
         try {
@@ -426,6 +546,7 @@
     function paint(initial) {
         if (initial) {
             currentCat = pickInitialCategory();
+            currentTag = pickInitialTag();
             currentPage = 1;
         }
         renderFilter();
@@ -441,9 +562,23 @@
 
         var { data, error } = await supabase
             .from('notes')
-            .select('id, title, content, category, is_public, created_at')
+            .select('id, title, content, category, tags, is_public, created_at')
             .eq('is_public', true)
             .order('created_at', { ascending: false });
+
+        if (error) {
+            // tags 列还没建时（错误 42703），退回到不带标签的查询，至少能正常浏览
+            var isMissingCol = error.code === '42703' || /tags/i.test(error.message || '');
+            if (isMissingCol) {
+                var retry = await supabase
+                    .from('notes')
+                    .select('id, title, content, category, is_public, created_at')
+                    .eq('is_public', true)
+                    .order('created_at', { ascending: false });
+                data = retry.data;
+                error = retry.error;
+            }
+        }
 
         if (error) {
             if (!cached) {
@@ -461,6 +596,34 @@
         currentPage = 1;
         renderFilter();
         renderNotes();
+    });
+
+    // ===== 搜索（标题 / 正文 / 标签，前端过滤） =====
+    var searchTimer = null;
+    noteSearch.addEventListener('input', function () {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+            currentKw = noteSearch.value.trim().toLowerCase();
+            currentPage = 1;
+            renderFilter();
+            renderNotes();
+        }, 140);
+    });
+    noteSearch.addEventListener('search', function () {
+        currentKw = noteSearch.value.trim().toLowerCase();
+        currentPage = 1;
+        renderFilter();
+        renderNotes();
+    });
+    noteSearch.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && noteSearch.value) {
+            e.preventDefault();
+            noteSearch.value = '';
+            currentKw = '';
+            currentPage = 1;
+            renderFilter();
+            renderNotes();
+        }
     });
 
     // ===== 正文字号调节（A− / A＋，记忆到本地） =====

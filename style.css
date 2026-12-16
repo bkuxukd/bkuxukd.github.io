@@ -821,7 +821,7 @@ article .note-body {
 }
 /* 正文：灰色、宽行距，读起来像印刷页 */
 .note-card .note-body {
-  order: 3;
+  order: 4;
   margin: 0;
   font-size: calc(0.98rem * var(--note-scale));
   line-height: 1.95;
@@ -957,6 +957,163 @@ article .note-body {
   line-height: 1.6;
   color: var(--pico-muted-color);
 }
+/* ===== Notes 顶部搜索框 ===== */
+.notes-search {
+  margin-bottom: 0.8rem;
+}
+.notes-search input[type="search"] {
+  margin: 0;
+  height: 2.4rem;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  background: var(--pico-card-background-color);
+}
+.search-meta {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  color: var(--pico-muted-color);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.meta-clear {
+  width: auto;
+  margin: 0;
+  padding: 0.08rem 0.5rem;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  border-radius: 999px;
+  border: 1px solid var(--pico-muted-border-color);
+  background: transparent;
+  color: var(--pico-muted-color);
+}
+.meta-clear:hover {
+  color: var(--pico-primary);
+  border-color: var(--pico-primary);
+  background: transparent;
+}
+/* ===== 笔记标签（小胶囊，跨分类聚合用） ===== */
+.tag-row {
+  order: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.5rem 0 0.15rem;
+}
+.tag-chip {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  padding: 0.06rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--pico-muted-border-color);
+  color: var(--pico-muted-color);
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.tag-chip:hover {
+  color: var(--pico-primary);
+  border-color: var(--pico-primary);
+}
+/* 后台卡片：标签挤在元信息行里，不参与卡片网格布局 */
+.tag-row-inline {
+  display: inline-flex;
+  margin: 0;
+  gap: 0.25rem;
+}
+.tag-row-inline .tag-chip {
+  font-size: 0.68rem;
+  padding: 0.02rem 0.42rem;
+  border-style: dashed;
+}
+/* ===== Tags 聚合页 ===== */
+.page-tags > section {
+  max-width: 56rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.page-tags section + section {
+  margin-top: 1rem;
+}
+.page-tags hgroup h2 {
+  font-size: 1.9rem;
+  margin: 0 0 0.35rem;
+  letter-spacing: -0.02em;
+}
+.page-tags hgroup p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--pico-muted-color);
+}
+.tag-summary {
+  margin: 0 0 1rem;
+  font-size: 0.82rem;
+  color: var(--pico-muted-color);
+}
+.tag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
+  gap: 0.8rem;
+}
+.tag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.8rem 0.85rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 12px;
+  background: var(--pico-card-background-color);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.tag-card:hover {
+  border-color: var(--pico-primary);
+  transform: translateY(-1px);
+}
+.tag-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.tag-card-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.tag-card.is-top .tag-card-name {
+  color: var(--pico-primary);
+}
+.tag-card-count {
+  font-size: 0.72rem;
+  color: var(--pico-muted-color);
+  white-space: nowrap;
+}
+.tag-card-latest {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+.tag-card-note {
+  font-size: 0.78rem;
+  color: var(--pico-muted-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tag-card-foot {
+  font-size: 0.7rem;
+  color: var(--pico-muted-color);
+  opacity: 0.75;
+}
+@media (max-width: 640px) {
+  .tag-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* 空状态 */
 .empty-card {
   text-align: center;

@@ -28,6 +28,7 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="notes.html">Notes</a></li>
+                <li><a href="tags.html">Tags</a></li>
                 <li>
                     <span id="themeBtn" tabindex="0" aria-label="切换明暗主题">
                         <span id="themeIcon"></span>
@@ -109,6 +110,12 @@
                             <!-- 选项由脚本按 CATEGORIES 生成 -->
                         </select>
                     </div>
+                </div>
+
+                <label for="noteTags">标签</label>
+                <input type="text" id="noteTags" name="tags" placeholder="用逗号或空格分隔，如：supabase 前端 折腾">
+                <div class="field-hint">
+                    <span>不填也行；标签用来跨分类聚合，可在 Tags 页看热词</span>
                 </div>
 
                 <label>内容</label>
@@ -206,6 +213,7 @@
     var noteId = document.getElementById('noteId');
     var noteTitle = document.getElementById('noteTitle');
     var noteCategory = document.getElementById('noteCategory');
+    var noteTags = document.getElementById('noteTags');
     var noteContent = document.getElementById('editor'); // 富文本编辑区（Quill 接管）
     var isPublic = document.getElementById('isPublic');
     var submitBtn = document.getElementById('submitBtn');
@@ -272,6 +280,21 @@
 
     function categoryClass(v) {
         return 'cat-' + normalizeCategory(v);
+    }
+
+    // 标签归一：逗号/顿号/空格都能分隔，统一小写、去重、最多 8 个、单个最长 24 字
+    function normalizeTags(v) {
+        var arr = Array.isArray(v) ? v : String(v || '').split(/[,，、;；\s]+/);
+        var out = [], seen = {};
+        arr.forEach(function (t) {
+            t = String(t || '').trim().toLowerCase().replace(/^#+/, '');
+            if (!t) return;
+            if (t.length > 24) t = t.slice(0, 24);
+            if (seen[t]) return;
+            seen[t] = 1;
+            out.push(t);
+        });
+        return out.slice(0, 8);
     }
 
     // ===== 轻提示（替代 alert） =====
@@ -400,6 +423,7 @@
             title: noteTitle.value,
             content: getContentHtml(),
             category: noteCategory.value,
+            tags: noteTags.value,
             isPublic: isPublic.checked,
             editingId: editingId,
             at: Date.now()
@@ -450,6 +474,7 @@
         noteTitle.value = d.title || '';
         setContentHtml(d.content);
         if (d.category) noteCategory.value = d.category;
+        noteTags.value = d.tags || '';
         isPublic.checked = d.isPublic !== false;
         updateCharCount();
         baseline = snapshot();
@@ -458,7 +483,7 @@
 
     // ===== 脏检查：表单当前状态指纹 =====
     function snapshot() {
-        return [noteTitle.value, getContentHtml(), noteCategory.value, isPublic.checked ? '1' : '0'].join('\u0001');
+        return [noteTitle.value, getContentHtml(), noteCategory.value, noteTags.value, isPublic.checked ? '1' : '0'].join('\u0001');
     }
 
     // ===== 登录状态 =====
@@ -557,6 +582,7 @@
             title: title,
             content: content,
             category: noteCategory.value || FALLBACK_CAT,
+            tags: normalizeTags(noteTags.value),
             is_public: isPublic.checked
         };
         var wasEditing = !!editingId;
@@ -601,6 +627,7 @@
     // 标题与分类变化也存草稿
     noteTitle.addEventListener('input', scheduleDraft);
     noteCategory.addEventListener('change', scheduleDraft);
+    noteTags.addEventListener('input', scheduleDraft);
     isPublic.addEventListener('change', scheduleDraft);
 
     // ===== 编辑浮窗 =====
@@ -673,6 +700,7 @@
             noteCategory.appendChild(opt);
         }
         noteCategory.value = cat;
+        noteTags.value = Array.isArray(note.tags) ? note.tags.join(' ') : '';
 
         submitBtn.textContent = '更新笔记';
         formTitle.textContent = '编辑笔记';
@@ -747,6 +775,20 @@
         meta.appendChild(right);
         article.appendChild(meta);
 
+        // 标签直接跟在元信息行里，不额外占一行（后台列表是两列网格）
+        var tagList = normalizeTags(note.tags);
+        if (tagList.length) {
+            var tagWrap = document.createElement('span');
+            tagWrap.className = 'tag-row tag-row-inline';
+            tagList.forEach(function (t) {
+                var chip = document.createElement('span');
+                chip.className = 'tag-chip';
+                chip.textContent = '#' + t;
+                tagWrap.appendChild(chip);
+            });
+            right.appendChild(tagWrap);
+        }
+
         var actions = document.createElement('p');
         actions.className = 'admin-actions';
 
@@ -782,7 +824,8 @@
         if (!kw) return true;
         var t = (note.title || '').toLowerCase();
         var c = htmlToText(note.content).toLowerCase();
-        return t.indexOf(kw) >= 0 || c.indexOf(kw) >= 0;
+        var g = normalizeTags(note.tags).join(' ');
+        return t.indexOf(kw) >= 0 || c.indexOf(kw) >= 0 || g.indexOf(kw) >= 0;
     }
 
     // ===== 搜索命中标注：先转义再插 <mark>，避免 XSS =====
@@ -909,7 +952,7 @@
     async function loadAdminNotes() {
         var { data, error } = await supabase
             .from('notes')
-            .select('id, title, content, category, is_public, created_at')
+            .select('id, title, content, category, tags, is_public, created_at')
             .order('created_at', { ascending: false });
 
         if (error) {

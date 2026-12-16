@@ -43,6 +43,7 @@
 
         <section class="hero-heat" aria-label="公开笔记一览，按分类排列">
             <div class="heat-grid" id="heatGrid"></div>
+            <div class="heat-timeline" id="heatTimeline" role="group" aria-label="按月回看写作足迹" hidden></div>
         </section>
     </main>
 
@@ -106,6 +107,7 @@
     var heatModalMeta = document.getElementById('heatModalMeta');
     var heatModalBody = document.getElementById('heatModalBody');
     var heatModalClose = document.getElementById('heatModalClose');
+    var heatTimeline = document.getElementById('heatTimeline');
     var heatById = {};
 
     var CAT_DEFS = [
@@ -425,56 +427,211 @@
     });
     window.addEventListener('scroll', hideTip, true);
 
+    // ===== 时间窗口：首页只画最近一个窗口，靠时间条回看更早 =====
+    var WINDOW_MONTHS = 3;
+    var monthNames = null;   // [{ key:'2026-12', label:'2026年12月', n:12 }]，新 → 旧
+    var anchorKey = null;    // 当前窗口的最新月份
+
+    function monthKeyOf(d) {
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    }
+
+    function monthLabel(key) {
+        var p = key.split('-');
+        return p[0] + '年' + parseInt(p[1], 10) + '月';
+    }
+
+    function monthStart(key, offset) {
+        var p = key.split('-');
+        return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1 + (offset || 0), 1, 0, 0, 0, 0);
+    }
+
+    function monthEnd(key) {
+        var p = key.split('-');
+        return new Date(parseInt(p[0], 10), parseInt(p[1], 10), 0, 23, 59, 59, 999);
+    }
+
+    // 时间戳 → 月份清单（新 → 旧），顺手统计每月条数给刻度定长短
+    function buildMonths(stamps) {
+        var map = {};
+        stamps.forEach(function (iso) {
+            var k = monthKeyOf(new Date(iso));
+            map[k] = (map[k] || 0) + 1;
+        });
+        return Object.keys(map).sort().reverse().map(function (k) {
+            return { key: k, label: monthLabel(k), n: map[k] };
+        });
+    }
+
+    function anchorIndex() {
+        var idx = 0;
+        if (!monthNames) return idx;
+        monthNames.forEach(function (m, i) { if (m.key === anchorKey) idx = i; });
+        return idx;
+    }
+
+    // 时间条：一个新一个刻度，长短深浅表示当月写了多少
+    function renderTimeline() {
+        if (!monthNames || monthNames.length < 2) {
+            heatTimeline.hidden = true;
+            return;
+        }
+        heatTimeline.hidden = false;
+
+        var maxN = 1;
+        monthNames.forEach(function (m) { if (m.n > maxN) maxN = m.n; });
+        var idx = anchorIndex();
+        // 宽屏时间条竖着挂，长度落在宽上；窄屏横在下方，长度落在高上
+        var vertical = window.matchMedia('(min-width: 1024px)').matches;
+
+        heatTimeline.innerHTML = '';
+        monthNames.forEach(function (m, i) {
+            var t = document.createElement('button');
+            t.type = 'button';
+            t.className = 'tl-tick';
+            t.setAttribute('data-m', m.key);
+            t.setAttribute('data-tip', m.label + ' · ' + m.n + ' 条');
+            t.setAttribute('aria-label', m.label + '，' + m.n + ' 条');
+            var ratio = m.n / maxN;
+            // 尺寸直接内联，宽屏竖着（长度在宽），窄屏横着（长度在高）
+            if (vertical) {
+                t.style.width = (8 + 34 * ratio).toFixed(1) + 'px';
+                t.style.height = '3px';
+            } else {
+                t.style.height = (7 + 20 * ratio).toFixed(1) + 'px';
+                t.style.width = '5px';
+            }
+            if (i >= idx && i < idx + WINDOW_MONTHS) t.className += ' is-in';
+            if (i === idx) {
+                t.className += ' is-anchor';
+                t.setAttribute('aria-current', 'true');
+            }
+            heatTimeline.appendChild(t);
+        });
+    }
+
+    function updateSummary() {
+        if (!monthNames || !monthNames.length) return;
+        var idx = anchorIndex();
+        var newest = monthNames[idx];
+        var oldestKey = monthNames[Math.min(idx + WINDOW_MONTHS - 1, monthNames.length - 1)].key;
+        var range = oldestKey === newest.key
+            ? newest.label
+            : monthLabel(oldestKey) + '–' + monthLabel(newest.key).replace(/^\d+年/, '');
+        heatSummary.textContent = range + ' · ' + (lastNotes ? lastNotes.length : 0) + ' 条';
+    }
+
     // ===== 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒） =====
-    var CACHE_KEY = 'bxd.cache.notes.v1';
+    var CACHE_KEY = 'bxd.cache.heat.v2';
 
     function readCache() {
         try {
             var raw = localStorage.getItem(CACHE_KEY);
             if (!raw) return null;
             var obj = JSON.parse(raw);
-            return (obj && obj.list && obj.list.length) ? obj.list : null;
+            if (!obj || !obj.list || !obj.list.length || !obj.months || !obj.months.length) return null;
+            return obj;
         } catch (e) { return null; }
     }
 
-    function writeCache(list) {
+    function writeCache(obj) {
         try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), list: list }));
+            localStorage.setItem(CACHE_KEY, JSON.stringify(obj));
         } catch (e) { /* 隐私模式或超配额，忽略 */ }
+    }
+
+    function apiHeaders() {
+        return { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
+    }
+
+    function apiGet(url) {
+        return fetch(url, { headers: apiHeaders() }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        });
     }
 
     var lastNotes = null;
 
-    function loadHeat() {
-        var cached = readCache();
-        if (cached) {
-            lastNotes = cached;
-            renderHeat(cached);
-        }
+    // 只拉当前窗口的正文，字段仍带 content（点方块要直接看全文）
+    function loadWindow() {
+        var from = monthStart(anchorKey, -(WINDOW_MONTHS - 1));
+        var to = monthEnd(anchorKey);
+        var url = SUPABASE_URL + '/rest/v1/notes?select=id,category,title,content,created_at'
+            + '&is_public=eq.true'
+            + '&created_at=gte.' + encodeURIComponent(from.toISOString())
+            + '&created_at=lte.' + encodeURIComponent(to.toISOString())
+            + '&order=created_at.asc';
 
-        var url = SUPABASE_URL + '/rest/v1/notes?select=id,category,title,content,created_at&is_public=eq.true&order=created_at.asc';
-        fetch(url, {
-            headers: {
-                'apikey': SUPABASE_KEY,
-                'Authorization': 'Bearer ' + SUPABASE_KEY
-            }
-        }).then(function (r) {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-        }).then(function (rows) {
+        heatGrid.classList.add('is-loading');
+        return apiGet(url).then(function (rows) {
             lastNotes = rows || [];
             renderHeat(lastNotes);
-            writeCache(lastNotes);
+            updateSummary();
+            heatGrid.classList.remove('is-loading');
+            writeCache({ at: Date.now(), anchor: anchorKey, months: monthNames, list: lastNotes });
+        }).catch(function (e) {
+            heatGrid.classList.remove('is-loading');
+            throw e;
+        });
+    }
+
+    function loadHeat() {
+        // 先清掉旧版全量缓存，省得占着空间
+        try { localStorage.removeItem('bxd.cache.notes.v1'); } catch (e) { }
+
+        var cached = readCache();
+        if (cached) {
+            monthNames = cached.months;
+            anchorKey = cached.anchor || cached.months[0].key;
+            lastNotes = cached.list;
+            renderTimeline();
+            renderHeat(cached.list);
+            updateSummary();
+        }
+
+        // 第一枪只取时间戳：很轻，用来画时间条并确认有哪些月份
+        var stampUrl = SUPABASE_URL + '/rest/v1/notes?select=created_at&is_public=eq.true&order=created_at.asc';
+        apiGet(stampUrl).then(function (rows) {
+            var stamps = (rows || []).map(function (r) { return r.created_at; });
+            monthNames = buildMonths(stamps);
+
+            if (!monthNames.length) {
+                heatTimeline.hidden = true;
+                lastNotes = [];
+                renderHeat(lastNotes);
+                heatSummary.textContent = 'No notes yet';
+                return;
+            }
+
+            var known = false;
+            monthNames.forEach(function (m) { if (m.key === anchorKey) known = true; });
+            if (!known) anchorKey = monthNames[0].key;
+
+            renderTimeline();
+            return loadWindow();
         }).catch(function () {
             if (!cached) heatSummary.textContent = 'Stats unavailable';
         });
     }
 
-    // 旋转屏幕或改窗口大小后，重新按高度算每列块数
+    // 点刻度：把那个月当窗口最新端，重新取数
+    heatTimeline.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('.tl-tick') : null;
+        if (!t) return;
+        var key = t.getAttribute('data-m');
+        if (!key || key === anchorKey) return;
+        anchorKey = key;
+        renderTimeline();
+        loadWindow().catch(function () { });
+    });
+
+    // 旋转屏幕或改窗口大小后，重新按高度算每列块数；时间条跨断点要换方向轴
     var resizeTimer;
     window.addEventListener('resize', function () {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
+            if (monthNames) renderTimeline();
             if (lastNotes) renderHeat(lastNotes);
         }, 200);
     });

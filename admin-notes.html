@@ -192,7 +192,8 @@
         { v: 'general',  label: '通识' },
         { v: 'music',    label: '音乐' },
         { v: 'language', label: '语言' },
-        { v: 'tools',    label: '工具' }
+        { v: 'tools',    label: '工具' },
+        { v: 'links',    label: '网址' }
     ];
     var FALLBACK_CAT = 'general';
 
@@ -255,11 +256,10 @@
     }
 
     function normalizeCategory(v) {
-        if (!v) return FALLBACK_CAT;
         for (var i = 0; i < CATEGORIES.length; i++) {
             if (CATEGORIES[i].v === v) return v;
         }
-        return 'other';
+        return FALLBACK_CAT;
     }
 
     function categoryLabel(v) {
@@ -271,8 +271,7 @@
     }
 
     function categoryClass(v) {
-        var key = normalizeCategory(v);
-        return key === 'other' ? 'cat-other' : 'cat-' + key;
+        return 'cat-' + normalizeCategory(v);
     }
 
     // ===== 轻提示（替代 alert） =====
@@ -687,9 +686,7 @@
         var pos = -1;
         var idx = 0;
         allNotes.forEach(function (n) {
-            var okCat = curFilter === 'all' ? true
-                : curFilter === 'other' ? normalizeCategory(n.category) === 'other'
-                : normalizeCategory(n.category) === curFilter;
+            var okCat = curFilter === 'all' ? true : normalizeCategory(n.category) === curFilter;
             if (okCat && matchKeyword(n, curKw)) {
                 if (n.id === note.id) pos = idx;
                 idx++;
@@ -809,10 +806,7 @@
         var kw = (adminSearch.value || '').trim().toLowerCase();
 
         var list = allNotes.filter(function (n) {
-            var okCat = true;
-            if (filter === 'all') okCat = true;
-            else if (filter === 'other') okCat = normalizeCategory(n.category) === 'other';
-            else okCat = normalizeCategory(n.category) === filter;
+            var okCat = filter === 'all' ? true : normalizeCategory(n.category) === filter;
             return okCat && matchKeyword(n, kw);
         });
 

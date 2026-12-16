@@ -172,27 +172,28 @@ header nav li {
   flex-wrap: wrap;
   justify-content: center;
 }
-/* ===== 首页写作足迹（最近 8 周 × 分类） ===== */
+/* ===== 首页写作足迹（按分类竖列，一条笔记一个方块，越往下越浅） ===== */
 .hero-heat {
   margin-top: 0.4rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.4rem;
+  width: 100%;
   max-width: 100%;
-  /* 分类色：与笔记卡片同一套低饱和色板 */
-  --c-general: 168, 176, 187;
-  --c-music: 194, 144, 164;
-  --c-language: 155, 145, 189;
-  --c-tools: 107, 143, 126;
-  --c-other: 157, 148, 184;
+  /* 分类色：与笔记卡片、Notes 胶囊同一套色板（rgb 三元组，方便叠透明度） */
+  --c-general: 200, 155, 94;
+  --c-music: 91, 63, 191;
+  --c-language: 255, 122, 69;
+  --c-tools: 107, 107, 107;
+  --c-links: 77, 163, 232;
 }
 [data-theme="dark"] .hero-heat {
-  --c-general: 190, 198, 208;
-  --c-music: 214, 176, 192;
-  --c-language: 185, 176, 214;
-  --c-tools: 157, 189, 171;
-  --c-other: 186, 178, 210;
+  --c-general: 217, 178, 122;
+  --c-music: 157, 139, 232;
+  --c-language: 255, 160, 122;
+  --c-tools: 158, 158, 158;
+  --c-links: 121, 191, 240;
 }
 .footer-stat {
   display: block;
@@ -204,58 +205,60 @@ header nav li {
 .footer-stat:empty {
   display: none;
 }
+/* 列：一类一列，列头是分类名，方块自上而下由新到旧 */
 .heat-grid {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.15rem;
+  width: 100%;
   max-width: 100%;
-  overflow-x: auto;
-  padding: 0.15rem;
+  padding: 0.15rem 0;
 }
-.heat-row {
+.heat-col {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
+  min-width: 0;
 }
-.heat-row.cat-general { --c: var(--c-general); }
-.heat-row.cat-music { --c: var(--c-music); }
-.heat-row.cat-language { --c: var(--c-language); }
-.heat-row.cat-tools { --c: var(--c-tools); }
-.heat-row.cat-other { --c: var(--c-other); }
+.heat-col.cat-general { --c: var(--c-general); }
+.heat-col.cat-music { --c: var(--c-music); }
+.heat-col.cat-language { --c: var(--c-language); }
+.heat-col.cat-tools { --c: var(--c-tools); }
+.heat-col.cat-links { --c: var(--c-links); }
 .heat-label {
-  flex: 0 0 auto;
-  width: 2.1rem;
-  text-align: right;
-  font-size: 0.66rem;
-  color: var(--pico-muted-color);
+  font-size: 0.88rem;
+  line-height: 1.3;
+  color: var(--pico-color);
+  white-space: nowrap;
   user-select: none;
 }
 .heat-cells {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
+  gap: 7px;
 }
 .heat-cell {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 3px;
-  background: rgba(var(--c, 168, 176, 187), 0.62);
+  border-radius: 8px;
+  background: rgba(var(--c, 168, 176, 187), var(--a, 1));
   box-shadow: none;
   cursor: pointer;
   transition: transform 0.14s ease, background-color 0.14s ease;
 }
 .heat-cell:hover {
-  background: rgba(var(--c, 168, 176, 187), 0.95);
-  transform: translateY(-2px) scale(1.12);
+  background: rgb(var(--c, 168, 176, 187));
+  transform: translateY(-2px);
 }
 .heat-cell:focus-visible {
-  outline: 2px solid rgba(var(--c, 168, 176, 187), 0.9);
+  outline: 2px solid rgb(var(--c, 168, 176, 187));
   outline-offset: 2px;
 }
 .heat-cell.is-empty {
@@ -265,9 +268,14 @@ header nav li {
   pointer-events: none;
 }
 .heat-more {
-  font-size: 0.66rem;
+  margin-top: 0.1rem;
+  font-size: 0.68rem;
+  line-height: 1;
   color: var(--pico-muted-color);
-  margin-left: 0.15rem;
+  text-decoration: none;
+}
+.heat-more:hover {
+  color: rgb(var(--c, 168, 176, 187));
 }
 /* 悬停浮层：跟随鼠标显示笔记标题 */
 .heat-tip {
@@ -443,28 +451,19 @@ header nav li {
   .hero-heat {
     margin-top: 0.1rem;
   }
-  /* 方块放大到手指能点准：44px 触控区（Apple 建议最小 44），一类一行，超出横向滑动 */
+  /* 竖列排布在手机上收紧列距，方块保持 40px 方便点 */
   .heat-grid {
-    gap: 5px;
+    gap: 0.8rem;
     padding: 0.1rem 0 0.2rem;
-    -webkit-overflow-scrolling: touch;
   }
-  .heat-row {
+  .heat-col {
     gap: 0.45rem;
   }
   .heat-cells {
-    gap: 8px;
-    flex-wrap: nowrap;
-  }
-  .heat-cell {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    border-radius: 6px;
+    gap: 6px;
   }
   .heat-label {
-    width: 2.4rem;
-    font-size: 0.72rem;
+    font-size: 0.84rem;
   }
   .heat-modal-card {
     max-height: 82vh;
@@ -579,40 +578,48 @@ article .note-body {
   --cat-fg: #5f6874;
 }
 .cat-filter .cat-btn.cat-general {
-  --cat-bg: #f3f5f7;
-  --cat-fg: #5f6874;
+  --cat-bg: #faf4e9;
+  --cat-fg: #8a6531;
 }
 .cat-filter .cat-btn.cat-music {
-  --cat-bg: #f7eff2;
-  --cat-fg: #96697d;
+  --cat-bg: #efecfa;
+  --cat-fg: #4b34a2;
 }
 .cat-filter .cat-btn.cat-language {
-  --cat-bg: #f2f0f7;
-  --cat-fg: #726a91;
+  --cat-bg: #fff1eb;
+  --cat-fg: #c0522a;
 }
 .cat-filter .cat-btn.cat-tools {
-  --cat-bg: #edf3f0;
-  --cat-fg: #4f6d5d;
+  --cat-bg: #f2f2f2;
+  --cat-fg: #555555;
+}
+.cat-filter .cat-btn.cat-links {
+  --cat-bg: #eaf5fd;
+  --cat-fg: #2a6fa8;
 }
 [data-theme="dark"] .cat-filter .cat-btn.cat-all {
   --cat-bg: rgba(168, 176, 187, 0.16);
   --cat-fg: #b8c0ca;
 }
 [data-theme="dark"] .cat-filter .cat-btn.cat-general {
-  --cat-bg: rgba(168, 176, 187, 0.14);
-  --cat-fg: #b8c0ca;
+  --cat-bg: rgba(200, 155, 94, 0.16);
+  --cat-fg: #d9b27a;
 }
 [data-theme="dark"] .cat-filter .cat-btn.cat-music {
-  --cat-bg: rgba(194, 144, 164, 0.15);
-  --cat-fg: #d3b0be;
+  --cat-bg: rgba(91, 63, 191, 0.22);
+  --cat-fg: #b3a5ee;
 }
 [data-theme="dark"] .cat-filter .cat-btn.cat-language {
-  --cat-bg: rgba(155, 145, 189, 0.16);
-  --cat-fg: #bcb3d5;
+  --cat-bg: rgba(255, 122, 69, 0.16);
+  --cat-fg: #ffa07a;
 }
 [data-theme="dark"] .cat-filter .cat-btn.cat-tools {
-  --cat-bg: rgba(107, 143, 126, 0.16);
-  --cat-fg: #a9c8b6;
+  --cat-bg: rgba(158, 158, 158, 0.18);
+  --cat-fg: #b8b8b8;
+}
+[data-theme="dark"] .cat-filter .cat-btn.cat-links {
+  --cat-bg: rgba(77, 163, 232, 0.18);
+  --cat-fg: #79bff0;
 }
 .cat-filter .cat-count {
   font-size: 0.7rem;
@@ -706,16 +713,16 @@ article .note-body {
   color: var(--pico-primary);
 }
 /* 分类色：卡片的竖线与小圆点共用一套 --cat */
-.note-card.cat-general { --cat: #8e9cad; }
-.note-card.cat-music { --cat: #c07f97; }
-.note-card.cat-language { --cat: #8b81b8; }
-.note-card.cat-tools { --cat: #6b8f7e; }
-.note-card.cat-other { --cat: #8c84b0; }
-[data-theme="dark"] .note-card.cat-general { --cat: #a9b7c8; }
-[data-theme="dark"] .note-card.cat-music { --cat: #d99cb2; }
-[data-theme="dark"] .note-card.cat-language { --cat: #a99ed6; }
-[data-theme="dark"] .note-card.cat-tools { --cat: #9dbdab; }
-[data-theme="dark"] .note-card.cat-other { --cat: #a79fd0; }
+.note-card.cat-general { --cat: #c89b5e; }
+.note-card.cat-music { --cat: #5b3fbf; }
+.note-card.cat-language { --cat: #ff7a45; }
+.note-card.cat-tools { --cat: #6b6b6b; }
+.note-card.cat-links { --cat: #4da3e8; }
+[data-theme="dark"] .note-card.cat-general { --cat: #d9b27a; }
+[data-theme="dark"] .note-card.cat-music { --cat: #9d8be8; }
+[data-theme="dark"] .note-card.cat-language { --cat: #ffa07a; }
+[data-theme="dark"] .note-card.cat-tools { --cat: #9e9e9e; }
+[data-theme="dark"] .note-card.cat-links { --cat: #79bff0; }
 /* 元信息排在标题上方：日期前一条分类色竖条 */
 .note-meta {
   order: 1;
@@ -932,16 +939,16 @@ article .note-body {
   border-radius: 50%;
   background: var(--cat, var(--dot, #a8b0bb));
 }
-.cat-tag.cat-general { --dot: #8e9cad; }
-.cat-tag.cat-music { --dot: #c07f97; }
-.cat-tag.cat-language { --dot: #8b81b8; }
-.cat-tag.cat-tools { --dot: #6b8f7e; }
-.cat-tag.cat-other { --dot: #8c84b0; }
-[data-theme="dark"] .cat-tag.cat-general { --dot: #a9b7c8; }
-[data-theme="dark"] .cat-tag.cat-music { --dot: #d99cb2; }
-[data-theme="dark"] .cat-tag.cat-language { --dot: #a99ed6; }
-[data-theme="dark"] .cat-tag.cat-tools { --dot: #9dbdab; }
-[data-theme="dark"] .cat-tag.cat-other { --dot: #a79fd0; }
+.cat-tag.cat-general { --dot: #c89b5e; }
+.cat-tag.cat-music { --dot: #5b3fbf; }
+.cat-tag.cat-language { --dot: #ff7a45; }
+.cat-tag.cat-tools { --dot: #6b6b6b; }
+.cat-tag.cat-links { --dot: #4da3e8; }
+[data-theme="dark"] .cat-tag.cat-general { --dot: #d9b27a; }
+[data-theme="dark"] .cat-tag.cat-music { --dot: #9d8be8; }
+[data-theme="dark"] .cat-tag.cat-language { --dot: #ffa07a; }
+[data-theme="dark"] .cat-tag.cat-tools { --dot: #9e9e9e; }
+[data-theme="dark"] .cat-tag.cat-links { --dot: #79bff0; }
 /* ===== 分页 ===== */
 .note-pager {
   display: flex;

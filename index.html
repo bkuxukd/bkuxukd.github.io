@@ -93,10 +93,10 @@
 
     updateUI();
 
-    // ===== 首页笔记一览：一条笔记一个方块，按分类分行 =====
+    // ===== 首页笔记一览：一类一列，一条笔记一个方块，越往下越旧越浅 =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
-    var MAX_PER_ROW = 24; // 每类最多显示多少个方块
+    var MAX_PER_COL = 12; // 每列最多显示多少个方块（实际按屏幕高度再收）
 
     var heatGrid = document.getElementById('heatGrid');
     var heatSummary = document.getElementById('heatSummary');
@@ -113,7 +113,7 @@
         { v: 'music',    label: '音乐' },
         { v: 'language', label: '语言' },
         { v: 'tools',    label: '工具' },
-        { v: 'other',    label: '其他' }
+        { v: 'links',    label: '网址' }
     ];
 
     function pad2(n) {
@@ -129,7 +129,27 @@
         for (var i = 0; i < CAT_DEFS.length; i++) {
             if (CAT_DEFS[i].v === v) return v;
         }
-        return 'other';
+        return 'general';
+    }
+
+    // ===== 列序：笔迹越多越居中，数量相同看最近一条的时间 =====
+    function orderByCount(cols) {
+        cols.sort(function (a, b) {
+            if (b.notes.length !== a.notes.length) return b.notes.length - a.notes.length;
+            var at = a.notes.length ? new Date(a.notes[0].created_at).getTime() : 0;
+            var bt = b.notes.length ? new Date(b.notes[0].created_at).getTime() : 0;
+            return bt - at;
+        });
+        // 从正中开始左右交替填：5 列时落位 3 → 2 → 4 → 1 → 5
+        var out = new Array(cols.length);
+        var mid = Math.floor(cols.length / 2);
+        out[mid] = cols[0];
+        var left = mid - 1, right = mid + 1;
+        for (var i = 1; i < cols.length; i++) {
+            if (i % 2 === 1) out[left--] = cols[i];
+            else out[right++] = cols[i];
+        }
+        return out;
     }
 
     function renderHeat(notes) {
@@ -145,64 +165,74 @@
         heatById = {};
 
         notes.forEach(function (n) {
-            var c = normCat(n.category);
-            byCat[c].push(n);
+            byCat[normCat(n.category)].push(n);
             heatById[n.id] = n;
             if (new Date(n.created_at) >= monthStart) monthCount++;
         });
 
-        heatGrid.innerHTML = '';
-
-        CAT_DEFS.forEach(function (c) {
-            var list = byCat[c.v] || [];
-            // "其他"类没有数据就不占一行
-            if (c.v === 'other' && list.length === 0) return;
-
-            // 只取最近的 MAX_PER_ROW 条，按时间正序从左往右排
-            list.sort(function (a, b) {
-                return new Date(a.created_at) - new Date(b.created_at);
-            });
-            var shown = list.slice(-MAX_PER_ROW);
-
-            var row = document.createElement('div');
-            row.className = 'heat-row cat-' + c.v;
-
-            var label = document.createElement('span');
-            label.className = 'heat-label';
-            label.textContent = c.label;
-            row.appendChild(label);
-
-            var cells = document.createElement('div');
-            cells.className = 'heat-cells';
-
-            if (shown.length === 0) {
-                var holder = document.createElement('span');
-                holder.className = 'heat-cell is-empty';
-                holder.title = '这一类还没有公开笔记';
-                cells.appendChild(holder);
-            } else {
-                shown.forEach(function (n) {
-                    var cell = document.createElement('button');
-                    cell.type = 'button';
-                    cell.className = 'heat-cell';
-                    cell.setAttribute('data-id', n.id);
-                    cell.setAttribute('aria-label', (n.title || '无标题') + '，' + fmtDate(n.created_at));
-                    cells.appendChild(cell);
-                });
-            }
-
-            row.appendChild(cells);
-
-            // 超出上限时给个提示
-            if (list.length > MAX_PER_ROW) {
-                var more = document.createElement('span');
-                more.className = 'heat-more';
-                more.textContent = '+' + (list.length - MAX_PER_ROW);
-                row.appendChild(more);
-            }
-
-            heatGrid.appendChild(row);
+        // 一类一列，列内按时间倒序：最新的压在最上面
+        var cols = CAT_DEFS.map(function (c) {
+            return {
+                def: c,
+                notes: (byCat[c.v] || []).slice().sort(function (a, b) {
+                    return new Date(b.created_at) - new Date(a.created_at);
+                })
+            };
         });
+        cols = orderByCount(cols);
+
+        function draw(limit) {
+            heatGrid.innerHTML = '';
+            cols.forEach(function (col) {
+                var wrap = document.createElement('div');
+                wrap.className = 'heat-col cat-' + col.def.v;
+
+                var label = document.createElement('span');
+                label.className = 'heat-label';
+                label.textContent = col.def.label;
+                wrap.appendChild(label);
+
+                var cells = document.createElement('div');
+                cells.className = 'heat-cells';
+
+                if (col.notes.length === 0) {
+                    var holder = document.createElement('span');
+                    holder.className = 'heat-cell is-empty';
+                    holder.title = '这一类还没有公开笔记';
+                    cells.appendChild(holder);
+                } else {
+                    col.notes.slice(0, limit).forEach(function (n, i) {
+                        var cell = document.createElement('button');
+                        cell.type = 'button';
+                        cell.className = 'heat-cell';
+                        cell.setAttribute('data-id', n.id);
+                        // 自上而下每块多 10% 透明，最淡留 20%
+                        cell.style.setProperty('--a', Math.max(0.2, 1 - i * 0.1));
+                        cell.setAttribute('aria-label', (n.title || '无标题') + '，' + fmtDate(n.created_at));
+                        cells.appendChild(cell);
+                    });
+                    if (col.notes.length > limit) {
+                        var more = document.createElement('a');
+                        more.className = 'heat-more';
+                        more.href = 'notes.html#' + col.def.v;
+                        more.textContent = '+' + (col.notes.length - limit);
+                        more.title = '这一列还有 ' + (col.notes.length - limit) + ' 条，去 Notes 页看';
+                        cells.appendChild(more);
+                    }
+                }
+
+                wrap.appendChild(cells);
+                heatGrid.appendChild(wrap);
+            });
+        }
+
+        // 按可用高度定每列块数：从上限往下试，直到整页不超出视口
+        var limit = MAX_PER_COL;
+        draw(limit);
+        while (limit > 2 && document.documentElement.scrollHeight > window.innerHeight + 1) {
+            limit--;
+            draw(limit);
+        }
 
         heatSummary.textContent = total === 0
             ? 'No notes yet'
@@ -273,7 +303,7 @@
         }
         if (id !== lastTipId) {
             var cat = normCat(n.category);
-            var label = '其他';
+            var label = '通识';
             CAT_DEFS.forEach(function (c) { if (c.v === cat) label = c.label; });
             heatTip.innerHTML =
                 '<div class="heat-tip-head">' + fmtDate(n.created_at) + ' · ' + label + '</div>' +
@@ -288,7 +318,7 @@
     // ===== 点击放大：原地看全文 =====
     function openModal(n) {
         var cat = normCat(n.category);
-        var label = '其他';
+        var label = '通识';
         CAT_DEFS.forEach(function (c) { if (c.v === cat) label = c.label; });
 
         heatModalMeta.textContent = fmtDate(n.created_at) + ' · ' + label;
@@ -357,9 +387,14 @@
         } catch (e) { /* 隐私模式或超配额，忽略 */ }
     }
 
+    var lastNotes = null;
+
     function loadHeat() {
         var cached = readCache();
-        if (cached) renderHeat(cached);
+        if (cached) {
+            lastNotes = cached;
+            renderHeat(cached);
+        }
 
         var url = SUPABASE_URL + '/rest/v1/notes?select=id,category,title,content,created_at&is_public=eq.true&order=created_at.asc';
         fetch(url, {
@@ -371,12 +406,22 @@
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();
         }).then(function (rows) {
-            renderHeat(rows || []);
-            writeCache(rows || []);
+            lastNotes = rows || [];
+            renderHeat(lastNotes);
+            writeCache(lastNotes);
         }).catch(function () {
             if (!cached) heatSummary.textContent = 'Stats unavailable';
         });
     }
+
+    // 旋转屏幕或改窗口大小后，重新按高度算每列块数
+    var resizeTimer;
+    window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            if (lastNotes) renderHeat(lastNotes);
+        }, 200);
+    });
 
     loadHeat();
     </script>

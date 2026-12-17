@@ -137,6 +137,12 @@
       margin: 0;
       font-size: 0.85rem;
       color: var(--pico-muted-color);
+      white-space: nowrap;
+    }
+    .w-field.is-grow {
+      flex: 1 1 18rem;
+      max-width: 30rem;
+      min-width: 0;
     }
     .w-field input[type="number"] {
       width: 4.2rem;
@@ -707,6 +713,321 @@
       color: var(--pico-muted-color);
     }
 
+    /* ===== 左侧导航分组标题 ===== */
+    .widget-rail .rail-group {
+      margin: 0.85rem 0 0.25rem;
+      padding: 0 0.75rem;
+      font-size: 0.66rem;
+      letter-spacing: 0.12em;
+      line-height: 1.4;
+      color: var(--pico-muted-color);
+      opacity: 0.75;
+    }
+    .widget-rail .rail-group:first-child {
+      margin-top: 0.15rem;
+    }
+
+    /* ===== 和弦进行练习 ===== */
+    .prog-text {
+      width: 100%;
+      margin: 0;
+      padding: 0.42rem 0.65rem;
+      font-size: 0.9rem;
+      border-radius: 8px;
+    }
+    .prog-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 0.85rem;
+      min-height: 2.4rem;
+      align-items: center;
+    }
+    .prog-cell {
+      min-width: 3.6rem;
+      padding: 0.3rem 0.55rem 0.35rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-left: 3px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      text-align: center;
+      background: transparent;
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.1s ease;
+    }
+    .prog-cell b {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .prog-cell i {
+      font-style: normal;
+      font-size: 0.68rem;
+      color: var(--pico-muted-color);
+    }
+    .prog-cell.is-now {
+      border-color: var(--iv-accent);
+      border-left-color: var(--iv-accent);
+      background: rgba(91, 63, 191, 0.12);
+      transform: translateY(-1px);
+    }
+    .prog-cell.is-bad {
+      border-color: #d9534f;
+      border-left-color: #d9534f;
+      color: #d9534f;
+    }
+    .prog-strip .prog-empty {
+      font-size: 0.8rem;
+      color: var(--pico-muted-color);
+    }
+    .prog-strum {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+    .strum-slot {
+      min-width: 2.15rem;
+      padding: 0.22rem 0.15rem 0.18rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.95rem;
+      line-height: 1.15;
+      color: var(--pico-muted-color);
+      transition: background 0.08s ease, border-color 0.08s ease, color 0.08s ease;
+    }
+    .strum-slot span {
+      display: block;
+      font-size: 0.58rem;
+      letter-spacing: 0.04em;
+      opacity: 0.8;
+    }
+    .strum-slot.is-hit {
+      color: var(--pico-color);
+    }
+    .strum-slot.is-now {
+      background: var(--iv-accent);
+      border-color: var(--iv-accent);
+      color: #fff;
+    }
+
+    /* ===== 指板速认 / 和弦识别 ===== */
+    .fb-panel {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .fb-wrap {
+      flex: 1 1 20rem;
+      min-width: 0;
+      overflow-x: auto;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      padding: 0.55rem 0.6rem;
+    }
+    .fb-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .fb-svg .fb-line {
+      stroke: var(--pico-muted-border-color);
+      stroke-width: 1;
+    }
+    .fb-svg .fb-nut {
+      stroke: var(--pico-color);
+      stroke-width: 3;
+    }
+    .fb-svg .fb-num,
+    .fb-svg .fb-open-name {
+      font-size: 7.5px;
+      fill: var(--pico-muted-color);
+      text-anchor: middle;
+    }
+    .fb-dot {
+      fill: transparent;
+      stroke: var(--pico-muted-border-color);
+      stroke-opacity: 0.55;
+      stroke-width: 1;
+      cursor: pointer;
+    }
+    .fb-dot:hover {
+      stroke: var(--iv-accent);
+      stroke-opacity: 1;
+    }
+    .fb-dot.is-on {
+      fill: var(--iv-accent);
+      stroke: var(--iv-accent);
+    }
+    .fb-dot.is-target {
+      stroke: var(--iv-accent);
+      stroke-width: 2.2;
+      stroke-dasharray: 3 2.4;
+      fill: rgba(91, 63, 191, 0.16);
+      cursor: default;
+    }
+    .fb-dot.is-target.is-on {
+      fill: var(--iv-accent);
+    }
+    .fb-dot.is-ok {
+      fill: #3a9c46;
+      stroke: #3a9c46;
+    }
+    .fb-dot.is-bad {
+      stroke: #d9534f;
+      stroke-width: 2.2;
+      fill: rgba(217, 83, 79, 0.18);
+    }
+    .fb-side {
+      flex: 1 1 14rem;
+      min-width: 0;
+    }
+    .fb-keys {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.35rem;
+    }
+    .fb-key {
+      width: 100%;
+      margin: 0;
+      padding: 0.45rem 0.1rem;
+      font-size: 0.82rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      box-shadow: none;
+    }
+    .fb-key:hover {
+      border-color: var(--iv-accent);
+      color: var(--iv-accent);
+    }
+    .fb-key.is-right {
+      border-color: #3a9c46;
+      color: #3a9c46;
+      background: rgba(58, 156, 70, 0.12);
+    }
+    .fb-key.is-wrong {
+      border-color: #d9534f;
+      color: #d9534f;
+      background: rgba(217, 83, 79, 0.12);
+    }
+    .fb-stat {
+      font-size: 0.82rem;
+      color: var(--pico-muted-color);
+      line-height: 1.85;
+    }
+    .fb-stat b {
+      color: var(--pico-color);
+    }
+    .fb-result {
+      font-size: 0.86rem;
+      line-height: 1.85;
+    }
+    .fb-result .fb-chord {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--iv-accent);
+      margin-right: 0.35rem;
+    }
+    .fb-result .fb-notes,
+    .fb-result .fb-alt {
+      display: block;
+      color: var(--pico-muted-color);
+      font-size: 0.78rem;
+    }
+    .fb-empty {
+      font-size: 0.82rem;
+      color: var(--pico-muted-color);
+    }
+
+    /* ===== 练耳 ===== */
+    .ear-opts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .ear-opt {
+      width: 100%;
+      margin: 0;
+      padding: 0.7rem 0.4rem;
+      font-size: 0.88rem;
+      line-height: 1.3;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 10px;
+      background: transparent;
+      color: inherit;
+      box-shadow: none;
+    }
+    .ear-opt:hover {
+      border-color: var(--iv-accent);
+      color: var(--iv-accent);
+    }
+    .ear-opt.is-right {
+      border-color: #3a9c46;
+      color: #3a9c46;
+      background: rgba(58, 156, 70, 0.12);
+    }
+    .ear-opt.is-wrong {
+      border-color: #d9534f;
+      color: #d9534f;
+      background: rgba(217, 83, 79, 0.12);
+    }
+    .ear-opt:disabled {
+      cursor: default;
+    }
+    .ear-feed {
+      font-size: 0.85rem;
+      min-height: 1.5rem;
+      color: var(--pico-muted-color);
+    }
+    .ear-feed.is-right {
+      color: #3a9c46;
+    }
+    .ear-feed.is-wrong {
+      color: #d9534f;
+    }
+
+    /* ===== 变调夹 ===== */
+    .capo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+      gap: 0.45rem;
+    }
+    .capo-item {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.3rem;
+      padding: 0.4rem 0.65rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      font-size: 0.86rem;
+    }
+    .capo-item b {
+      font-weight: 600;
+    }
+    .capo-item span {
+      font-size: 0.8rem;
+      color: var(--pico-muted-color);
+    }
+    .capo-item.is-up b {
+      color: var(--iv-accent);
+    }
+    .capo-item.is-same span {
+      opacity: 0.5;
+    }
+    .capo-tip {
+      font-size: 0.86rem;
+      color: var(--pico-muted-color);
+      margin-bottom: 0.8rem;
+    }
+    .capo-tip b {
+      color: var(--iv-accent);
+      font-size: 1.05rem;
+    }
+
     @media (max-width: 640px) {
       .widget-shell {
         grid-template-columns: minmax(0, 1fr);
@@ -755,6 +1076,22 @@
       .c5-side { min-width: 0; flex: 1 1 100%; }
       .ch-pc { width: 2.15rem; font-size: 0.7rem; }
       .ch-shape svg { width: 5.8rem; }
+      .widget-rail .rail-group { display: none; }
+      .prog-strip { gap: 0.35rem; }
+      .prog-cell { min-width: 3rem; padding: 0.25rem 0.4rem 0.3rem; }
+      .prog-cell b { font-size: 0.84rem; }
+      .strum-slot { min-width: 0; flex: 1 1 0; font-size: 0.8rem; }
+      .prog-strum { flex-wrap: nowrap; gap: 0.2rem; }
+      .fb-panel { gap: 0.65rem; }
+      .fb-wrap { flex: 1 1 100%; padding: 0.4rem 0.45rem; }
+      .fb-svg { min-width: 300px; }
+      .fb-side { flex: 1 1 100%; }
+      .fb-keys { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.25rem; }
+      .fb-key { padding: 0.38rem 0.05rem; font-size: 0.75rem; }
+      .ear-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+      .ear-opt { padding: 0.6rem 0.3rem; font-size: 0.83rem; }
+      .capo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem; }
+      .capo-item { padding: 0.35rem 0.5rem; font-size: 0.8rem; }
     }
     </style>
 </head>
@@ -796,12 +1133,19 @@
         <section>
             <div class="widget-shell">
                 <nav class="widget-rail" id="widgetRail" aria-label="选择工具">
+                    <span class="rail-group">练习</span>
                     <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
                     <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
+                    <button type="button" class="rail-item" data-panel="prog" aria-pressed="false">和弦进行</button>
+                    <button type="button" class="rail-item" data-panel="fret" aria-pressed="false">指板速认</button>
+                    <button type="button" class="rail-item" data-panel="ear" aria-pressed="false">练耳</button>
+                    <span class="rail-group">乐理</span>
                     <button type="button" class="rail-item" data-panel="interval" aria-pressed="false">音程计算器</button>
-                    <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
                     <button type="button" class="rail-item" data-panel="circle" aria-pressed="false">五度圈</button>
                     <button type="button" class="rail-item" data-panel="chord" aria-pressed="false">和弦速查</button>
+                    <span class="rail-group">辅助</span>
+                    <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
+                    <button type="button" class="rail-item" data-panel="capo" aria-pressed="false">变调夹</button>
                 </nav>
                 <div class="widget-stage">
 
@@ -1019,6 +1363,137 @@
                 组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。指型优先给你常用的开放把位，没有开放型的用 E 型、A 型横按推出来，第几品写在图的左下角；× 是不弹的弦，○ 是空弦。
             </p>
         </section>
+
+        <!-- ===== 和弦进行练习 ===== -->
+        <section class="widget-card" id="progCard" hidden>
+            <div class="widget-head">
+                <h3>和弦进行</h3>
+                <p>填一串和弦，选扫弦型，跟着节拍换手</p>
+            </div>
+
+            <div class="w-bar">
+                <button type="button" id="progPlay" class="w-btn">▶ 播放</button>
+                <label class="w-field">BPM
+                    <input type="number" id="progBpm" value="80" min="30" max="220" step="1" aria-label="进行练习每分钟拍数">
+                </label>
+                <label class="w-field">每和弦
+                    <select id="progBeats" aria-label="每个和弦占几拍">
+                        <option value="1">1 拍</option>
+                        <option value="2">2 拍</option>
+                        <option value="4" selected>4 拍</option>
+                        <option value="8">8 拍</option>
+                    </select>
+                </label>
+                <label class="w-field">扫弦型
+                    <select id="progPat" aria-label="扫弦型"></select>
+                </label>
+                <label class="w-field"><input type="checkbox" id="progLoop" checked> 循环</label>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field is-grow">进行
+                    <input type="text" id="progText" class="prog-text" value="C G Am F" spellcheck="false" autocomplete="off" aria-label="和弦进行">
+                </label>
+                <label class="w-field">示例
+                    <select id="progDemo" aria-label="示例进行">
+                        <option value="">选一个</option>
+                        <option value="C G Am F">C G Am F</option>
+                        <option value="C Am F G">C Am F G</option>
+                        <option value="Am F C G">Am F C G</option>
+                        <option value="C G Am Em F C F G">卡农</option>
+                        <option value="A7 D7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7">十二小节布鲁斯</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="prog-strip" id="progStrip"></div>
+            <div class="prog-strum" id="progStrum"></div>
+
+            <p class="widget-hint">
+                空格、逗号、竖线都算分隔，写成 C, G, Am, F 一样认。每个格子停留几拍由上面「每和弦」决定，格子第二行是它的组成音，认不出和弦名时整格标红跳过。扫弦型按八分音符排，箭头朝下是下扫、朝上是上扫，空心格不弹——右手跟着亮起来的格子走就行。切到别的面板会自动停。
+            </p>
+        </section>
+
+        <!-- ===== 指板速认 ===== -->
+        <section class="widget-card" id="fretCard" hidden>
+            <div class="widget-head">
+                <h3>指板速认</h3>
+                <p>点亮一个位置认音名 · 点几个位置反查和弦</p>
+            </div>
+
+            <div class="w-bar">
+                <button type="button" id="fbModeQuiz" class="w-btn is-playing">认音练习</button>
+                <button type="button" id="fbModeFind" class="w-btn">和弦识别</button>
+                <span class="w-field" id="fbStatus"></span>
+                <button type="button" id="fbClear" class="w-btn">清空</button>
+            </div>
+
+            <div class="fb-panel">
+                <div class="fb-wrap">
+                    <svg class="fb-svg" id="fbSvg" viewBox="0 0 319 172" role="img" aria-label="吉他指板"></svg>
+                </div>
+                <div class="fb-side" id="fbSide"></div>
+            </div>
+
+            <p class="widget-hint">
+                认音练习：系统随机点一个位置（虚线圈），你在右边选音名；答对变绿，答错变红并把正确位置标出来，连续答对会累计。和弦识别：直接点指板上的位置，凑够三个音以上就算是什么和弦——同一个形状常有不止一个名字（C6 和 Am7 是同一组音），会一起列出来；多出来的音或者缺的音也会指出来。× 号位置在最左列，代表空弦。
+            </p>
+        </section>
+
+        <!-- ===== 练耳 ===== -->
+        <section class="widget-card" id="earCard" hidden>
+            <div class="widget-head">
+                <h3>练耳</h3>
+                <p>听两个音判音程 · 听一组音判和弦性质</p>
+            </div>
+
+            <div class="w-bar">
+                <select id="earKind" aria-label="练习类型">
+                    <option value="interval">音程辨认</option>
+                    <option value="chord">和弦性质</option>
+                </select>
+                <button type="button" id="earReplay" class="w-btn">▶ 再听</button>
+                <button type="button" id="earNext" class="w-btn">下一题</button>
+                <label class="w-field"><input type="checkbox" id="earRoot" checked> 先给根音</label>
+                <span class="w-field" id="earScore">0 / 0</span>
+            </div>
+
+            <div class="ear-opts" id="earOpts"></div>
+            <div class="ear-feed" id="earFeed">点「下一题」开始</div>
+
+            <p class="widget-hint">
+                「先给根音」是练耳的老办法：先响一个根音，稍停再响目标音，有参照就容易判断；熟练后关掉，只听后面那一组。「再听」可以反复听到有把握为止，不算错。音程题只比半音数，不比拼写；和弦题判性质（大三、小三、属七这类），不判具体根音。
+            </p>
+        </section>
+
+        <!-- ===== 变调夹 ===== -->
+        <section class="widget-card" id="capoCard" hidden>
+            <div class="widget-head">
+                <h3>变调夹</h3>
+                <p>夹几品、手上的指型实际响成什么</p>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field">夹在第
+                    <select id="capoFret" aria-label="变调夹品位"></select>
+                    <span>品</span>
+                </label>
+                <label class="w-field">歌是
+                    <select id="capoSong" aria-label="歌曲原调"></select>
+                </label>
+                <label class="w-field">我用
+                    <select id="capoTarget" aria-label="使用的指型调"></select>
+                    <span>调指型</span>
+                </label>
+            </div>
+
+            <div class="capo-tip" id="capoTip"></div>
+            <div class="capo-grid" id="capoGrid"></div>
+
+            <p class="widget-hint">
+                变调夹把整把琴升调：同一个指型，夹 N 品就整体高 N 个半音，指法一点不改。上面那张表是常用的十二个指型，右列是夹上之后实际响出来的和弦。下面两行的情况反过来用：歌是 G 调、我只会 C 调指型，就夹第 7 品。夹得太高音色会发薄，超过 5 品一般建议改成换调弦或者换一套指型。
+            </p>
+        </section>
                 </div>
             </div>
         </section>
@@ -1087,6 +1562,37 @@
                 o.start(t);
                 o.stop(t + dur + 0.03);
             });
+        }
+
+        // 拨弦音色：三角波打底 + 锯齿给点毛刺，低通过掉刺耳的高频，快起慢落
+        function pluck(c, midi, t, gain) {
+            var f = 440 * Math.pow(2, (midi - 69) / 12);
+            var o1 = c.createOscillator();
+            var o2 = c.createOscillator();
+            var lp = c.createBiquadFilter();
+            var g = c.createGain();
+            var amp = gain || 0.1;
+
+            o1.type = 'triangle';
+            o2.type = 'sawtooth';
+            o1.frequency.value = f;
+            o2.frequency.value = f * 1.003;
+            lp.type = 'lowpass';
+            lp.frequency.value = 2400;
+            lp.Q.value = 0.7;
+
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(amp, t + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+
+            o1.connect(lp);
+            o2.connect(lp);
+            lp.connect(g);
+            g.connect(c.destination);
+            o1.start(t);
+            o2.start(t);
+            o1.stop(t + 1.2);
+            o2.stop(t + 1.2);
         }
 
         // ===================================================================
@@ -2368,13 +2874,19 @@
         // ===================================================================
         // 六、和弦速查
         // ===================================================================
-        (function initChords() {
+        // ===================================================================
+        // 和弦公共数据：和弦速查 / 进行练习 / 指板识别 / 变调夹共用
+        // ===================================================================
+        var CHORD = (function () {
             var NAT = [0, 2, 4, 5, 7, 9, 11];
             var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
             var ALTER_SYM = { '-2': '♭♭', '-1': '♭', '0': '', '1': '♯', '2': '♯♯' };
             var ROOT_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+            var FLAT_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
             var ROOT_L = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
             var ROOT_A = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+            // 一弦到六弦的空弦音级：s = 0 是一弦（细弦），画在指板图最上面
+            var STR_PC = [4, 11, 7, 2, 9, 4];
 
             var TYPES = [
                 { id: 'maj',  label: '大三',   suffix: '',     degs: [1, 3, 5],       ivs: [0, 4, 7] },
@@ -2424,19 +2936,39 @@
                 m7:   { e: [0, 2, 0, 0, 0, 0], a: [-1, 0, 2, 0, 1, 0] }
             };
 
-            var typeSel = document.getElementById('chType');
-            var nameEl = document.getElementById('chName');
-            var tonesEl = document.getElementById('chTones');
-            var pcsEl = document.getElementById('chPcs');
-            var shapesEl = document.getElementById('chShapes');
-            var playBtn = document.getElementById('chPlay');
+            var BY_ID = {};
+            TYPES.forEach(function (t) { BY_ID[t.id] = t; });
 
-            var cur = { pc: 0, type: 0 };
+            // 写法 → 类型 id。大小写有别：M7 是大七，m7 是小七
+            var SUFFIX = {
+                '': 'maj', 'maj': 'maj', 'M': 'maj', 'Ma': 'maj', 'MA': 'maj', 'Δ': 'maj',
+                'm': 'min', 'min': 'min', '-': 'min',
+                '7': '7', 'dom7': '7',
+                'maj7': 'maj7', 'M7': 'maj7', 'Ma7': 'maj7', 'MA7': 'maj7', 'Δ7': 'maj7',
+                'm7': 'm7', 'min7': 'm7', '-7': 'm7',
+                'm7b5': 'm7b5', 'm7♭5': 'm7b5', 'ø': 'm7b5', 'ø7': 'm7b5',
+                'dim': 'dim', '°': 'dim', 'o': 'dim',
+                'dim7': 'dim7', '°7': 'dim7', 'o7': 'dim7',
+                'aug': 'aug', '+': 'aug', '+5': 'aug',
+                'sus2': 'sus2',
+                'sus4': 'sus4', 'sus': 'sus4',
+                '6': '6', 'm6': 'm6', 'min6': 'm6', '-6': 'm6',
+                'add9': 'add9',
+                '9': '9'
+            };
 
-            function toneOf(type) {
-                var pc = cur.pc;
-                var L = ROOT_L[pc];
-                var rootSemi = (NAT[L] + ROOT_A[pc]) % 12;
+            function pcOf(pc) {
+                return (NAT[ROOT_L[pc]] + ROOT_A[pc]) % 12;
+            }
+
+            function setKey(pcs) {
+                return pcs.slice().sort(function (a, b) { return a - b; }).join(',');
+            }
+
+            // root 可选：传进 parse 的结果，就按用户写的根音拼写推组成音（B♭ 而不是 A♯）
+            function tonesOf(pc, type, root) {
+                var L = root ? root.li : ROOT_L[pc];
+                var rootSemi = root ? root.semi : pcOf(pc);
                 return {
                     rootSemi: rootSemi,
                     tones: type.ivs.map(function (semi, idx) {
@@ -2460,7 +2992,7 @@
                 return shape.map(function (v) { return v < 0 ? -1 : v + f; });
             }
 
-            function shapesFor(pc, type) {
+            function shapes(pc, type) {
                 var out = [];
                 var open = OPEN_SHAPES[pc + ':' + type.id];
                 if (open) out.push({ frets: open.slice(), label: '开放把位' });
@@ -2482,7 +3014,7 @@
                 return out;
             }
 
-            function shapeSVG(frets) {
+            function svg(frets) {
                 var NStr = 6, NFret = 5;
                 var x0 = 20, y0 = 30, sx = 16, sy = 21;
                 var maxF = 0;
@@ -2524,6 +3056,165 @@
                     parts.push('<text class="fret-no" x="8" y="' + (y0 + 0.5 * sy) + '">' + start + 'fr</text>');
                 }
                 return '<svg viewBox="0 0 116 148" role="img">' + parts.join('') + '</svg>';
+            }
+
+            // 解析「C」「Am7」「F♯m7♭5」「B♭/D」这类写法
+            function parse(text) {
+                if (!text) return null;
+                var raw = String(text).trim();
+                if (!raw) return null;
+                raw = raw.split('/')[0].trim();
+
+                var m = /^([A-Ga-g])([#♯b♭]{0,2})(.*)$/.exec(raw);
+                if (!m) return null;
+
+                var li = LETTERS.indexOf(m[1].toUpperCase());
+                var acc = m[2];
+                var suf = m[3].trim();
+
+                var semi = NAT[li];
+                var accDisp = '';
+                for (var i = 0; i < acc.length; i++) {
+                    var up = (acc.charAt(i) === '#' || acc.charAt(i) === '♯');
+                    semi += up ? 1 : -1;
+                    accDisp += up ? '♯' : '♭';
+                }
+                semi = ((semi % 12) + 12) % 12;
+
+                var typeId = null;
+                if (SUFFIX.hasOwnProperty(suf)) {
+                    typeId = SUFFIX[suf];
+                } else if (SUFFIX.hasOwnProperty(suf.toLowerCase())) {
+                    typeId = SUFFIX[suf.toLowerCase()];
+                }
+                var type = typeId ? BY_ID[typeId] : null;
+                if (!type) return null;
+
+                var pc = -1, p;
+                for (p = 0; p < 12; p++) {
+                    if (ROOT_L[p] === li && pcOf(p) === semi) { pc = p; break; }
+                }
+                if (pc < 0) {
+                    for (p = 0; p < 12; p++) {
+                        if (pcOf(p) === semi) { pc = p; break; }
+                    }
+                }
+
+                return {
+                    pc: pc,
+                    type: type,
+                    li: li,
+                    semi: semi,
+                    rootName: LETTERS[li] + accDisp,
+                    label: LETTERS[li] + accDisp + type.suffix
+                };
+            }
+
+            // 把一串和弦写法拆开（空格、逗号、竖线、斜杠都算分隔）
+            function parseList(text) {
+                var out = [];
+                String(text || '').split(/[\s,|、，；;]+/).forEach(function (tok) {
+                    if (!tok) return;
+                    var c = parse(tok);
+                    if (c) out.push(c);
+                    else out.push({ bad: tok });
+                });
+                return out;
+            }
+
+            // 指板位置 → 和弦名。notes: [{s: 0..5（0 是一弦）, f}]
+            function identify(notes) {
+                if (!notes || !notes.length) return null;
+
+                var pcs = [], seen = {};
+                var bass = null, bassS = -1, bassF = 99;
+                notes.forEach(function (n) {
+                    var pc = (STR_PC[n.s] + n.f) % 12;
+                    if (!seen[pc]) { seen[pc] = true; pcs.push(pc); }
+                    if (n.s > bassS || (n.s === bassS && n.f < bassF)) {
+                        bassS = n.s;
+                        bassF = n.f;
+                        bass = pc;
+                    }
+                });
+
+                var key = setKey(pcs);
+                var exact = [];
+                var near = [];
+
+                for (var r = 0; r < 12; r++) {
+                    TYPES.forEach(function (t) {
+                        var want = t.ivs.map(function (s) { return (r + s) % 12; });
+                        var wKey = setKey(want);
+                        var missing = want.filter(function (p) { return pcs.indexOf(p) < 0; });
+                        var extra = pcs.filter(function (p) { return want.indexOf(p) < 0; });
+
+                        if (wKey === key) {
+                            exact.push({ root: r, type: t, name: ROOT_NAMES[r] + t.suffix, bass: bass });
+                        } else if (!missing.length && extra.length === 1) {
+                            near.push({ root: r, type: t, name: ROOT_NAMES[r] + t.suffix, extra: extra, missing: [] });
+                        } else if (!extra.length && missing.length === 1) {
+                            near.push({ root: r, type: t, name: ROOT_NAMES[r] + t.suffix, extra: [], missing: missing });
+                        }
+                    });
+                }
+
+                // 根音在低音上的排前面
+                exact.sort(function (a, b) {
+                    var ao = (a.root === bass) ? 0 : 1;
+                    var bo = (b.root === bass) ? 0 : 1;
+                    if (ao !== bo) return ao - bo;
+                    return a.type.ivs.length - b.type.ivs.length;
+                });
+
+                return {
+                    pcs: pcs,
+                    names: pcs.map(function (p) { return ROOT_NAMES[p]; }),
+                    matches: exact,
+                    near: near.slice(0, 2)
+                };
+            }
+
+            return {
+                TYPES: TYPES,
+                STR_PC: STR_PC,
+                ROOT_NAMES: ROOT_NAMES,
+                FLAT_NAMES: FLAT_NAMES,
+                ALTER_SYM: ALTER_SYM,
+                pcOf: pcOf,
+                tonesOf: tonesOf,
+                shapes: shapes,
+                svg: svg,
+                parse: parse,
+                parseList: parseList,
+                identify: identify
+            };
+        })();
+
+        (function initChords() {
+            var TYPES = CHORD.TYPES;
+            var ROOT_NAMES = CHORD.ROOT_NAMES;
+            var ALTER_SYM = CHORD.ALTER_SYM;
+
+            var typeSel = document.getElementById('chType');
+            var nameEl = document.getElementById('chName');
+            var tonesEl = document.getElementById('chTones');
+            var pcsEl = document.getElementById('chPcs');
+            var shapesEl = document.getElementById('chShapes');
+            var playBtn = document.getElementById('chPlay');
+
+            var cur = { pc: 0, type: 0 };
+
+            function toneOf(type) {
+                return CHORD.tonesOf(cur.pc, type);
+            }
+
+            function shapesFor(pc, type) {
+                return CHORD.shapes(pc, type);
+            }
+
+            function shapeSVG(frets) {
+                return CHORD.svg(frets);
             }
 
             function render() {
@@ -2598,16 +3289,723 @@
         })();
 
         // ===================================================================
+        // 七、和弦进行练习
+        // ===================================================================
+        var progApi = (function initProg() {
+            var playBtn = document.getElementById('progPlay');
+            var bpmIn = document.getElementById('progBpm');
+            var beatsSel = document.getElementById('progBeats');
+            var patSel = document.getElementById('progPat');
+            var textIn = document.getElementById('progText');
+            var demoSel = document.getElementById('progDemo');
+            var loopChk = document.getElementById('progLoop');
+            var stripEl = document.getElementById('progStrip');
+            var strumEl = document.getElementById('progStrum');
+
+            // 每项 8 个八分位：D 下扫、U 上扫、A 分解、'' 不弹
+            var PATTERNS = [
+                { id: 'quarter', label: '四分 · 每拍一下', slots: ['D', '', 'D', '', 'D', '', 'D', ''] },
+                { id: 'eighth',  label: '八分 · 下上下上', slots: ['D', 'U', 'D', 'U', 'D', 'U', 'D', 'U'] },
+                { id: 'folk',    label: '民谣 · 下 下上 上下上', slots: ['D', '', 'D', 'U', '', 'U', 'D', 'U'] },
+                { id: 'common',  label: '常见 · 下 下上 下 下上', slots: ['D', '', 'D', 'U', 'D', '', 'D', 'U'] },
+                { id: 'all',     label: '八分 · 全部下扫', slots: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D'] },
+                { id: 'arp',     label: '分解 · 根 三 五 三', slots: ['A', '', 'A', '', 'A', '', 'A', ''] }
+            ];
+
+            var patIdx = 0;
+            var chords = [];
+            var cells = [];
+            var slots = [];
+            var playing = false;
+            var timer = null;
+            var rafId = 0;
+            var audioAt = 0;
+            var nextSlot = 0;
+            var pending = [];
+
+            function esc(s) {
+                return String(s).replace(/[&<>"]/g, function (ch) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+                });
+            }
+
+            function bpm() {
+                var v = parseInt(bpmIn.value, 10);
+                if (isNaN(v)) v = 80;
+                return Math.max(30, Math.min(220, v));
+            }
+
+            function beats() {
+                return parseInt(beatsSel.value, 10) || 4;
+            }
+
+            function stepSec() {
+                return 30 / bpm();
+            }
+
+            function beatLabel(i) {
+                return (i % 2 === 0) ? String(i / 2 + 1) : '&';
+            }
+
+            function renderStrip() {
+                chords = CHORD.parseList(textIn.value);
+                stripEl.innerHTML = '';
+
+                if (!chords.length) {
+                    stripEl.innerHTML = '<span class="prog-empty">先在上面写几个和弦，比如 C G Am F</span>';
+                    cells = [];
+                    return;
+                }
+
+                chords.forEach(function (ch) {
+                    var d = document.createElement('div');
+                    if (ch.bad) {
+                        d.className = 'prog-cell is-bad';
+                        d.innerHTML = '<b>' + esc(ch.bad) + '</b><i>认不出</i>';
+                    } else {
+                        var info = CHORD.tonesOf(ch.pc, ch.type, ch);
+                        d.className = 'prog-cell';
+                        d.innerHTML = '<b>' + ch.label + '</b><i>' +
+                            info.tones.map(function (t) { return t.name; }).join(' ') + '</i>';
+                    }
+                    stripEl.appendChild(d);
+                });
+                cells = stripEl.querySelectorAll('.prog-cell');
+            }
+
+            function renderStrum() {
+                var pat = PATTERNS[patIdx];
+                strumEl.innerHTML = '';
+                pat.slots.forEach(function (tok, i) {
+                    var d = document.createElement('div');
+                    d.className = 'strum-slot' + (tok ? ' is-hit' : '');
+                    d.innerHTML = (tok === 'D' ? '↓' : tok === 'U' ? '↑' : tok === 'A' ? '♪' : '·') +
+                        '<span>' + beatLabel(i) + '</span>';
+                    strumEl.appendChild(d);
+                });
+                slots = strumEl.querySelectorAll('.strum-slot');
+            }
+
+            function schedule(t, slot) {
+                var perChord = beats() * 2;
+                var idx = Math.floor(slot / perChord) % chords.length;
+                var inChord = slot % perChord;
+                var chord = chords[idx];
+
+                if (chord && !chord.bad) {
+                    var c = audioCtx();
+                    var info = CHORD.tonesOf(chord.pc, chord.type);
+                    var base = 48 + info.rootSemi;
+                    if (base > 55) base -= 12;
+                    var ivs = chord.type.ivs;
+                    var token = PATTERNS[patIdx].slots[inChord % 8];
+
+                    if (token === 'D') {
+                        ivs.forEach(function (s, i) {
+                            pluck(c, base + s, t + i * 0.012, 0.075);
+                        });
+                    } else if (token === 'U') {
+                        ivs.slice(0, 3).map(function (s) { return base + s + 12; })
+                            .reverse()
+                            .forEach(function (m, i) { pluck(c, m, t + i * 0.01, 0.055); });
+                    } else if (token === 'A') {
+                        var seq = [0, 1, 2, 1];
+                        var pickSemi = ivs[Math.min(seq[Math.floor(inChord / 2) % 4], ivs.length - 1)];
+                        pluck(c, base + pickSemi + 12, t, 0.085);
+                    }
+                }
+
+                pending.push({ t: t, slot: slot, chordIdx: idx });
+            }
+
+            function flash(ev) {
+                var perChord = beats() * 2;
+                var inChord = ev.slot % perChord;
+                for (var i = 0; i < cells.length; i++) {
+                    cells[i].classList.toggle('is-now', i === ev.chordIdx);
+                }
+                for (var j = 0; j < slots.length; j++) {
+                    slots[j].classList.toggle('is-now', j === inChord % 8);
+                }
+            }
+
+            function uiLoop() {
+                if (!playing) return;
+                var now = audioCtx().currentTime;
+                for (var i = 0; i < pending.length; i++) {
+                    if (pending[i].t <= now) {
+                        flash(pending[i]);
+                        pending.splice(i, 1);
+                        i--;
+                    }
+                }
+                rafId = requestAnimationFrame(uiLoop);
+            }
+
+            function scheduler() {
+                if (!playing) return;
+                var c = audioCtx();
+                var horizon = c.currentTime + 0.14;
+                var total = chords.length * beats() * 2;
+
+                while (audioAt < horizon) {
+                    if (!loopChk.checked && nextSlot >= total) {
+                        stop();
+                        return;
+                    }
+                    schedule(audioAt, nextSlot);
+                    audioAt += stepSec();
+                    nextSlot++;
+                }
+            }
+
+            function start() {
+                renderStrip();
+                if (!chords.length) return;
+                playing = true;
+                playBtn.textContent = '■ 停止';
+                playBtn.classList.add('is-playing');
+                audioAt = audioCtx().currentTime + 0.1;
+                nextSlot = 0;
+                pending = [];
+                timer = setInterval(scheduler, 25);
+                scheduler();
+                rafId = requestAnimationFrame(uiLoop);
+            }
+
+            function stop() {
+                playing = false;
+                if (timer) { clearInterval(timer); timer = null; }
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                pending = [];
+                playBtn.textContent = '▶ 播放';
+                playBtn.classList.remove('is-playing');
+                Array.prototype.forEach.call(cells, function (el) { el.classList.remove('is-now'); });
+                Array.prototype.forEach.call(slots, function (el) { el.classList.remove('is-now'); });
+            }
+
+            PATTERNS.forEach(function (p, i) {
+                var o = document.createElement('option');
+                o.value = String(i);
+                o.textContent = p.label;
+                patSel.appendChild(o);
+            });
+
+            playBtn.addEventListener('click', function () {
+                if (playing) stop(); else start();
+            });
+            textIn.addEventListener('input', renderStrip);
+            bpmIn.addEventListener('change', function () { bpmIn.value = bpm(); });
+            beatsSel.addEventListener('change', function () {
+                if (playing) { stop(); start(); }
+            });
+            patSel.addEventListener('change', function () {
+                patIdx = parseInt(patSel.value, 10) || 0;
+                renderStrum();
+            });
+            demoSel.addEventListener('change', function () {
+                if (!demoSel.value) return;
+                textIn.value = demoSel.value;
+                demoSel.value = '';
+                renderStrip();
+                if (playing) { stop(); start(); }
+            });
+
+            renderStrip();
+            renderStrum();
+
+            return { stop: stop };
+        })();
+
+        // ===================================================================
+        // 八、指板速认 / 和弦识别
+        // ===================================================================
+        (function initFret() {
+            var svg = document.getElementById('fbSvg');
+            var side = document.getElementById('fbSide');
+            var statusEl = document.getElementById('fbStatus');
+            var quizBtn = document.getElementById('fbModeQuiz');
+            var findBtn = document.getElementById('fbModeFind');
+            var clearBtn = document.getElementById('fbClear');
+
+            var NFRET = 12;
+            var X0 = 32;
+            var DX = 24;
+            var Y0 = 22;
+            var DY = 28;
+            var OPEN_X = 12;
+
+            var mode = 'quiz';
+            var picked = {};
+            var target = null;
+            var last = null;
+            var locked = false;
+            var right = 0, total = 0, streak = 0;
+
+            function cxOf(f) { return f === 0 ? OPEN_X : X0 + (f - 0.5) * DX; }
+            function cyOf(s) { return Y0 + s * DY; }
+            function pcAt(s, f) { return (CHORD.STR_PC[s] + f) % 12; }
+
+            function buildBoard() {
+                var rightEdge = X0 + NFRET * DX;
+                var bottom = Y0 + 5 * DY;
+                var parts = [];
+                var i, s, f;
+
+                for (i = 0; i <= NFRET; i++) {
+                    var x = X0 + i * DX;
+                    parts.push('<line class="' + (i === 0 ? 'fb-nut' : 'fb-line') +
+                        '" x1="' + x + '" y1="' + Y0 + '" x2="' + x + '" y2="' + bottom + '" />');
+                }
+                for (s = 0; s < 6; s++) {
+                    parts.push('<line class="fb-line" x1="' + OPEN_X + '" y1="' + cyOf(s) +
+                        '" x2="' + rightEdge + '" y2="' + cyOf(s) + '" />');
+                }
+                for (f = 1; f <= NFRET; f++) {
+                    parts.push('<text class="fb-num" x="' + (X0 + (f - 0.5) * DX) +
+                        '" y="' + (bottom + 14) + '">' + f + '</text>');
+                }
+
+                for (s = 0; s < 6; s++) {
+                    for (f = 0; f <= NFRET; f++) {
+                        parts.push('<circle class="fb-dot" data-s="' + s + '" data-f="' + f +
+                            '" cx="' + cxOf(f) + '" cy="' + cyOf(s) + '" r="7.4" />');
+                    }
+                }
+
+                svg.innerHTML = parts.join('');
+                svg.setAttribute('viewBox', '0 0 ' + (rightEdge + 22) + ' ' + (bottom + 24));
+            }
+
+            function paintDots() {
+                var dots = svg.querySelectorAll('.fb-dot');
+                Array.prototype.forEach.call(dots, function (d) {
+                    var s = parseInt(d.getAttribute('data-s'), 10);
+                    var f = parseInt(d.getAttribute('data-f'), 10);
+                    d.classList.toggle('is-on', !!picked[s + '-' + f]);
+                    d.classList.toggle('is-target', !!(target && target.s === s && target.f === f));
+                    d.classList.toggle('is-ok', !!(last && last.ok && last.s === s && last.f === f));
+                    d.classList.toggle('is-bad', !!(last && !last.ok && last.s === s && last.f === f));
+                });
+            }
+
+            function renderQuizSide() {
+                side.innerHTML = '';
+
+                var keys = document.createElement('div');
+                keys.className = 'fb-keys';
+                CHORD.ROOT_NAMES.forEach(function (nm, pc) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'fb-key';
+                    b.textContent = nm;
+                    b.addEventListener('click', function () { answer(pc, b); });
+                    keys.appendChild(b);
+                });
+                side.appendChild(keys);
+
+                var st = document.createElement('p');
+                st.className = 'fb-stat';
+                st.innerHTML = '连对 <b>' + streak + '</b> 个 · 累计答对 <b>' + right + '/' + total + '</b>';
+                side.appendChild(st);
+            }
+
+            function renderFindSide() {
+                var notes = [];
+                Object.keys(picked).forEach(function (k) {
+                    var p = k.split('-');
+                    notes.push({ s: parseInt(p[0], 10), f: parseInt(p[1], 10) });
+                });
+
+                if (!notes.length) {
+                    side.innerHTML = '<p class="fb-empty">在指板上点位置。凑够三个音就能认出和弦，点错了再点一下取消。</p>';
+                    return;
+                }
+
+                notes.sort(function (a, b) { return (a.s - b.s) || (a.f - b.f); });
+                var res = CHORD.identify(notes);
+                var html = '';
+
+                if (res.matches.length) {
+                    html += '<div class="fb-result">';
+                    res.matches.slice(0, 4).forEach(function (m) {
+                        html += '<span class="fb-chord">' + m.name + '</span>';
+                    });
+                    html += '<span class="fb-notes">组成：' + res.names.join(' · ') + '</span>';
+                    if (res.matches.length > 1) {
+                        html += '<span class="fb-alt">同一组音不止一个名字，怎么叫要看它在进行里干什么。</span>';
+                    }
+                    html += '</div>';
+                } else if (res.near.length) {
+                    var n = res.near[0];
+                    html += '<div class="fb-result"><span class="fb-chord">≈ ' + n.name + '</span>';
+                    if (n.extra.length) {
+                        html += '<span class="fb-alt">多了 ' + n.extra.map(function (p) {
+                            return CHORD.ROOT_NAMES[p];
+                        }).join('、') + '</span>';
+                    }
+                    if (n.missing.length) {
+                        html += '<span class="fb-alt">缺 ' + n.missing.map(function (p) {
+                            return CHORD.ROOT_NAMES[p];
+                        }).join('、') + '</span>';
+                    }
+                    html += '</div>';
+                } else {
+                    html += '<p class="fb-empty">这几个音凑不出常见和弦，再加一个试试。</p>';
+                }
+
+                html += '<p class="fb-stat">' + notes.map(function (n2) {
+                    return (n2.s + 1) + ' 弦 ' + (n2.f === 0 ? '空弦' : n2.f + ' 品') +
+                        ' · ' + CHORD.ROOT_NAMES[pcAt(n2.s, n2.f)];
+                }).join('<br>') + '</p>';
+
+                side.innerHTML = html;
+            }
+
+            function renderSide() {
+                if (mode === 'quiz') renderQuizSide();
+                else renderFindSide();
+            }
+
+            function newQuestion() {
+                target = {
+                    s: Math.floor(Math.random() * 6),
+                    f: 1 + Math.floor(Math.random() * NFRET)
+                };
+                last = null;
+                locked = false;
+                statusEl.textContent = '';
+                renderSide();
+                paintDots();
+            }
+
+            function answer(pc, btn) {
+                if (!target || locked) return;
+                locked = true;
+                var want = pcAt(target.s, target.f);
+                var ok = (pc === want);
+
+                total++;
+                if (ok) { right++; streak++; } else { streak = 0; }
+                last = { s: target.s, f: target.f, ok: ok };
+
+                btn.classList.add(ok ? 'is-right' : 'is-wrong');
+                paintDots();
+                statusEl.textContent = ok
+                    ? '答对了 · ' + CHORD.ROOT_NAMES[want]
+                    : '这是 ' + CHORD.ROOT_NAMES[want] + '，再来一个';
+
+                setTimeout(newQuestion, ok ? 560 : 1400);
+            }
+
+            function setMode(m) {
+                mode = m;
+                quizBtn.classList.toggle('is-playing', m === 'quiz');
+                findBtn.classList.toggle('is-playing', m === 'find');
+                clearBtn.hidden = (m === 'quiz');
+                picked = {};
+                target = null;
+                last = null;
+                locked = false;
+                statusEl.textContent = '';
+
+                if (m === 'quiz') {
+                    newQuestion();
+                } else {
+                    renderSide();
+                    paintDots();
+                }
+            }
+
+            svg.addEventListener('click', function (e) {
+                if (mode !== 'find') return;
+                var t = e.target;
+                if (!t || !t.classList || !t.classList.contains('fb-dot')) return;
+                var s = parseInt(t.getAttribute('data-s'), 10);
+                var f = parseInt(t.getAttribute('data-f'), 10);
+                var k = s + '-' + f;
+                if (picked[k]) delete picked[k];
+                else picked[k] = true;
+                paintDots();
+                renderSide();
+            });
+
+            quizBtn.addEventListener('click', function () { setMode('quiz'); });
+            findBtn.addEventListener('click', function () { setMode('find'); });
+            clearBtn.addEventListener('click', function () {
+                picked = {};
+                paintDots();
+                renderSide();
+            });
+
+            buildBoard();
+            setMode('quiz');
+        })();
+
+        // ===================================================================
+        // 九、练耳
+        // ===================================================================
+        (function initEar() {
+            var kindSel = document.getElementById('earKind');
+            var replayBtn = document.getElementById('earReplay');
+            var nextBtn = document.getElementById('earNext');
+            var rootChk = document.getElementById('earRoot');
+            var scoreEl = document.getElementById('earScore');
+            var optsEl = document.getElementById('earOpts');
+            var feedEl = document.getElementById('earFeed');
+
+            var INTERVALS = [
+                { n: 1, label: '小二度' },
+                { n: 2, label: '大二度' },
+                { n: 3, label: '小三度' },
+                { n: 4, label: '大三度' },
+                { n: 5, label: '纯四度' },
+                { n: 6, label: '增四 · 减五' },
+                { n: 7, label: '纯五度' },
+                { n: 8, label: '小六度' },
+                { n: 9, label: '大六度' },
+                { n: 10, label: '小七度' },
+                { n: 11, label: '大七度' },
+                { n: 12, label: '纯八度' }
+            ];
+
+            var CHORD_IDS = ['maj', 'min', 'dim', 'aug', '7', 'maj7', 'm7', 'm7b5', 'sus4'];
+            var CHORDS = CHORD.TYPES.filter(function (t) {
+                return CHORD_IDS.indexOf(t.id) >= 0;
+            });
+
+            var q = null;
+            var right = 0, total = 0, locked = false;
+
+            function shuffle(a) {
+                for (var i = a.length - 1; i > 0; i--) {
+                    var j = Math.floor(Math.random() * (i + 1));
+                    var tmp = a[i];
+                    a[i] = a[j];
+                    a[j] = tmp;
+                }
+                return a;
+            }
+
+            function sample(arr, n, skip) {
+                var pool = arr.filter(function (x) { return x !== skip; });
+                return shuffle(pool).slice(0, n);
+            }
+
+            function play() {
+                if (!q) return;
+                var c = audioCtx();
+                var t0 = c.currentTime + 0.06;
+
+                if (q.kind === 'interval') {
+                    var lo = q.base;
+                    var hi = q.base + q.target.n;
+                    if (rootChk.checked) {
+                        blip(c, [lo], t0, 0.5, 0, 0.16);
+                        blip(c, [hi], t0 + 0.68, 0.7, 0, 0.16);
+                    } else {
+                        blip(c, [lo, hi], t0, 0.95, 0, 0.13);
+                    }
+                } else {
+                    var midis = q.target.ivs.map(function (s) { return q.base + s; });
+                    if (rootChk.checked) {
+                        blip(c, [q.base], t0, 0.45, 0, 0.15);
+                        midis.forEach(function (m, i) { pluck(c, m, t0 + 0.64 + i * 0.02, 0.085); });
+                    } else {
+                        midis.forEach(function (m, i) { pluck(c, m, t0 + i * 0.02, 0.085); });
+                    }
+                }
+            }
+
+            function renderOpts() {
+                optsEl.innerHTML = '';
+                q.opts.forEach(function (o) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'ear-opt';
+                    b.textContent = q.kind === 'interval'
+                        ? (o.n + ' 个半音 · ' + o.label)
+                        : o.label;
+                    b.addEventListener('click', function () { answer(o, b); });
+                    optsEl.appendChild(b);
+                });
+            }
+
+            function answer(o, btn) {
+                if (locked || !q) return;
+                locked = true;
+                total++;
+                var ok = (o === q.target);
+                if (ok) right++;
+
+                scoreEl.textContent = right + ' / ' + total;
+                btn.classList.add(ok ? 'is-right' : 'is-wrong');
+
+                if (!ok) {
+                    var btns = optsEl.querySelectorAll('.ear-opt');
+                    var idx = q.opts.indexOf(q.target);
+                    if (btns[idx]) btns[idx].classList.add('is-right');
+                }
+
+                feedEl.className = 'ear-feed ' + (ok ? 'is-right' : 'is-wrong');
+                feedEl.textContent = ok
+                    ? '对了 · ' + q.target.label
+                    : '正确答案：' + q.target.label;
+
+                if (ok) setTimeout(newQuestion, 850);
+            }
+
+            function newQuestion() {
+                var base = 48 + Math.floor(Math.random() * 8);
+                var kind = kindSel.value;
+
+                if (kind === 'interval') {
+                    var tgt = INTERVALS[Math.floor(Math.random() * INTERVALS.length)];
+                    q = {
+                        kind: 'interval',
+                        base: base,
+                        target: tgt,
+                        opts: shuffle(sample(INTERVALS, 3, tgt).concat([tgt]))
+                    };
+                } else {
+                    var tgt2 = CHORDS[Math.floor(Math.random() * CHORDS.length)];
+                    q = {
+                        kind: 'chord',
+                        base: base,
+                        target: tgt2,
+                        opts: shuffle(sample(CHORDS, 3, tgt2).concat([tgt2]))
+                    };
+                }
+
+                locked = false;
+                feedEl.className = 'ear-feed';
+                feedEl.textContent = '听，然后选一个';
+                renderOpts();
+                play();
+            }
+
+            kindSel.addEventListener('change', newQuestion);
+            replayBtn.addEventListener('click', function () {
+                if (!q) { newQuestion(); return; }
+                play();
+            });
+            nextBtn.addEventListener('click', newQuestion);
+            rootChk.addEventListener('change', function () {
+                if (q && !locked) play();
+            });
+
+            // 初次进入先给一个明确的入口：点下去再来声音，也顺便满足浏览器的播放手势要求
+            (function greet() {
+                optsEl.innerHTML = '';
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'ear-opt';
+                b.textContent = '▶ 开始第一题';
+                b.addEventListener('click', newQuestion);
+                optsEl.appendChild(b);
+                feedEl.textContent = '选好类型，点上面开始听';
+            })();
+        })();
+
+        // ===================================================================
+        // 十、变调夹
+        // ===================================================================
+        (function initCapo() {
+            var fretSel = document.getElementById('capoFret');
+            var songSel = document.getElementById('capoSong');
+            var targetSel = document.getElementById('capoTarget');
+            var tipEl = document.getElementById('capoTip');
+            var gridEl = document.getElementById('capoGrid');
+
+            var SHAPES = [
+                { label: 'C',  pc: 0,  min: false },
+                { label: 'G',  pc: 7,  min: false },
+                { label: 'D',  pc: 2,  min: false },
+                { label: 'A',  pc: 9,  min: false },
+                { label: 'E',  pc: 4,  min: false },
+                { label: 'F',  pc: 5,  min: false },
+                { label: 'B',  pc: 11, min: false },
+                { label: 'B♭', pc: 10, min: false },
+                { label: 'Am', pc: 9,  min: true },
+                { label: 'Em', pc: 4,  min: true },
+                { label: 'Dm', pc: 2,  min: true },
+                { label: 'Bm', pc: 11, min: true }
+            ];
+
+            function nameOf(pc, min) {
+                return CHORD.FLAT_NAMES[((pc % 12) + 12) % 12] + (min ? 'm' : '');
+            }
+
+            function render() {
+                var fret = parseInt(fretSel.value, 10) || 0;
+
+                gridEl.innerHTML = '';
+                SHAPES.forEach(function (s) {
+                    var d = document.createElement('div');
+                    d.className = 'capo-item' + (fret ? ' is-up' : ' is-same');
+                    d.innerHTML = '<b>' + s.label + '</b><span>→ ' + nameOf(s.pc + fret, s.min) + '</span>';
+                    gridEl.appendChild(d);
+                });
+
+                var song = parseInt(songSel.value, 10);
+                var playKey = parseInt(targetSel.value, 10);
+                var need = ((song - playKey) % 12 + 12) % 12;
+                var songName = CHORD.FLAT_NAMES[song];
+                var playName = CHORD.FLAT_NAMES[playKey];
+
+                if (need === 0) {
+                    tipEl.innerHTML = '歌是 <b>' + songName + '</b>，用 ' + playName + ' 调指型正好不用夹。';
+                } else {
+                    tipEl.innerHTML = '歌是 <b>' + songName + '</b>，用 ' + playName +
+                        ' 调指型，夹第 <b>' + need + '</b> 品。';
+                }
+            }
+
+            var f, o;
+            for (f = 0; f <= 11; f++) {
+                o = document.createElement('option');
+                o.value = String(f);
+                o.textContent = (f === 0 ? '不夹' : f + ' 品');
+                fretSel.appendChild(o);
+            }
+
+            CHORD.FLAT_NAMES.forEach(function (nm, pc) {
+                var a = document.createElement('option');
+                a.value = String(pc);
+                a.textContent = nm;
+                songSel.appendChild(a);
+
+                var b = document.createElement('option');
+                b.value = String(pc);
+                b.textContent = nm;
+                targetSel.appendChild(b);
+            });
+
+            songSel.value = '7';
+            targetSel.value = '0';
+
+            fretSel.addEventListener('change', render);
+            songSel.addEventListener('change', render);
+            targetSel.addEventListener('change', render);
+
+            render();
+        })();
+
+        // ===================================================================
         // 左侧工具导航：切换右侧面板（默认鼓机）
         // ===================================================================
         var railItems = document.querySelectorAll('.widget-rail .rail-item');
         var PANELS = {
             drums: 'drumCard',
             metro: 'metroCard',
+            prog: 'progCard',
+            fret: 'fretCard',
+            ear: 'earCard',
             interval: 'intervalCard',
-            tuner: 'tunerCard',
             circle: 'circleCard',
-            chord: 'chordCard'
+            chord: 'chordCard',
+            tuner: 'tunerCard',
+            capo: 'capoCard'
         };
         var currentPanel = 'drums';
 
@@ -2629,6 +4027,7 @@
             // 切走的组件不该继续响
             if (name !== 'drums') drumsApi.stop();
             if (name !== 'metro') metroApi.stop();
+            if (name !== 'prog') progApi.stop();
             if (name !== 'tuner') tunerApi.stop();
 
             if (!silent) {

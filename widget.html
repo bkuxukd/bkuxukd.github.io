@@ -27,6 +27,51 @@
       --iv-accent: #9d8be8;
     }
 
+    /* ===== 左右分栏：左侧工具导航 + 右侧功能面板 ===== */
+    .widget-shell {
+      display: grid;
+      grid-template-columns: 11.5rem minmax(0, 1fr);
+      gap: 1.6rem;
+      align-items: start;
+    }
+    .widget-rail {
+      position: sticky;
+      top: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: stretch;
+      gap: 0.15rem;
+    }
+    .widget-rail .rail-item {
+      width: 100%;
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      border: none;
+      border-left: 2px solid transparent;
+      border-radius: 0 8px 8px 0;
+      background: transparent;
+      color: var(--pico-muted-color);
+      box-shadow: none;
+    }
+    .widget-rail .rail-item:hover {
+      color: var(--pico-primary);
+      background: transparent;
+    }
+    .widget-rail .rail-item.active {
+      color: var(--pico-primary);
+      border-left-color: var(--pico-primary);
+      background: rgba(128, 128, 128, 0.09);
+      font-weight: 600;
+    }
+    /* 面板之间不叠 margin：显示哪个就只留那一个 */
+    .widget-stage > .widget-card {
+      margin-top: 0;
+    }
+
     .widget-card {
       border: 1px solid var(--pico-muted-border-color);
       border-radius: 14px;
@@ -377,6 +422,31 @@
     }
 
     @media (max-width: 640px) {
+      .widget-shell {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.85rem;
+      }
+      .widget-rail {
+        position: static;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 0.4rem;
+        overflow-x: auto;
+        padding-bottom: 0.15rem;
+      }
+      .widget-rail .rail-item {
+        width: auto;
+        flex: 0 0 auto;
+        padding: 0.3rem 0.85rem;
+        font-size: 0.82rem;
+        border: 1px solid var(--pico-muted-border-color);
+        border-radius: 999px;
+      }
+      .widget-rail .rail-item.active {
+        border-color: var(--pico-primary);
+        background: var(--pico-primary);
+        color: var(--pico-primary-inverse, #fff);
+      }
       .drum-grid {
         gap: 3px;
         justify-content: start;
@@ -430,6 +500,15 @@
             </hgroup>
         </section>
 
+        <section>
+            <div class="widget-shell">
+                <nav class="widget-rail" id="widgetRail" aria-label="选择工具">
+                    <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
+                    <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
+                    <button type="button" class="rail-item" data-panel="interval" aria-pressed="false">音程计算器</button>
+                </nav>
+                <div class="widget-stage">
+
         <!-- ===== 鼓机 ===== -->
         <section class="widget-card" id="drumCard">
             <div class="widget-head">
@@ -470,7 +549,7 @@
         </section>
 
         <!-- ===== 节拍器 ===== -->
-        <section class="widget-card" id="metroCard">
+        <section class="widget-card" id="metroCard" hidden>
             <div class="widget-head">
                 <h3>节拍器</h3>
                 <p>可选拍号与细分 · 第一拍重音</p>
@@ -507,7 +586,7 @@
         </section>
 
         <!-- ===== 音程计算器 ===== -->
-        <section class="widget-card" id="intervalCard">
+        <section class="widget-card" id="intervalCard" hidden>
             <div class="widget-head">
                 <h3>音程计算器</h3>
                 <p>选定基准音，点键盘上的音，算音程、方向和转位</p>
@@ -541,6 +620,9 @@
             <p class="widget-hint">
                 表内是「以基准音为根向上构成」的全部常见音程，点任意一行可试听。键盘上点到的音如果在基准音下方，方向记为下行，度数按两音在音阶中的实际位置算——所以 G 到下方 C 是纯五度，不是纯四度。
             </p>
+        </section>
+                </div>
+            </div>
         </section>
     </main>
 
@@ -592,7 +674,7 @@
         // ===================================================================
         // 一、鼓机
         // ===================================================================
-        (function initDrums() {
+        var drumsApi = (function initDrums() {
             var TRACKS = [
                 { id: 'pedal',  label: '踩镲（带踏板）' },
                 { id: 'midtom', label: '中鼓' },
@@ -942,12 +1024,14 @@
             recalcMeter();
             buildGrid();
             applyPreset('rock');
+
+            return { stop: stop };
         })();
 
         // ===================================================================
         // 二、节拍器
         // ===================================================================
-        (function initMetronome() {
+        var metroApi = (function initMetronome() {
             var playBtn = document.getElementById('metroPlay');
             var bpmInput = document.getElementById('metroBpm');
             var rangeInput = document.getElementById('metroRange');
@@ -1089,6 +1173,8 @@
             rangeInput.addEventListener('input', function () { syncBpm(rangeInput); });
 
             buildDots();
+
+            return { stop: stop };
         })();
 
         // ===================================================================
@@ -1428,6 +1514,52 @@
 
             renderAll();
         })();
+
+        // ===================================================================
+        // 左侧工具导航：切换右侧面板（默认鼓机）
+        // ===================================================================
+        var railItems = document.querySelectorAll('.widget-rail .rail-item');
+        var PANELS = { drums: 'drumCard', metro: 'metroCard', interval: 'intervalCard' };
+        var currentPanel = 'drums';
+
+        function showPanel(name, silent) {
+            if (!PANELS[name]) name = 'drums';
+            currentPanel = name;
+
+            Object.keys(PANELS).forEach(function (k) {
+                var panel = document.getElementById(PANELS[k]);
+                if (panel) panel.hidden = (k !== name);
+            });
+
+            Array.prototype.forEach.call(railItems, function (b) {
+                var on = b.dataset.panel === name;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+
+            // 切走的组件不该继续响
+            if (name !== 'drums') drumsApi.stop();
+            if (name !== 'metro') metroApi.stop();
+
+            if (!silent) {
+                history.replaceState(null, '', '#' + name);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        Array.prototype.forEach.call(railItems, function (b) {
+            b.addEventListener('click', function () {
+                if (b.dataset.panel === currentPanel) return;
+                showPanel(b.dataset.panel);
+            });
+        });
+
+        window.addEventListener('hashchange', function () {
+            var h = (location.hash || '').replace('#', '');
+            if (PANELS[h] && h !== currentPanel) showPanel(h, true);
+        });
+
+        showPanel((location.hash || '').replace('#', ''), true);
 
         // ===================================================================
         // 主题与 Logo（与其它页面一致）

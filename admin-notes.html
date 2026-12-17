@@ -661,14 +661,10 @@
 
     closeEditorBtn.addEventListener('click', closeEditor);
 
-    // 点遮罩关闭（点在 dialog 本体之外）
-    editorDialog.addEventListener('click', function (e) {
-        if (e.target === editorDialog) closeEditor();
-    });
-
-    // 原生 Esc 关闭：只收起浮窗，不清空内容（草稿还在）
-    editorDialog.addEventListener('cancel', function () {
-        document.body.classList.remove('dialog-open');
+    // 浮窗只认「取消」和右上角 ×：点遮罩不关，Esc 也不关。
+    // 以前点遮罩就直接 closeEditor，手一偏刚写的内容就没了。
+    editorDialog.addEventListener('cancel', function (e) {
+        e.preventDefault();
     });
 
     // 有未保存改动时离开页面给个提示

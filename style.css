@@ -527,6 +527,97 @@ header nav li {
   color: var(--pico-color);
   padding-right: 0.15rem;
 }
+/* ===== 浮层朗读条 ===== */
+.tts-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.55rem;
+  padding: 0 0 0.55rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+.tts-bar[hidden] {
+  display: none;
+}
+.tts-play {
+  margin: 0;
+  width: auto;
+  padding: 0.22rem 0.7rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.tts-play:hover {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+}
+.tts-play.is-playing {
+  border-color: var(--pico-primary);
+  background: var(--pico-primary);
+  color: #fff;
+}
+.tts-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--pico-muted-color);
+  white-space: nowrap;
+}
+.tts-opt select {
+  margin: 0;
+  width: auto;
+  height: auto;
+  padding: 0.12rem 1.15rem 0.12rem 0.45rem;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  border-radius: 8px;
+  background-position: right 0.32rem center;
+  background-size: 0.62rem auto;
+}
+/* 可朗读的句子：Pico 会把 [role=button] 涂成实心按钮，这里全部还原成普通文字 */
+.tts-s {
+  display: inline;
+  color: inherit;
+  background-color: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0 0.06em;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.12s ease;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.tts-s:hover {
+  background: rgba(99, 102, 241, 0.12);
+}
+.tts-s:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 1px;
+}
+.tts-s.is-on {
+  background: rgba(99, 102, 241, 0.2);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.16);
+}
+[data-theme="dark"] .tts-s:hover {
+  background: rgba(129, 140, 248, 0.18);
+}
+[data-theme="dark"] .tts-s.is-on {
+  background: rgba(129, 140, 248, 0.26);
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.18);
+}
 @media (max-width: 640px) {
   :root {
     --hero-title-size: 2.1rem;

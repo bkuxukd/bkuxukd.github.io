@@ -79,6 +79,7 @@ header nav li {
 .brand-logo {
   height: 2.5rem;
   width: auto;
+  flex-shrink: 0;
   vertical-align: middle;
 }
 .nav-icon {
@@ -1030,6 +1031,35 @@ article .note-body {
   font-size: 0.86rem;
   line-height: 1.6;
   color: var(--pico-muted-color);
+}
+/* ===== Notes 视图切换：列表 / 标签 ===== */
+.view-switch {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin: 1rem 0 0.2rem;
+  padding: 0.18rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+}
+.view-switch .view-btn {
+  width: auto;
+  margin: 0;
+  padding: 0.2rem 1rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pico-muted-color);
+  box-shadow: none;
+}
+.view-switch .view-btn:hover {
+  color: var(--pico-primary);
+  background: transparent;
+}
+.view-switch .view-btn.active {
+  background: var(--pico-primary);
+  color: var(--pico-primary-inverse, #fff);
 }
 /* ===== Notes 顶部搜索框 ===== */
 .notes-search {

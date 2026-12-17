@@ -27,7 +27,7 @@
             <ul>
                 <li><a href="index.html">Home</a></li>
                 <li><a href="notes.html" aria-current="page">Notes</a></li>
-                <li><a href="tags.html">Tags</a></li>
+                <li><a href="widget.html">Widget</a></li>
                 <li>
                     <a href="admin-notes.html" class="nav-admin" aria-label="管理后台" title="管理后台">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -48,6 +48,10 @@
                 <h2>Notes</h2>
                 <p>按时间倒序排列的公开笔记 · 只读浏览，发布请前往管理员后台</p>
             </hgroup>
+            <div class="view-switch" role="tablist" aria-label="切换笔记视图">
+                <button type="button" class="view-btn active" id="viewList" role="tab" aria-selected="true" data-view="list">列表</button>
+                <button type="button" class="view-btn" id="viewTags" role="tab" aria-selected="false" data-view="tags">标签</button>
+            </div>
         </section>
 
         <section id="toolbarSection">
@@ -65,10 +69,15 @@
             </div>
         </section>
 
-        <section>
+        <section id="listSection">
             <div id="noteList" aria-live="polite"></div>
             <div id="notePager" class="note-pager" role="navigation" aria-label="笔记分页"></div>
             <p id="pageSummary" class="page-summary"></p>
+        </section>
+
+        <section id="tagSection" hidden>
+            <p id="tagSummary" class="tag-summary"></p>
+            <div id="tagGrid" class="tag-grid" aria-live="polite"></div>
         </section>
     </main>
 
@@ -102,16 +111,23 @@
     var notePager = document.getElementById('notePager');
     var pageSummary = document.getElementById('pageSummary');
     var toolbarSection = document.getElementById('toolbarSection');
+    var listSection = document.getElementById('listSection');
+    var tagSection = document.getElementById('tagSection');
+    var tagGrid = document.getElementById('tagGrid');
+    var tagSummary = document.getElementById('tagSummary');
     var catFilter = document.getElementById('catFilter');
     var noteSearch = document.getElementById('noteSearch');
     var searchMeta = document.getElementById('searchMeta');
+    var viewListBtn = document.getElementById('viewList');
+    var viewTagsBtn = document.getElementById('viewTags');
 
     var allNotes = [];
     var filteredNotes = [];
     var currentCat = 'all';
-    var currentTag = '';      // 从 Tags 页带过来的标签（?tag=xxx）
+    var currentTag = '';      // 标签筛选（?tag=xxx，从标签视图点进来时预置）
     var currentKw = '';       // 搜索关键词
     var currentPage = 1;
+    var currentView = 'list'; // list 列表 / tags 标签
 
     function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, function (c) {
@@ -130,6 +146,13 @@
         if (isNaN(d.getTime())) return '';
         return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) +
             ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    }
+
+    function formatDate(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate());
     }
 
     function normalizeCategory(v) {
@@ -173,7 +196,6 @@
         return d.textContent || '';
     }
 
-    // ===== 分类筛选按钮（小胶囊，与卡片标签同款） =====
     function matchKeyword(note, kw) {
         if (!kw) return true;
         if ((note.title || '').toLowerCase().indexOf(kw) >= 0) return true;
@@ -268,11 +290,157 @@
         return 'all';
     }
 
-    // ?tag=xxx 从 Tags 页跳过来时预置标签筛选
+    // ?tag=xxx 预置标签筛选
     function pickInitialTag() {
         try {
             return normalizeTags(new URLSearchParams(location.search).get('tag') || '')[0] || '';
         } catch (e) { return ''; }
+    }
+
+    // ?view=tags 直接进标签视图
+    function pickInitialView() {
+        try {
+            return new URLSearchParams(location.search).get('view') === 'tags' ? 'tags' : 'list';
+        } catch (e) { return 'list'; }
+    }
+
+    // ===== 视图切换：列表 / 标签 =====
+    function setView(view, silent) {
+        currentView = view === 'tags' ? 'tags' : 'list';
+
+        var isTags = currentView === 'tags';
+        toolbarSection.hidden = isTags;
+        listSection.hidden = isTags;
+        tagSection.hidden = !isTags;
+
+        viewListBtn.classList.toggle('active', !isTags);
+        viewListBtn.setAttribute('aria-selected', !isTags ? 'true' : 'false');
+        viewTagsBtn.classList.toggle('active', isTags);
+        viewTagsBtn.setAttribute('aria-selected', isTags ? 'true' : 'false');
+
+        if (!silent) {
+            var url = new URL(location.href);
+            if (isTags) {
+                url.searchParams.set('view', 'tags');
+            } else {
+                url.searchParams.delete('view');
+            }
+            history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+        }
+
+        if (isTags) renderTagsView();
+    }
+
+    viewListBtn.addEventListener('click', function () {
+        if (currentView === 'list') return;
+        setView('list');
+    });
+
+    viewTagsBtn.addEventListener('click', function () {
+        if (currentView === 'tags') return;
+        setView('tags');
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // ===== 标签视图：把公开笔记按标签聚合 =====
+    function buildTags(notes) {
+        var map = {};
+        notes.forEach(function (n) {
+            normalizeTags(n.tags).forEach(function (t) {
+                if (!map[t]) map[t] = { tag: t, count: 0, latest: [] };
+                map[t].count++;
+                map[t].latest.push(n);
+            });
+        });
+        var list = Object.keys(map).map(function (k) { return map[k]; });
+        list.forEach(function (item) {
+            item.latest.sort(function (a, b) {
+                return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+            });
+            item.latest = item.latest.slice(0, 3);
+        });
+        list.sort(function (a, b) {
+            if (b.count !== a.count) return b.count - a.count;
+            return a.tag.localeCompare(b.tag, 'zh-Hans-CN');
+        });
+        return list;
+    }
+
+    function goTag(tag) {
+        currentTag = tag;
+        currentPage = 1;
+        setView('list');
+        var url = new URL(location.href);
+        url.searchParams.set('tag', tag);
+        url.searchParams.delete('view');
+        history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+        renderFilter();
+        renderNotes();
+        toolbarSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderTagsView() {
+        var list = buildTags(allNotes);
+        tagGrid.innerHTML = '';
+
+        if (!allNotes.length) {
+            tagSummary.textContent = '';
+            tagGrid.innerHTML = '<article class="empty-card"><p>正在加载…</p></article>';
+            return;
+        }
+
+        if (!list.length) {
+            tagSummary.textContent = '';
+            tagGrid.innerHTML = '<article class="empty-card"><p>还没有任何标签。在后台录笔记时填上「标签」，这里就会自动聚合。</p></article>';
+            return;
+        }
+
+        var totalTagged = allNotes.filter(function (n) { return normalizeTags(n.tags).length; }).length;
+        tagSummary.textContent = '共 ' + list.length + ' 个标签 · ' + totalTagged + ' 条笔记打过标签';
+
+        list.forEach(function (item, idx) {
+            var a = document.createElement('a');
+            a.className = 'tag-card' + (idx < 3 ? ' is-top' : '');
+            a.href = 'notes.html?tag=' + encodeURIComponent(item.tag);
+
+            var head = document.createElement('div');
+            head.className = 'tag-card-head';
+
+            var name = document.createElement('span');
+            name.className = 'tag-card-name';
+            name.textContent = '#' + item.tag;
+            head.appendChild(name);
+
+            var count = document.createElement('span');
+            count.className = 'tag-card-count';
+            count.textContent = item.count + ' 条';
+            head.appendChild(count);
+
+            a.appendChild(head);
+
+            var latest = document.createElement('div');
+            latest.className = 'tag-card-latest';
+            item.latest.forEach(function (n) {
+                var row = document.createElement('span');
+                row.className = 'tag-card-note';
+                row.textContent = n.title || '(无标题)';
+                latest.appendChild(row);
+            });
+            a.appendChild(latest);
+
+            var foot = document.createElement('span');
+            foot.className = 'tag-card-foot';
+            foot.textContent = '最后更新 ' + formatDate(item.latest[0] && item.latest[0].created_at) +
+                ' · 分类 ' + categoryLabel(item.latest[0] && item.latest[0].category);
+            a.appendChild(foot);
+
+            a.addEventListener('click', function (e) {
+                e.preventDefault();
+                goTag(item.tag);
+            });
+
+            tagGrid.appendChild(a);
+        });
     }
 
     // ===== 正文渲染 =====
@@ -398,14 +566,7 @@
                 chip.textContent = '#' + t;
                 chip.addEventListener('click', function (e) {
                     e.preventDefault();
-                    currentTag = t;
-                    currentPage = 1;
-                    var url = new URL(location.href);
-                    url.searchParams.set('tag', t);
-                    history.replaceState(null, '', url.pathname + url.search + (url.hash || ''));
-                    renderFilter();
-                    renderNotes();
-                    if (toolbarSection) toolbarSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    goTag(t);
                 });
                 tagWrap.appendChild(chip);
             });
@@ -561,7 +722,10 @@
     // 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒）
     // v2：多了 tags 字段，旧 v1 缓存直接丢弃
     var CACHE_KEY = 'bxd.cache.notes.v2';
-    try { localStorage.removeItem('bxd.cache.notes.v1'); } catch (e) { }
+    try {
+        localStorage.removeItem('bxd.cache.notes.v1');
+        localStorage.removeItem('bxd.cache.tags.v1');   // 标签页已并入本页，旧缓存作废
+    } catch (e) { }
 
     function readCache() {
         try {
@@ -586,6 +750,7 @@
         }
         renderFilter();
         renderNotes();
+        if (currentView === 'tags') renderTagsView();
     }
 
     async function loadNotes() {
@@ -618,6 +783,9 @@
         if (error) {
             if (!cached) {
                 noteList.innerHTML = '<article class="empty-card"><p>加载笔记失败：' + escapeHtml(error.message) + '</p></article>';
+                if (currentView === 'tags') {
+                    tagGrid.innerHTML = '<article class="empty-card"><p>加载失败：' + escapeHtml(error.message) + '</p></article>';
+                }
             }
             return;
         }
@@ -720,6 +888,7 @@
     updateUI();
     loadFontScale();
     applyFontScale();
+    setView(pickInitialView(), true);
     loadNotes();
     </script>
 </body>

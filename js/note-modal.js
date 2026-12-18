@@ -16,7 +16,7 @@
     var rate = 1;
     var accent = 'en-US';
     var current = null;    // 当前打开的笔记，供复制全文用
-    var linkUrl = '';      // 这一篇的固定网址，空则不显示复制链接
+    var linkUrl = '';      // 这一篇的固定网址，空则不显示分享链接
     var closeCb = null;    // 关闭后的回调，页面用它收回地址栏里的 ?note=
     var hits = [];         // 正文里被标出的关键词节点
     var hitIndex = -1;
@@ -30,7 +30,7 @@
         '  <h3 class="heat-modal-title" id="noteModalTitle" data-el="title"></h3>',
         '  <div class="note-modal-tools">',
         '    <button type="button" class="note-copy-all" data-el="copy" data-label="复制全文">复制全文</button>',
-        '    <button type="button" class="note-copy-all" data-el="link" data-label="复制链接" hidden>复制链接</button>',
+        '    <button type="button" class="note-copy-all" data-el="link" data-label="分享链接" hidden>分享链接</button>',
         '    <div class="kw-nav" data-el="kwnav" hidden>',
         '      <span class="kw-count" data-el="kwcount"></span>',
         '      <button type="button" class="kw-next" data-el="kwnext">下一处</button>',
@@ -104,7 +104,7 @@
         });
 
         dom.copy.addEventListener('click', copyWhole);
-        dom.link.addEventListener('click', copyLink);
+        dom.link.addEventListener('click', shareLink);
         dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
 
         dom.play.addEventListener('click', function () {
@@ -142,12 +142,32 @@
         copyText(text, dom.copy);
     }
 
-    // ---------- 复制链接 ----------
+    // ---------- 分享链接 ----------
     // 只在页面给了 linkUrl 时才出现（Notes 页有固定网址，首页没有）
+    // 手机上走系统分享面板（能直接选微信）；桌面没有像样的分享目标，就复制。
 
-    function copyLink() {
+    function shareLink() {
         if (!linkUrl) return;
+        var title = (current && current.title) || 'bxd.info';
+
+        if (navigator.share && isTouchLike()) {
+            navigator.share({ title: title, url: linkUrl }).catch(function (err) {
+                // 用户自己在面板里点了取消，就别再弹“已复制”打扰他
+                if (err && err.name === 'AbortError') return;
+                copyText(linkUrl, dom.link);
+            });
+            return;
+        }
+
         copyText(linkUrl, dom.link);
+    }
+
+    function isTouchLike() {
+        try {
+            return window.matchMedia('(pointer: coarse)').matches;
+        } catch (e) {
+            return false;
+        }
     }
 
     function copyText(text, btn) {

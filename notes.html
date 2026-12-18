@@ -54,11 +54,14 @@
             </div>
         </section>
 
-        <section id="toolbarSection">
+        <section id="searchSection">
             <div class="notes-search">
                 <input type="search" id="noteSearch" placeholder="搜索标题、正文、标签…" autocomplete="off" aria-label="搜索笔记">
                 <p id="searchMeta" class="search-meta" hidden></p>
             </div>
+        </section>
+
+        <section id="toolbarSection">
             <div class="notes-toolbar">
                 <div id="catFilter" class="cat-filter" aria-label="按分类筛选笔记"></div>
                 <div class="note-tools" aria-label="调整正文字号">
@@ -81,34 +84,7 @@
         </section>
     </main>
 
-    <div id="noteModal" class="heat-modal" hidden>
-        <div class="heat-modal-card" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">
-            <div class="heat-modal-top">
-                <span class="heat-modal-meta" id="noteModalMeta"></span>
-                <button type="button" class="heat-modal-close" id="noteModalClose" aria-label="关闭">×</button>
-            </div>
-            <h3 class="heat-modal-title" id="noteModalTitle"></h3>
-            <div class="tts-bar" id="ttsBar" hidden>
-                <button type="button" class="tts-play" id="ttsPlay" aria-pressed="false">▶ 朗读</button>
-                <label class="tts-opt"><span>语速</span>
-                    <select id="ttsRate">
-                        <option value="0.7">0.7×</option>
-                        <option value="0.85">0.85×</option>
-                        <option value="1" selected>1.0×</option>
-                        <option value="1.15">1.15×</option>
-                        <option value="1.3">1.3×</option>
-                    </select>
-                </label>
-                <label class="tts-opt"><span>口音</span>
-                    <select id="ttsAccent">
-                        <option value="en-US" selected>美音</option>
-                        <option value="en-GB">英音</option>
-                    </select>
-                </label>
-            </div>
-            <div class="heat-modal-body" id="noteModalBody"></div>
-        </div>
-    </div>
+    <!-- 阅读浮层由 js/note-modal.js 注入，页面里不再写一份 -->
 
     <footer>
         <small>© 2026 bxd.info</small>
@@ -117,6 +93,7 @@
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
     <script src="assets/vendor/supabase.js"></script>
     <script src="assets/vendor/purify.min.js"></script>
+    <script src="js/note-modal.js"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -140,6 +117,7 @@
     var notePager = document.getElementById('notePager');
     var pageSummary = document.getElementById('pageSummary');
     var toolbarSection = document.getElementById('toolbarSection');
+    var searchSection = document.getElementById('searchSection');
     var listSection = document.getElementById('listSection');
     var tagSection = document.getElementById('tagSection');
     var tagGrid = document.getElementById('tagGrid');
@@ -306,6 +284,10 @@
         url.searchParams.delete('tag');
         history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
         currentPage = 1;
+        if (currentView === 'tags') {
+            renderTagsView();
+            return;
+        }
         renderFilter();
         renderNotes();
     }
@@ -371,6 +353,7 @@
         toolbarSection.hidden = isTags;
         listSection.hidden = isTags;
         tagSection.hidden = !isTags;
+        noteSearch.placeholder = isTags ? '搜索标签…' : '搜索标题、正文、标签…';
 
         viewListBtn.classList.toggle('active', !isTags);
         viewListBtn.setAttribute('aria-selected', !isTags ? 'true' : 'false');
@@ -387,7 +370,13 @@
             history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
         }
 
-        if (isTags) renderTagsView();
+        if (isTags) {
+            renderTagsView();
+        } else {
+            // 从标签视图切回来时，搜索词可能变过，列表要重新过滤
+            renderFilter();
+            renderNotes();
+        }
     }
 
     viewListBtn.addEventListener('click', function () {
@@ -432,6 +421,9 @@
     function goTag(tag) {
         currentTag = tag;
         currentPage = 1;
+        // 从标签视图点进来时，把搜索词清掉，否则会带着标签名去筛正文
+        currentKw = '';
+        noteSearch.value = '';
         setView('list');
         var url = new URL(location.href);
         url.searchParams.set('tag', tag);
@@ -439,11 +431,12 @@
         history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
         renderFilter();
         renderNotes();
-        toolbarSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        (searchSection || toolbarSection).scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function renderTagsView() {
-        var list = buildTags(allNotes);
+        var all = buildTags(allNotes);
+        var list = all;
         tagGrid.innerHTML = '';
 
         if (!allNotes.length) {
@@ -452,14 +445,33 @@
             return;
         }
 
-        if (!list.length) {
+        if (!all.length) {
             tagSummary.textContent = '';
             tagGrid.innerHTML = '<article class="empty-card"><p>还没有任何标签。在后台录笔记时填上「标签」，这里就会自动聚合。</p></article>';
             return;
         }
 
-        var totalTagged = allNotes.filter(function (n) { return normalizeTags(n.tags).length; }).length;
-        tagSummary.textContent = '共 ' + list.length + ' 个标签 · ' + totalTagged + ' 条笔记打过标签';
+        if (currentKw) {
+            // 标签视图下搜索框只筛标签名，不碰正文
+            list = all.filter(function (it) {
+                return it.tag.toLowerCase().indexOf(currentKw) !== -1;
+            });
+            tagSummary.textContent = '匹配 ' + list.length + ' 个标签';
+            searchMeta.hidden = false;
+            searchMeta.innerHTML = '筛选 “' + escapeHtml(currentKw) + '” ' +
+                '<button type="button" id="clearFilter" class="meta-clear">清除</button>';
+            var clr2 = document.getElementById('clearFilter');
+            if (clr2) clr2.addEventListener('click', clearFilters);
+            if (!list.length) {
+                tagGrid.innerHTML = '<article class="empty-card"><p>没有匹配「' + escapeHtml(currentKw) + '」的标签。</p></article>';
+                return;
+            }
+        } else {
+            searchMeta.hidden = true;
+            searchMeta.innerHTML = '';
+            var totalTagged = allNotes.filter(function (n) { return normalizeTags(n.tags).length; }).length;
+            tagSummary.textContent = '共 ' + list.length + ' 个标签 · ' + totalTagged + ' 条笔记打过标签';
+        }
 
         list.forEach(function (item) {
             var a = document.createElement('a');
@@ -542,12 +554,13 @@
     }
 
     function copyPlain(text, btn) {
+        var label = (btn && btn.getAttribute('data-label')) || '复制';
         var done = function (ok) {
             if (!btn) return;
             btn.textContent = ok ? '已复制' : '复制失败';
             if (ok) btn.classList.add('ok');
             setTimeout(function () {
-                btn.textContent = '复制';
+                btn.textContent = label;
                 btn.classList.remove('ok');
             }, 1400);
         };
@@ -579,322 +592,19 @@
         });
     }
 
-    // ===== 阅读浮层：列表只列标题，点开在这里读全文 =====
-    var noteModal = document.getElementById('noteModal');
-    var noteModalTitle = document.getElementById('noteModalTitle');
-    var noteModalMeta = document.getElementById('noteModalMeta');
-    var noteModalBody = document.getElementById('noteModalBody');
-    var noteModalClose = document.getElementById('noteModalClose');
-
+    // ===== 阅读浮层：结构、开合、朗读、复制都在 js/note-modal.js =====
+    // 这里只负责把这篇笔记的内容填进去
     function openNote(note) {
-        noteModalMeta.textContent = formatTime(note.created_at) + ' · ' + categoryLabel(note.category) +
-            (isEdited(note) ? ' · 改于 ' + formatDate(note.updated_at) : '');
-        noteModalTitle.textContent = note.title || '无标题';
-        var bodyHtml = safeContentHtml(note.content);
-        if (bodyHtml) {
-            noteModalBody.innerHTML = bodyHtml;
-            decorateCodeBlocks(noteModalBody);
-        } else {
-            noteModalBody.textContent = '（暂无正文）';
-        }
-        noteModal.hidden = false;
-        document.body.style.overflow = 'hidden';
-        noteModalBody.scrollTop = 0;
-        TTS.prepare(noteModalBody);
-        noteModalClose.focus();
+        NoteModal.open({
+            title: note.title || '无标题',
+            meta: formatTime(note.created_at) + ' · ' + categoryLabel(note.category) +
+                (isEdited(note) ? ' · 改于 ' + formatDate(note.updated_at) : ''),
+            html: safeContentHtml(note.content) || ''
+        }, {
+            onOpen: function (body) { decorateCodeBlocks(body); }
+        });
     }
 
-    function closeNote() {
-        TTS.stop();
-        noteModal.hidden = true;
-        document.body.style.overflow = '';
-    }
-
-    // ===== 朗读：浏览器自带语音，不联网、不上传，零依赖 =====
-    // 只读英文句：含中日韩字符的片段不朗读、不可点
-    var TTS = (function () {
-        var synth = window.speechSynthesis || null;
-        var CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/;
-        var ABBR = /^(Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|eg|ie|No)$/i;
-
-        var bar = document.getElementById('ttsBar');
-        var playBtn = document.getElementById('ttsPlay');
-        var rateSel = document.getElementById('ttsRate');
-        var accentSel = document.getElementById('ttsAccent');
-
-        var items = [];     // 已包裹好的句子 span，按阅读顺序
-        var token = 0;      // 每次启停自增，用来丢弃过期的回调
-        var playing = false;
-        var rate = 1;
-        var accent = 'en-US';
-
-        function canSpeak() {
-            return !!synth && typeof window.SpeechSynthesisUtterance === 'function';
-        }
-
-        // 纯英文片段才算可读句子
-        function speakable(text) {
-            var s = String(text || '');
-            if (!s.trim()) return false;
-            if (CJK.test(s)) return false;
-            return /[A-Za-z]/.test(s);
-        }
-
-        function lastWord(t) {
-            var m = String(t || '').match(/([A-Za-z][A-Za-z.]*)[.!?]+$/);
-            return m ? m[1] : '';
-        }
-
-        // 按 . ! ? 断句，标点留在句尾；小数点、缩写不断
-        function splitSentences(text) {
-            var s = String(text || '');
-            var out = [];
-            var buf = '';
-            for (var i = 0; i < s.length; i++) {
-                var ch = s.charAt(i);
-                buf += ch;
-                if (ch !== '.' && ch !== '!' && ch !== '?') continue;
-                var next = s.charAt(i + 1);
-                if (ch === '.') {
-                    if (/[0-9]/.test(next)) continue;                          // 3.5
-                    if (/^[A-Za-z]\./.test(s.slice(i + 1, i + 3))) continue;    // U.S.
-                    if (ABBR.test(lastWord(buf))) continue;                    // Mr. / Dr.
-                }
-                if (next && !/[\s"'”’)\]]/.test(next)) continue;                // a.b 不断
-                out.push(buf);
-                buf = '';
-            }
-            if (buf.trim()) out.push(buf);
-            return out;
-        }
-
-        // 把正文文本节点按句包成 span，原有加粗、链接等标签都保留
-        function wrap(root) {
-            items = [];
-            var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
-            var nodes = [];
-            while (walker.nextNode()) nodes.push(walker.currentNode);
-
-            nodes.forEach(function (node) {
-                var parent = node.parentNode;
-                if (!parent) return;
-                var tag = String(parent.nodeName || '').toLowerCase();
-                if (tag === 'script' || tag === 'style') return;
-                if (parent.closest && parent.closest('pre, code')) return;
-                var raw = node.nodeValue;
-                if (!raw || !raw.trim()) return;
-
-                var frag = document.createDocumentFragment();
-                splitSentences(raw).forEach(function (piece) {
-                    if (!speakable(piece)) {
-                        frag.appendChild(document.createTextNode(piece));
-                        return;
-                    }
-                    var sp = document.createElement('span');
-                    sp.className = 'tts-s';
-                    sp.textContent = piece;
-                    sp.setAttribute('role', 'button');
-                    sp.setAttribute('tabindex', '0');
-                    sp.title = '点击朗读这句';
-                    sp.addEventListener('click', function () { speakOne(sp); });
-                    sp.addEventListener('keydown', function (e) {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            speakOne(sp);
-                        }
-                    });
-                    frag.appendChild(sp);
-                });
-                parent.replaceChild(frag, node);
-            });
-
-            items = Array.prototype.slice.call(root.querySelectorAll('.tts-s'));
-            return items.length;
-        }
-
-        function clearHighlight() {
-            for (var i = 0; i < items.length; i++) items[i].classList.remove('is-on');
-        }
-
-        // 只让正文容器滚动，别把整页带动
-        function scrollToSen(el) {
-            var box = noteModalBody;
-            if (!el || !box) return;
-            var br = box.getBoundingClientRect();
-            var er = el.getBoundingClientRect();
-            if (er.top < br.top + 6 || er.bottom > br.bottom - 6) {
-                box.scrollTop += (er.top - br.top) - box.clientHeight * 0.3;
-            }
-        }
-
-        function pickVoice() {
-            if (!synth || !synth.getVoices) return null;
-            var list = synth.getVoices() || [];
-            if (!list.length) return null;
-            var norm = function (x) { return String(x || '').replace('_', '-').toLowerCase(); };
-            var want = norm(accent);
-            var pool = list.filter(function (v) { return norm(v.lang).indexOf(want) === 0; });
-            if (!pool.length) pool = list.filter(function (v) { return norm(v.lang).indexOf('en') === 0; });
-            if (!pool.length) pool = list;
-            for (var i = 0; i < pool.length; i++) {
-                if (/natural|neural|online/i.test(pool[i].name || '')) return pool[i];
-            }
-            return pool[0];
-        }
-
-        function buildUtt(text) {
-            // 正文里常有 &nbsp;，念之前统一成普通空格，避免单词黏在一起
-            var plain = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
-            var u = new SpeechSynthesisUtterance(plain);
-            u.lang = accent;
-            u.rate = rate;
-            u.pitch = 1;
-            var v = pickVoice();
-            if (v) u.voice = v;
-            return u;
-        }
-
-        function syncBtn() {
-            if (!playBtn) return;
-            playBtn.textContent = playing ? '■ 停止' : '▶ 朗读';
-            playBtn.classList.toggle('is-playing', playing);
-            playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
-        }
-
-        // 静默停：只停声音，不动按钮状态
-        function halt() {
-            token++;
-            try { if (synth) synth.cancel(); } catch (e) {}
-            clearHighlight();
-        }
-
-        function stop() {
-            halt();
-            playing = false;
-            syncBtn();
-        }
-
-        function speakAt(i, my) {
-            if (my !== token) return;
-            if (i >= items.length) {
-                playing = false;
-                syncBtn();
-                return;
-            }
-            var el = items[i];
-            clearHighlight();
-            el.classList.add('is-on');
-            scrollToSen(el);
-
-            var u = buildUtt(el.textContent);
-            var step = function () {
-                if (my !== token) return;
-                el.classList.remove('is-on');
-                setTimeout(function () {
-                    if (my === token) speakAt(i + 1, my);
-                }, 45);
-            };
-            u.onend = step;
-            u.onerror = step;
-            synth.speak(u);
-        }
-
-        // 整篇连读：一句接一句，边读边高亮
-        function playFrom(startIndex) {
-            if (!canSpeak() || !items.length) return;
-            halt();
-            var my = token;
-            playing = true;
-            syncBtn();
-            var from = (typeof startIndex === 'number' && startIndex >= 0) ? startIndex : 0;
-            // 部分浏览器 cancel 后立刻 speak 会失效，隔一拍再开口
-            setTimeout(function () {
-                if (my === token) speakAt(from, my);
-            }, 60);
-        }
-
-        // 点单句：只读这一句，读完就停
-        function speakOne(el) {
-            if (!canSpeak()) return;
-            if (!el || items.indexOf(el) < 0) return;
-            halt();
-            var my = token;
-            playing = true;
-            syncBtn();
-            el.classList.add('is-on');
-            scrollToSen(el);
-
-            var u = buildUtt(el.textContent);
-            var done = function () {
-                if (my !== token) return;
-                el.classList.remove('is-on');
-                playing = false;
-                syncBtn();
-            };
-            u.onend = done;
-            u.onerror = done;
-            setTimeout(function () {
-                if (my === token) synth.speak(u);
-            }, 40);
-        }
-
-        function currentIndex() {
-            for (var i = 0; i < items.length; i++) {
-                if (items[i].classList.contains('is-on')) return i;
-            }
-            return 0;
-        }
-
-        function toggle() {
-            if (!canSpeak()) return;
-            if (playing) { stop(); return; }
-            playFrom(0);
-        }
-
-        function prepare(root) {
-            if (!bar) return;
-            stop();
-            items = [];
-            if (!canSpeak() || !root) {
-                bar.hidden = true;
-                return;
-            }
-            var n = wrap(root);
-            bar.hidden = n === 0;
-            syncBtn();
-        }
-
-        if (playBtn) playBtn.addEventListener('click', toggle);
-
-        if (rateSel) {
-            rateSel.addEventListener('change', function () {
-                rate = parseFloat(rateSel.value) || 1;
-                if (playing) playFrom(currentIndex());   // 换语速立刻用新速度重读当前句
-            });
-        }
-
-        if (accentSel) {
-            accentSel.addEventListener('change', function () {
-                accent = accentSel.value || 'en-US';
-                if (playing) playFrom(currentIndex());
-            });
-        }
-
-        // 语音列表在部分浏览器里是异步填好的，这里跟着刷新即可
-        if (synth) {
-            try { synth.onvoiceschanged = function () {}; } catch (e) {}
-        }
-
-        return { prepare: prepare, stop: stop };
-    })();
-
-    noteModalClose.addEventListener('click', closeNote);
-    noteModal.addEventListener('click', function (e) {
-        if (e.target === noteModal) closeNote();
-    });
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !noteModal.hidden) closeNote();
-    });
 
     // ===== 笔记渲染（单张卡片：只列标题，点开读全文） =====
     function buildCard(note) {
@@ -1164,29 +874,28 @@
 
     // ===== 搜索（标题 / 正文 / 标签，前端过滤） =====
     var searchTimer = null;
-    noteSearch.addEventListener('input', function () {
-        if (searchTimer) clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () {
-            currentKw = noteSearch.value.trim().toLowerCase();
-            currentPage = 1;
-            renderFilter();
-            renderNotes();
-        }, 140);
-    });
-    noteSearch.addEventListener('search', function () {
+    function applySearch() {
         currentKw = noteSearch.value.trim().toLowerCase();
         currentPage = 1;
-        renderFilter();
-        renderNotes();
+        if (currentView === 'tags') {
+            // 标签视图下同一个输入框改为筛标签名
+            renderTagsView();
+        } else {
+            renderFilter();
+            renderNotes();
+        }
+    }
+
+    noteSearch.addEventListener('input', function () {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(applySearch, 140);
     });
+    noteSearch.addEventListener('search', applySearch);
     noteSearch.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && noteSearch.value) {
             e.preventDefault();
             noteSearch.value = '';
-            currentKw = '';
-            currentPage = 1;
-            renderFilter();
-            renderNotes();
+            applySearch();
         }
     });
 

@@ -528,6 +528,41 @@ header nav li {
   padding-right: 0.15rem;
 }
 /* ===== 浮层朗读条 ===== */
+/* 浮层工具行：复制全文常驻，朗读控件按内容出现 */
+.note-modal-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.55rem;
+  padding: 0 0 0.55rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+}
+.note-copy-all {
+  margin: 0;
+  width: auto;
+  padding: 0.22rem 0.7rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.note-copy-all:hover,
+.note-copy-all.ok {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+}
+/* 朗读条放进工具行后，不再自己画分隔线 */
+.note-modal-tools .tts-bar {
+  margin: 0;
+  padding: 0;
+  border-bottom: 0;
+}
 .tts-bar {
   display: flex;
   align-items: center;

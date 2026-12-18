@@ -1,0 +1,439 @@
+// 阅读浮层：首页与 Notes 页共用一套
+// 职责：注入浮层结构、打开/关闭、英文朗读、复制全文
+// 用法：NoteModal.open({ title, meta, html }, { onOpen: function (body) {} })
+// 说明：结构由本文件注入，页面里不要再写一份，避免两处走样
+(function () {
+    'use strict';
+
+    var synth = window.speechSynthesis || null;
+    var CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/;
+    var ABBR = /^(Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|eg|ie|No)$/i;
+
+    var dom = null;        // 浮层节点引用
+    var items = [];        // 已包裹好的句子 span，按阅读顺序
+    var token = 0;         // 每次启停自增，用来丢弃过期回调
+    var playing = false;
+    var rate = 1;
+    var accent = 'en-US';
+    var current = null;    // 当前打开的笔记，供复制全文用
+
+    var TEMPLATE = [
+        '<div class="heat-modal-card" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">',
+        '  <div class="heat-modal-top">',
+        '    <span class="heat-modal-meta" data-el="meta"></span>',
+        '    <button type="button" class="heat-modal-close" data-el="close" aria-label="关闭">×</button>',
+        '  </div>',
+        '  <h3 class="heat-modal-title" id="noteModalTitle" data-el="title"></h3>',
+        '  <div class="note-modal-tools">',
+        '    <button type="button" class="note-copy-all" data-el="copy" data-label="复制全文">复制全文</button>',
+        '    <div class="tts-bar" data-el="bar" hidden>',
+        '      <button type="button" class="tts-play" data-el="play" aria-pressed="false">▶ 朗读</button>',
+        '      <label class="tts-opt"><span>语速</span>',
+        '        <select data-el="rate">',
+        '          <option value="0.7">0.7×</option>',
+        '          <option value="0.85">0.85×</option>',
+        '          <option value="1" selected>1.0×</option>',
+        '          <option value="1.15">1.15×</option>',
+        '          <option value="1.3">1.3×</option>',
+        '        </select>',
+        '      </label>',
+        '      <label class="tts-opt"><span>口音</span>',
+        '        <select data-el="accent">',
+        '          <option value="en-US" selected>美音</option>',
+        '          <option value="en-GB">英音</option>',
+        '        </select>',
+        '      </label>',
+        '    </div>',
+        '  </div>',
+        '  <div class="heat-modal-body" data-el="body"></div>',
+        '</div>'
+    ].join('\n');
+
+    // ---------- DOM ----------
+
+    function ensureDom() {
+        if (dom) return dom;
+
+        var root = document.getElementById('noteModal');
+        if (!root) {
+            root = document.createElement('div');
+            root.id = 'noteModal';
+            root.className = 'heat-modal';
+            root.hidden = true;
+            root.innerHTML = TEMPLATE;
+            document.body.appendChild(root);
+        }
+
+        dom = {
+            root: root,
+            meta: root.querySelector('[data-el="meta"]'),
+            close: root.querySelector('[data-el="close"]'),
+            title: root.querySelector('[data-el="title"]'),
+            copy: root.querySelector('[data-el="copy"]'),
+            bar: root.querySelector('[data-el="bar"]'),
+            play: root.querySelector('[data-el="play"]'),
+            rate: root.querySelector('[data-el="rate"]'),
+            accent: root.querySelector('[data-el="accent"]'),
+            body: root.querySelector('[data-el="body"]')
+        };
+
+        bind();
+        return dom;
+    }
+
+    function bind() {
+        dom.close.addEventListener('click', close);
+        dom.root.addEventListener('click', function (e) {
+            if (e.target === dom.root) close();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !dom.root.hidden) close();
+        });
+
+        dom.copy.addEventListener('click', copyWhole);
+
+        dom.play.addEventListener('click', function () {
+            if (!canSpeak()) return;
+            if (playing) { stop(); return; }
+            playFrom(0);
+        });
+
+        dom.rate.addEventListener('change', function () {
+            rate = parseFloat(dom.rate.value) || 1;
+            if (playing) playFrom(currentIndex());   // 换语速立刻用新速度重读当前句
+        });
+
+        dom.accent.addEventListener('change', function () {
+            accent = dom.accent.value || 'en-US';
+            if (playing) playFrom(currentIndex());
+        });
+
+        // 语音列表在部分浏览器里异步填充，这里挂个空回调即可刷新
+        if (synth) {
+            try { synth.onvoiceschanged = function () {}; } catch (e) {}
+        }
+    }
+
+    // ---------- 复制全文 ----------
+
+    function copyWhole() {
+        if (!current) return;
+        var bodyText = String(dom.body.textContent || '')
+            .replace(/\u00a0/g, ' ')
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+        var text = (current.title || '无标题') + '\n\n' + bodyText;
+        copyText(text, dom.copy);
+    }
+
+    function copyText(text, btn) {
+        var label = (btn && btn.getAttribute('data-label')) || '复制';
+        var done = function (ok) {
+            if (!btn) return;
+            btn.textContent = ok ? '已复制' : '复制失败';
+            if (ok) btn.classList.add('ok');
+            setTimeout(function () {
+                btn.textContent = label;
+                btn.classList.remove('ok');
+            }, 1400);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { legacyCopy(text, done); });
+            return;
+        }
+        legacyCopy(text, done);
+    }
+
+    function legacyCopy(text, done) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        done(ok);
+    }
+
+    // ---------- 打开 / 关闭 ----------
+
+    function open(note, opts) {
+        var d = ensureDom();
+        current = note || {};
+
+        d.meta.textContent = current.meta || '';
+        d.title.textContent = current.title || '无标题';
+        if (current.html) {
+            d.body.innerHTML = current.html;
+        } else {
+            d.body.textContent = '（暂无正文）';
+        }
+
+        d.root.hidden = false;
+        document.body.style.overflow = 'hidden';
+        d.body.scrollTop = 0;
+        prepare();
+        d.close.focus();
+
+        if (opts && typeof opts.onOpen === 'function') opts.onOpen(d.body);
+    }
+
+    function close() {
+        stop();
+        if (dom) {
+            dom.root.hidden = true;
+            document.body.style.overflow = '';
+            dom.body.innerHTML = '';
+        }
+        current = null;
+    }
+
+    function isOpen() {
+        return !!(dom && !dom.root.hidden);
+    }
+
+    // ---------- 朗读 ----------
+
+    function canSpeak() {
+        return !!synth && typeof window.SpeechSynthesisUtterance === 'function';
+    }
+
+    // 纯英文片段才算可读句子
+    function speakable(text) {
+        var s = String(text || '');
+        if (!s.trim()) return false;
+        if (CJK.test(s)) return false;
+        return /[A-Za-z]/.test(s);
+    }
+
+    function lastWord(t) {
+        var m = String(t || '').match(/([A-Za-z][A-Za-z.]*)[.!?]+$/);
+        return m ? m[1] : '';
+    }
+
+    // 按 . ! ? 断句，标点留在句尾；小数点、缩写不断
+    function splitSentences(text) {
+        var s = String(text || '');
+        var out = [];
+        var buf = '';
+        for (var i = 0; i < s.length; i++) {
+            var ch = s.charAt(i);
+            buf += ch;
+            if (ch !== '.' && ch !== '!' && ch !== '?') continue;
+            var next = s.charAt(i + 1);
+            if (ch === '.') {
+                if (/[0-9]/.test(next)) continue;                          // 3.5
+                if (/^[A-Za-z]\./.test(s.slice(i + 1, i + 3))) continue;    // U.S.
+                if (ABBR.test(lastWord(buf))) continue;                    // Mr. / Dr.
+            }
+            if (next && !/[\s"'”’)\]]/.test(next)) continue;                // a.b 不断
+            out.push(buf);
+            buf = '';
+        }
+        if (buf.trim()) out.push(buf);
+        return out;
+    }
+
+    // 把正文文本节点按句包成 span，原有加粗、链接等标签都保留
+    function wrapSentences(root) {
+        items = [];
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+
+        nodes.forEach(function (node) {
+            var parent = node.parentNode;
+            if (!parent) return;
+            var tag = String(parent.nodeName || '').toLowerCase();
+            if (tag === 'script' || tag === 'style') return;
+            if (parent.closest && parent.closest('pre, code')) return;
+            var raw = node.nodeValue;
+            if (!raw || !raw.trim()) return;
+
+            var frag = document.createDocumentFragment();
+            splitSentences(raw).forEach(function (piece) {
+                if (!speakable(piece)) {
+                    frag.appendChild(document.createTextNode(piece));
+                    return;
+                }
+                var sp = document.createElement('span');
+                sp.className = 'tts-s';
+                sp.textContent = piece;
+                sp.setAttribute('role', 'button');
+                sp.setAttribute('tabindex', '0');
+                sp.title = '点击朗读这句';
+                sp.addEventListener('click', function () { speakOne(sp); });
+                sp.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        speakOne(sp);
+                    }
+                });
+                frag.appendChild(sp);
+            });
+            parent.replaceChild(frag, node);
+        });
+
+        items = Array.prototype.slice.call(root.querySelectorAll('.tts-s'));
+        return items.length;
+    }
+
+    function clearHighlight() {
+        for (var i = 0; i < items.length; i++) items[i].classList.remove('is-on');
+    }
+
+    // 只让正文容器滚动，别把整页带动
+    function scrollToSen(el) {
+        if (!el || !dom) return;
+        var box = dom.body;
+        var br = box.getBoundingClientRect();
+        var er = el.getBoundingClientRect();
+        if (er.top < br.top + 6 || er.bottom > br.bottom - 6) {
+            box.scrollTop += (er.top - br.top) - box.clientHeight * 0.3;
+        }
+    }
+
+    function pickVoice() {
+        if (!synth || !synth.getVoices) return null;
+        var list = synth.getVoices() || [];
+        if (!list.length) return null;
+        var norm = function (x) { return String(x || '').replace('_', '-').toLowerCase(); };
+        var want = norm(accent);
+        var pool = list.filter(function (v) { return norm(v.lang).indexOf(want) === 0; });
+        if (!pool.length) pool = list.filter(function (v) { return norm(v.lang).indexOf('en') === 0; });
+        if (!pool.length) pool = list;
+        for (var i = 0; i < pool.length; i++) {
+            if (/natural|neural|online/i.test(pool[i].name || '')) return pool[i];
+        }
+        return pool[0];
+    }
+
+    function buildUtt(text) {
+        // 正文里常有 &nbsp;，念之前统一成普通空格，避免单词黏在一起
+        var plain = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+        var u = new SpeechSynthesisUtterance(plain);
+        u.lang = accent;
+        u.rate = rate;
+        u.pitch = 1;
+        var v = pickVoice();
+        if (v) u.voice = v;
+        return u;
+    }
+
+    function syncBtn() {
+        if (!dom || !dom.play) return;
+        dom.play.textContent = playing ? '■ 停止' : '▶ 朗读';
+        dom.play.classList.toggle('is-playing', playing);
+        dom.play.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    }
+
+    // 静默停：只停声音，不动按钮状态
+    function halt() {
+        token++;
+        try { if (synth) synth.cancel(); } catch (e) {}
+        clearHighlight();
+    }
+
+    function stop() {
+        halt();
+        playing = false;
+        syncBtn();
+    }
+
+    function speakAt(i, my) {
+        if (my !== token) return;
+        if (i >= items.length) {
+            playing = false;
+            syncBtn();
+            return;
+        }
+        var el = items[i];
+        clearHighlight();
+        el.classList.add('is-on');
+        scrollToSen(el);
+
+        var u = buildUtt(el.textContent);
+        var step = function () {
+            if (my !== token) return;
+            el.classList.remove('is-on');
+            setTimeout(function () {
+                if (my === token) speakAt(i + 1, my);
+            }, 45);
+        };
+        u.onend = step;
+        u.onerror = step;
+        synth.speak(u);
+    }
+
+    // 整篇连读：一句接一句，边读边高亮
+    function playFrom(startIndex) {
+        if (!canSpeak() || !items.length) return;
+        halt();
+        var my = token;
+        playing = true;
+        syncBtn();
+        var from = (typeof startIndex === 'number' && startIndex >= 0) ? startIndex : 0;
+        // 部分浏览器 cancel 后立刻 speak 会失效，隔一拍再开口
+        setTimeout(function () {
+            if (my === token) speakAt(from, my);
+        }, 60);
+    }
+
+    // 点单句：只读这一句，读完就停
+    function speakOne(el) {
+        if (!canSpeak()) return;
+        if (!el || items.indexOf(el) < 0) return;
+        halt();
+        var my = token;
+        playing = true;
+        syncBtn();
+        el.classList.add('is-on');
+        scrollToSen(el);
+
+        var u = buildUtt(el.textContent);
+        var done = function () {
+            if (my !== token) return;
+            el.classList.remove('is-on');
+            playing = false;
+            syncBtn();
+        };
+        u.onend = done;
+        u.onerror = done;
+        setTimeout(function () {
+            if (my === token) synth.speak(u);
+        }, 40);
+    }
+
+    function currentIndex() {
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].classList.contains('is-on')) return i;
+        }
+        return 0;
+    }
+
+    // 换一篇笔记时重新分句，有可读句子才显示朗读条
+    function prepare() {
+        if (!dom || !dom.bar) return;
+        stop();
+        items = [];
+        if (!canSpeak() || !dom.body) {
+            dom.bar.hidden = true;
+            return;
+        }
+        var n = wrapSentences(dom.body);
+        dom.bar.hidden = n === 0;
+        syncBtn();
+    }
+
+    window.NoteModal = {
+        open: open,
+        close: close,
+        isOpen: isOpen,
+        body: function () { return dom ? dom.body : null; }
+    };
+})();

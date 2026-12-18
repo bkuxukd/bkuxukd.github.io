@@ -136,6 +136,92 @@
     .at-cursor-beat { background: rgba(224, 137, 42, .55); }
     .at-selection div { background: rgba(91, 63, 191, .12); }
 
+    /* 谱库 */
+    .at-lib {
+      border: 1px solid var(--at-edge);
+      border-radius: 12px;
+      background: var(--at-paper);
+      padding: .7rem .8rem .5rem;
+      margin: 0 0 1rem;
+    }
+    .at-lib-head {
+      display: flex;
+      align-items: baseline;
+      gap: .5rem;
+      margin: 0 0 .45rem;
+    }
+    .at-lib-head .t {
+      font-size: .78rem;
+      font-weight: 600;
+      letter-spacing: .05em;
+      color: var(--pico-muted-color);
+    }
+    .at-lib-head .m {
+      margin-left: auto;
+      font-size: .72rem;
+      color: var(--pico-muted-color);
+    }
+    .at-lib-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: .3rem .5rem;
+    }
+    .at-lib-list li { margin: 0; padding: 0; list-style: none; }
+    .at-lib-item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      width: 100%;
+      margin: 0;
+      padding: .38rem .5rem;
+      font-size: .84rem;
+      line-height: 1.3;
+      text-align: left;
+      color: inherit;
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      box-shadow: none;
+      cursor: pointer;
+    }
+    .at-lib-item:hover,
+    .at-lib-item:focus-visible {
+      background-color: rgba(91, 63, 191, .07);
+      border-color: var(--at-edge);
+    }
+    [data-theme="dark"] .at-lib-item:hover,
+    [data-theme="dark"] .at-lib-item:focus-visible { background-color: rgba(157, 139, 232, .13); }
+    .at-lib-item .nm {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .at-lib-item .mt {
+      flex: 0 0 auto;
+      font-size: .7rem;
+      color: var(--pico-muted-color);
+    }
+    .at-lib-item.is-current {
+      border-color: var(--at-accent);
+      background-color: rgba(91, 63, 191, .06);
+    }
+    [data-theme="dark"] .at-lib-item.is-current { background-color: rgba(157, 139, 232, .12); }
+    .at-lib-item.is-current .nm { font-weight: 600; }
+    .at-lib-hint {
+      grid-column: 1 / -1;
+      font-size: .78rem;
+      line-height: 1.6;
+      color: var(--pico-muted-color);
+      padding: .3rem .1rem .25rem;
+      list-style: none;
+    }
+    .at-lib-hint code { font-size: .74rem; padding: .05rem .28rem; }
+
     .at-tip {
       margin-top: 1.1rem;
       font-size: .78rem;
@@ -187,6 +273,14 @@
         <h1>Tab</h1>
         <p class="lead">把 Guitar Pro 谱丢进来，看谱、听一遍、调速度。</p>
 
+        <section id="atLib" class="at-lib" hidden>
+            <div class="at-lib-head">
+                <span class="t">谱库</span>
+                <span class="m" id="atLibMeta"></span>
+            </div>
+            <ul id="atLibList" class="at-lib-list"></ul>
+        </section>
+
         <div class="at-bar">
             <label class="at-btn is-main" for="atFile">选择谱文件</label>
             <input id="atFile" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.capx,.tex">
@@ -213,7 +307,7 @@
 
         <div id="atStage" class="at-stage">
             <div id="atEmpty" class="at-empty">
-                <div class="big">把 .gp5 / .gpx / .gp 文件拖到这里</div>
+                <div class="big">把 .gp5 / .gpx / .gp 拖到这里，或者从上面的谱库挑一首</div>
                 <div class="small">也认 Guitar Pro 3–8、MusicXML、Capella。<br>选好文件就开始排版，不用上传到任何服务器。</div>
                 <div id="atBoot" class="small" style="opacity:.75">正在加载谱面引擎…</div>
             </div>
@@ -224,7 +318,8 @@
 
         <p class="at-tip">
             渲染与播放用 <code>alphaTab</code>，整个库随页面一起放在站内，不连外网。
-            支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号。
+            支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号。<br>
+            谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。
         </p>
     </main>
 
@@ -246,17 +341,15 @@
         var api = null;
         var score = null;
         var playing = false;
+        var pendingLoad = null;   // 引擎没下完时点了谱，先记下来
 
         // 引擎没到位之前，先别让人对着白屏干等
         var bootTip = document.getElementById('atBoot');
-        (function (tip) {
-            if (!tip) return;
-            setTimeout(function () {
-                if (tip.parentNode) {
-                    tip.textContent = '引擎还没下载完。这块约 1.2 MB，网慢的时候第一次要等一会儿；进过一次之后就快了。';
-                }
-            }, 18000);
-        })(bootTip);
+        var bootTipTimer = bootTip ? setTimeout(function () {
+            if (bootTip && bootTip.parentNode) {
+                bootTip.textContent = '引擎还没下载完。这块约 1.2 MB，网慢的时候第一次要等一会儿；进过一次之后就快了。';
+            }
+        }, 18000) : 0;
 
         // 手机上五线谱太挤，只给六线谱；宽屏两行都给
         function narrow() { return window.innerWidth < 760; }
@@ -356,7 +449,10 @@
         }
 
         function loadArray(buf, name) {
-            if (!boot()) return;
+            if (!boot()) {
+                pendingLoad = { buf: buf, name: name };
+                return;
+            }
             status('正在解析 ' + name + '…');
             try {
                 api.load(new Uint8Array(buf));
@@ -373,8 +469,109 @@
             r.readAsArrayBuffer(f);
         }
 
-        var SAMPLE = [
-            '\\title "示例 · 音阶练习"',
+        // ===================================================================
+        // 谱库：读 tabs/index.json，点一条就从站内取文件
+        // ===================================================================
+        var libBox = document.getElementById('atLib');
+        var libList = document.getElementById('atLibList');
+        var libMeta = document.getElementById('atLibMeta');
+
+        function fmtSize(n) {
+            if (!n) return '';
+            if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+            return Math.max(1, Math.round(n / 1024)) + ' KB';
+        }
+
+        function markCurrent(btn) {
+            var all = libList.querySelectorAll('.at-lib-item');
+            for (var i = 0; i < all.length; i++) {
+                all[i].classList.toggle('is-current', all[i] === btn);
+            }
+        }
+
+        function openFromLib(name, btn) {
+            markCurrent(btn);
+            status('正在取 ' + name + '…');
+            fetch('tabs/' + encodeURIComponent(name))
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.arrayBuffer();
+                })
+                .then(function (buf) { loadArray(buf, name); })
+                .catch(function (e) {
+                    status('取不到 ' + name + '：' + e.message, true);
+                });
+        }
+
+        (function loadLib() {
+            fetch('tabs/index.json', { cache: 'no-store' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function (data) {
+                    var items = (data && data.items) || [];
+                    libList.innerHTML = '';
+
+                    if (!items.length) {
+                        // 索引建了但里面没谱，也说一声，别让人以为这功能没做
+                        var hint = document.createElement('li');
+                        hint.className = 'at-lib-hint';
+                        hint.innerHTML = '还没有谱。把 <code>.gp5</code> / <code>.gpx</code> / <code>.gp</code> 放进 <code>tabs/</code> 目录，跑一次「更新谱库.bat」。';
+                        libList.appendChild(hint);
+                        libMeta.textContent = '0 首';
+                        libBox.hidden = false;
+                        return;
+                    }
+
+                    items.forEach(function (it) {
+                        var name = (typeof it === 'string') ? it : it.file;
+                        if (!name) return;
+
+                        var li = document.createElement('li');
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'at-lib-item';
+                        b.title = '打开 ' + name;
+
+                        var nm = document.createElement('span');
+                        nm.className = 'nm';
+                        nm.textContent = name.replace(/\.[^.]+$/, '');
+
+                        var mt = document.createElement('span');
+                        mt.className = 'mt';
+                        var f = (it && it.format) ? String(it.format).toUpperCase() : '';
+                        var s = (it && it.size) ? fmtSize(it.size) : '';
+                        mt.textContent = [f, s].filter(Boolean).join(' · ');
+
+                        b.appendChild(nm);
+                        b.appendChild(mt);
+                        b.addEventListener('click', function () { openFromLib(name, b); });
+
+                        li.appendChild(b);
+                        libList.appendChild(li);
+                    });
+                    libMeta.textContent = items.length + ' 首';
+                    libBox.hidden = false;
+                })
+                .catch(function () { /* 没建索引就不显示这一块 */ });
+        })();
+
+        // 引擎还在路上时点了谱，等它到位自动接着读
+        var bootWait = setInterval(function () {
+            if (typeof alphaTab === 'undefined') return;
+            clearInterval(bootWait);
+            clearTimeout(bootTipTimer);
+            if (bootTip && bootTip.parentNode) bootTip.parentNode.removeChild(bootTip);
+            bootTip = null;
+            if (pendingLoad) {
+                var p = pendingLoad;
+                pendingLoad = null;
+                loadArray(p.buf, p.name);
+            }
+        }, 400);
+
+        var SAMPLE = [            '\\title "示例 · 音阶练习"',
             '\\subtitle "bxd.info"',
             '\\tempo 88',
             '\\tuning e5 b4 g4 d4 a3 e3',

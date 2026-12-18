@@ -1341,7 +1341,7 @@
             </div>
 
             <p class="widget-hint">
-                顺时针走是升号方向，逆时针是降号方向；相邻两调只差一个调号，所以转调时圈上离得越近越顺。内圈是小调，和外圈同扇区的大调共享调号。表里点任意一行试听那个和弦，点右上角「音阶」听整条音阶。
+                顺时针走是升号方向，逆时针是降号方向；相邻两调只差一个调号，所以转调时圈上离得越近越顺——只有 F♯ 和 D♭ 之间那道是等音换写，两个音其实是同一个键，别按相邻来理解。内圈是小调，和外圈同扇区的大调共享调号。表里点任意一行试听那个和弦，点右上角「音阶」听整条音阶。
             </p>
         </section>
 
@@ -1371,7 +1371,7 @@
             <div class="ch-shapes" id="chShapes"></div>
 
             <p class="widget-hint">
-                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。指型优先给你常用的开放把位，没有开放型的用 E 型、A 型横按推出来，第几品写在图的左下角；× 是不弹的弦，○ 是空弦。
+                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。指型优先给你常用的开放把位，没有开放型的用 E 型、A 型横按推出来，第几品写在图的左上角；× 是不弹的弦，○ 是空弦。手上常用的指型有时会省掉一个音（比如 C7 只按 C E B♭，不弹五音 G），上面列的是完整和弦音。
             </p>
         </section>
 
@@ -2195,7 +2195,7 @@
                 else if (diff === 1) quality = '增';
                 else if (diff === 2) quality = '倍增';
                 else if (diff === -1) quality = perfect ? '减' : '小';
-                else if (diff === -2) quality = '减';
+                else if (diff === -2) quality = perfect ? '倍减' : '减';
                 else quality = diff < 0 ? '倍减' : '倍增';
 
                 return {
@@ -2717,13 +2717,15 @@
                 var out = [];
                 for (var i = 0; i < 7; i++) {
                     var L = (k.L + i) % 7;
-                    var target = (root + MAJ[i]) % 12;
+                    var step = MAJ[i];
+                    var target = (root + step) % 12;
                     var alter = target - NAT[L];
                     while (alter > 2) alter -= 12;
                     while (alter < -2) alter += 12;
                     out.push({
                         name: LETTERS[L] + (ALTER_SYM[String(alter)] || ''),
-                        semi: target,
+                        semi: target,      // 音级（0–11），判断调内音用
+                        abs: root + step,  // 实际音高：从主音往上逐级排，跨八度不回折
                         L: L,
                         a: alter
                     });
@@ -2736,9 +2738,11 @@
                 var out = [];
                 for (var i = 0; i < 7; i++) {
                     var s = sc[(i + 5) % 7];
+                    var oct = ((i + 5) >= 7 ? 12 : 0);
                     out.push({
                         name: s.name,
-                        semi: s.semi + ((i + 5) >= 7 ? 12 : 0)
+                        semi: s.semi + oct,
+                        abs: s.abs + oct
                     });
                 }
                 return out;
@@ -2828,8 +2832,14 @@
                 var rom = isMinor ? MIN_R : MAJ_R;
                 chordsEl.innerHTML = '';
 
+                // 取第 n 级；跨过七级就整体抬一个八度，免得和弦音高低颠倒
+                function at(n) {
+                    return sc[n % 7].abs + (n >= 7 ? 12 : 0);
+                }
+
                 for (var i = 0; i < 7; i++) {
                     var tones = [sc[i % 7], sc[(i + 2) % 7], sc[(i + 4) % 7]];
+                    var pitches = [at(i), at(i + 2), at(i + 4)];
                     var tr = document.createElement('tr');
                     var td1 = document.createElement('td');
                     td1.textContent = rom[i];
@@ -2846,7 +2856,7 @@
                             var midis = semis.map(function (v) { return 48 + v; });
                             blip(c, midis, c.currentTime + 0.04, 0.95, 0.04, 0.12);
                         };
-                    })(tones.map(function (t) { return t.semi; })));
+                    })(pitches));
                     chordsEl.appendChild(tr);
                 }
             }
@@ -2876,7 +2886,7 @@
                 var k = KEYS[sel.i];
                 var majorSc = scaleOf(k);
                 var sc = sel.mode === 'minor' ? minorOf(majorSc) : majorSc;
-                var semis = sc.map(function (s) { return s.semi; });
+                var semis = sc.map(function (s) { return s.abs; });
                 semis.push(semis[0] + 12);
 
                 var c = audioCtx();
@@ -2951,7 +2961,7 @@
                 maj:  { e: [0, 2, 2, 1, 0, 0], a: [-1, 0, 2, 2, 2, 0] },
                 min:  { e: [0, 2, 2, 0, 0, 0], a: [-1, 0, 2, 2, 1, 0] },
                 '7':  { e: [0, 2, 0, 1, 0, 0], a: [-1, 0, 2, 0, 2, 0] },
-                maj7: { e: [0, 2, 1, 2, 0, 0], a: [-1, 0, 2, 1, 2, 0] },
+                maj7: { e: [0, 2, 1, 1, 0, 0], a: [-1, 0, 2, 1, 2, 0] },
                 m7:   { e: [0, 2, 0, 0, 0, 0], a: [-1, 0, 2, 0, 1, 0] }
             };
 
@@ -3325,7 +3335,7 @@
             var PATTERNS = [
                 { id: 'quarter', label: '四分 · 每拍一下', slots: ['D', '', 'D', '', 'D', '', 'D', ''] },
                 { id: 'eighth',  label: '八分 · 下上下上', slots: ['D', 'U', 'D', 'U', 'D', 'U', 'D', 'U'] },
-                { id: 'folk',    label: '民谣 · 下 下上 上下上', slots: ['D', '', 'D', 'U', '', 'U', 'D', 'U'] },
+                { id: 'folk',    label: '民谣 · 下 下上 上 下上', slots: ['D', '', 'D', 'U', 'U', '', 'D', 'U'] },
                 { id: 'common',  label: '常见 · 下 下上 下 下上', slots: ['D', '', 'D', 'U', 'D', '', 'D', 'U'] },
                 { id: 'all',     label: '八分 · 全部下扫', slots: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D'] },
                 { id: 'arp',     label: '分解 · 根 三 五 三', slots: ['A', '', 'A', '', 'A', '', 'A', ''] }

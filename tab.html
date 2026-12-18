@@ -15,127 +15,69 @@
     })();
     </script>
     <style>
-    /* ===== Tab 页专用：全部留在页内，不污染 style.css ===== */
+    /* ===== Tab 页专用，不写进 style.css ===== */
     :root {
-      --tb-accent: #5b3fbf;
-      --tb-line: #c3bdcd;
-      --tb-mute: #8d859d;
-      --tb-cursor: #e0892a;
-      --tb-view-bg: #fbfaff;
-      --tb-panel: rgba(0, 0, 0, .025);
+      --at-accent: #5b3fbf;
+      --at-paper: #ffffff;
+      --at-edge: #d9d4e3;
     }
     [data-theme="dark"] {
-      --tb-accent: #9d8be8;
-      --tb-line: #565063;
-      --tb-mute: #7a7389;
-      --tb-cursor: #f0a84e;
-      --tb-view-bg: #14121a;
-      --tb-panel: rgba(255, 255, 255, .035);
+      --at-accent: #9d8be8;
+      --at-paper: #15131d;
+      --at-edge: #3a3546;
     }
 
-    .page-tab > h1 {
-      margin: 0 0 .35rem;
-    }
+    .page-tab > h1 { margin: 0 0 .35rem; }
     .page-tab > .lead {
       color: var(--pico-muted-color);
       font-size: .95rem;
-      margin: 0 0 1.7rem;
+      margin: 0 0 1.5rem;
     }
 
-    /* ===== 上下两段：谱面在上，预览在下（谱子通常很宽，半栏放不开） ===== */
-    .tab-shell {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.15rem;
-      align-items: start;
-    }
-    .tab-panel {
-      background: var(--pico-card-background-color);
-      border: 1px solid var(--pico-muted-border-color);
-      border-radius: 14px;
-      padding: 1rem 1.05rem 1.15rem;
-    }
-    .tab-panel-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: .5rem;
-      margin-bottom: .7rem;
-    }
-    .tab-panel-head h2 {
-      font-size: 1rem;
-      margin: 0;
-      letter-spacing: .02em;
-    }
-    .tab-hint {
-      font-size: .76rem;
-      color: var(--pico-muted-color);
-    }
-    .tab-hint.is-warn { color: #c0392b; }
-    [data-theme="dark"] .tab-hint.is-warn { color: #ff9a8e; }
-
-    #tabText {
-      display: block;
-      width: 100%;
-      min-height: 12.5rem;
-      margin: 0;
-      padding: .75rem .85rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
-      font-size: .84rem;
-      line-height: 1.62;
-      white-space: pre;
-      overflow-x: auto;
-      overflow-y: auto;
-      border-radius: 10px;
-      resize: vertical;
-      tab-size: 2;
-    }
-
-    .tab-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: .75rem;
-      margin-top: .9rem;
-    }
-    .tab-field {
-      display: flex;
-      flex-direction: column;
-      gap: .3rem;
-      margin: 0;
-      font-size: .78rem;
-    }
-    .tab-field > span {
-      color: var(--pico-muted-color);
-      letter-spacing: .03em;
-    }
-    .tab-field input,
-    .tab-field select {
-      margin: 0;
-      height: 2.35rem;
-      padding: 0 .55rem;
-      font-size: .85rem;
-      width: auto;
-    }
-    .tab-field input[type="number"] { width: 4.8rem; }
-    .tab-field select { width: 9rem; }
-    #tbSig { width: 5.4rem; }
-
-    .tab-btns {
+    .at-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: .5rem;
+      gap: .6rem;
+      margin-bottom: 1rem;
     }
-    .tab-btns button {
+    .at-bar input[type="file"] { display: none; }
+
+    .at-btn {
       margin: 0;
-      padding: .45rem 1.05rem;
+      padding: .45rem .9rem;
       font-size: .85rem;
+      line-height: 1.2;
+      width: auto;
+      border-radius: 9px;
+      cursor: pointer;
     }
-    .tab-loop,
-    .tab-pub {
-      display: inline-flex;
+    .at-btn.is-main {
+      background: var(--at-accent);
+      border-color: var(--at-accent);
+      color: #fff;
+    }
+    .at-btn.is-main:disabled { opacity: .45; cursor: default; }
+
+    .at-field {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      font-size: .8rem;
+      color: var(--pico-muted-color);
+      margin: 0;
+    }
+    .at-field select {
+      margin: 0;
+      height: 2.1rem;
+      padding: 0 1.5rem 0 .45rem;
+      font-size: .82rem;
+      width: auto;
+      min-width: 4.2rem;
+      max-width: 9rem;
+    }
+    .at-check {
+      display: flex;
       align-items: center;
       gap: .35rem;
       margin: 0;
@@ -143,213 +85,73 @@
       color: var(--pico-muted-color);
       white-space: nowrap;
     }
-    .tab-loop input,
-    .tab-pub input { margin: 0; }
+    .at-check input { margin: 0; }
 
-    /* ===== 预览 ===== */
-    .tab-view-wrap {
-      overflow: auto;
-      max-height: 66vh;
-      border-radius: 10px;
-      background: var(--tb-view-bg);
-      padding: .7rem .5rem;
+    .at-stage {
+      position: relative;
+      background: var(--at-paper);
+      border: 1px solid var(--at-edge);
+      border-radius: 12px;
+      padding: .4rem .2rem;
+      overflow-x: auto;
+      overflow-y: visible;
+      min-height: 12rem;
     }
-    #tabSvg svg {
-      display: block;
-      width: 100%;
-      height: auto;
-      max-width: var(--tb-svg-w, 100%);
-    }
+    [data-theme="dark"] .at-stage { box-shadow: 0 6px 22px rgba(0,0,0,.28); }
 
-    .tb-string { stroke: var(--tb-line); stroke-width: 1; }
-    .tb-bar { stroke: var(--tb-line); stroke-width: 1.4; }
-    .tb-bar.is-edge { stroke-width: 2.4; }
-    .tb-strname {
-      fill: var(--tb-mute);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.5px;
-      text-anchor: middle;
-      dominant-baseline: middle;
-    }
-    .tb-fret {
-      fill: var(--pico-color);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px;
-      font-weight: 600;
-      text-anchor: middle;
-      dominant-baseline: middle;
-      paint-order: stroke;
-      stroke: var(--tb-view-bg);
-      stroke-width: 4px;
-      stroke-linejoin: round;
-    }
-    .tb-fret.is-mute {
-      fill: var(--tb-mute);
-      font-size: 12px;
-    }
-    .tb-chord {
-      fill: var(--tb-accent);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-size: 12.5px;
-      font-weight: 600;
-    }
-    .tb-sig {
-      fill: var(--pico-color);
-      font-family: Georgia, "Times New Roman", ui-serif, serif;
-      font-size: 17px;
-      font-weight: 700;
-      text-anchor: middle;
-      dominant-baseline: middle;
-      opacity: .85;
-    }
-    .tb-tempo {
-      fill: var(--tb-mute);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .tb-beat { stroke: var(--tb-line); stroke-width: 1; opacity: .55; }
-    .tb-beat.is-strong { stroke-width: 1.6; opacity: .95; }
-    .tb-barno {
-      fill: var(--tb-mute);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-size: 9.5px;
-    }
-    .tb-cursor {
-      fill: var(--tb-cursor);
-      opacity: 0;
-    }
-    .tb-cursor.is-on {
-      opacity: .17;
-    }
-    .tab-empty {
-      color: var(--pico-muted-color);
-      font-size: .88rem;
-      line-height: 1.7;
-      margin: 0;
-      padding: 1.6rem .4rem;
-    }
-
-    /* ===== 谱库 ===== */
-    .tab-store {
-      margin-top: 1.7rem;
-    }
-    .tab-store-head {
+    .at-empty {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: .7rem;
-      margin-bottom: .85rem;
+      min-height: 15rem;
+      padding: 1.5rem;
+      color: var(--pico-muted-color);
+      text-align: center;
     }
-    .tab-store-head h2 {
-      margin: 0;
+    .at-empty .big {
       font-size: 1.05rem;
-    }
-    .tab-store-tools {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .5rem;
-    }
-    .tab-store-tools input[type="text"],
-    .tab-store-tools button {
-      margin: 0;
-      height: 2.35rem;
-      font-size: .82rem;
-      padding: 0 .8rem;
-    }
-    .tab-store-tools button { padding: 0 1rem; }
-    #tbTitle { width: 15rem; }
-
-    .tab-auth {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: .55rem;
-      margin: 0 0 .9rem;
-      padding: .8rem .9rem;
-      border-radius: 10px;
-      background: var(--tb-panel);
-    }
-    .tab-auth input {
-      margin: 0;
-      height: 2.3rem;
-      font-size: .84rem;
-    }
-    .tab-auth input[type="email"] { width: 15rem; }
-    .tab-auth input[type="password"] { width: 11rem; }
-    .tab-auth button {
-      margin: 0;
-      height: 2.3rem;
-      padding: 0 1rem;
-      font-size: .82rem;
-    }
-
-    .tab-list {
-      display: grid;
-      gap: .55rem;
-    }
-    .tab-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: .9rem;
-      padding: .7rem .95rem;
-      border: 1px solid var(--pico-muted-border-color);
-      border-radius: 10px;
-      background: var(--pico-card-background-color);
-    }
-    .tab-item.is-current {
-      border-color: var(--tb-accent);
-      box-shadow: inset 3px 0 0 var(--tb-accent);
-    }
-    .tab-item-main {
-      min-width: 0;
-    }
-    .tab-item-title {
-      font-size: .92rem;
+      color: var(--pico-color);
       font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
-    .tab-item-meta {
-      font-size: .73rem;
-      color: var(--pico-muted-color);
-      margin-top: .15rem;
-    }
-    .tab-item-acts {
-      display: flex;
-      gap: .4rem;
-      flex-shrink: 0;
-    }
-    .tab-item-acts button {
-      margin: 0;
-      padding: .28rem .65rem;
-      font-size: .74rem;
-      height: auto;
-      width: auto;
-    }
-    .tab-msg {
-      font-size: .79rem;
-      color: var(--pico-muted-color);
-      margin: .55rem 0 .2rem;
-      min-height: 1.2em;
-    }
-    .tab-msg.is-err { color: #c0392b; }
-    [data-theme="dark"] .tab-msg.is-err { color: #ff8f83; }
+    .at-empty .small { font-size: .82rem; line-height: 1.6; }
+    .at-stage.is-drop { outline: 2px dashed var(--at-accent); outline-offset: -6px; }
 
-    @media (max-width: 920px) {
-      .tab-view-wrap { max-height: none; }
+    .at-status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .8rem;
+      align-items: center;
+      margin-top: .7rem;
+      font-size: .78rem;
+      color: var(--pico-muted-color);
+      min-height: 1.2rem;
     }
+    .at-status .err { color: #c0392b; }
+    [data-theme="dark"] .at-status .err { color: #ff9a8e; }
+
+    /* alphaTab 自己的光标、选区配色 */
+    .at-cursor-bar { background: rgba(224, 137, 42, .18); }
+    .at-cursor-beat { background: rgba(224, 137, 42, .55); }
+    .at-selection div { background: rgba(91, 63, 191, .12); }
+
+    .at-tip {
+      margin-top: 1.1rem;
+      font-size: .78rem;
+      line-height: 1.7;
+      color: var(--pico-muted-color);
+    }
+    .at-tip code {
+      font-size: .75rem;
+      padding: .05rem .3rem;
+    }
+
     @media (max-width: 640px) {
-      #tbTitle { width: 100%; }
-      .tab-store-tools { width: 100%; }
-      .tab-item { flex-wrap: wrap; }
-      .tab-item-acts { margin-left: auto; }
-      .tab-auth input[type="email"],
-      .tab-auth input[type="password"] { width: 100%; }
+      .at-bar { gap: .45rem; }
+      .at-btn { padding: .4rem .7rem; font-size: .8rem; }
+      .at-field select { min-width: 3.4rem; max-width: 7.5rem; }
+      .at-stage { border-radius: 9px; }
     }
     </style>
 </head>
@@ -383,1094 +185,246 @@
 
     <main class="page page-tab">
         <h1>Tab</h1>
-        <p class="lead">把六线谱写下来，排好版，听一遍。</p>
+        <p class="lead">把 Guitar Pro 谱丢进来，看谱、听一遍、调速度。</p>
 
-        <section class="tab-shell">
-            <div class="tab-panel">
-                <div class="tab-panel-head">
-                    <h2>谱面</h2>
-                    <span class="tab-hint">一列一格，空格是休止</span>
-                </div>
-                <textarea id="tabText" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off" aria-label="六线谱输入"></textarea>
-                <div class="tab-controls">
-                    <label class="tab-field"><span>BPM</span>
-                        <input id="tbBpm" type="number" min="40" max="240" step="1" value="90">
-                    </label>
-                    <label class="tab-field"><span>拍号</span>
-                        <select id="tbSig">
-                            <option value="4/4" selected>4/4</option>
-                            <option value="3/4">3/4</option>
-                            <option value="2/4">2/4</option>
-                            <option value="5/4">5/4</option>
-                            <option value="6/8">6/8</option>
-                            <option value="7/8">7/8</option>
-                            <option value="12/8">12/8</option>
-                        </select>
-                    </label>
-                    <label class="tab-field"><span>每格</span>
-                        <select id="tbRes">
-                            <option value="8">八分音符</option>
-                            <option value="16" selected>十六分音符</option>
-                            <option value="32">三十二分音符</option>
-                        </select>
-                    </label>
-                    <div class="tab-btns">
-                        <button id="tbPlay" type="button">播放</button>
-                        <button id="tbStop" type="button" class="outline">停</button>
-                        <label class="tab-loop"><input id="tbLoop" type="checkbox" checked> 循环</label>
-                    </div>
-                </div>
+        <div class="at-bar">
+            <label class="at-btn is-main" for="atFile">选择谱文件</label>
+            <input id="atFile" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.capx,.tex">
+            <button id="atSample" type="button" class="at-btn outline">载入示例</button>
+
+            <button id="atPlay" type="button" class="at-btn" disabled>播放</button>
+            <button id="atStop" type="button" class="at-btn outline" disabled>停</button>
+
+            <label class="at-field"><span>速度</span>
+                <select id="atSpeed" disabled>
+                    <option value="0.5">0.5×</option>
+                    <option value="0.7">0.7×</option>
+                    <option value="0.85">0.85×</option>
+                    <option value="1" selected>1.0×</option>
+                </select>
+            </label>
+
+            <label class="at-field"><span>音轨</span>
+                <select id="atTrack" disabled></select>
+            </label>
+
+            <label class="at-check"><input id="atLoop" type="checkbox" checked> 循环</label>
+        </div>
+
+        <div id="atStage" class="at-stage">
+            <div id="atEmpty" class="at-empty">
+                <div class="big">把 .gp5 / .gpx / .gp 文件拖到这里</div>
+                <div class="small">也认 Guitar Pro 3–8、MusicXML、Capella。<br>选好文件就开始排版，不用上传到任何服务器。</div>
             </div>
+            <div id="atHost"></div>
+        </div>
 
-            <div class="tab-panel">
-                <div class="tab-panel-head">
-                    <h2>预览</h2>
-                    <span class="tab-hint" id="tbStat">—</span>
-                </div>
-                <div class="tab-view-wrap" id="tabViewWrap">
-                    <div id="tabSvg"></div>
-                </div>
-            </div>
-        </section>
+        <div id="atStatus" class="at-status"></div>
 
-        <section class="tab-store">
-            <div class="tab-store-head">
-                <h2>谱库</h2>
-                <div class="tab-store-tools">
-                    <input id="tbTitle" type="text" placeholder="谱名" aria-label="谱名">
-                    <label class="tab-pub"><input id="tbPublic" type="checkbox"> 公开</label>
-                    <button id="tbSave" type="button">保存</button>
-                    <button id="tbNew" type="button" class="outline">新谱</button>
-                    <button id="tbLoginToggle" type="button" class="outline">登录</button>
-                </div>
-            </div>
-
-            <div id="tbAuth" class="tab-auth" hidden>
-                <input id="tbEmail" type="email" placeholder="邮箱" autocomplete="username">
-                <input id="tbPass" type="password" placeholder="密码" autocomplete="current-password">
-                <button id="tbDoLogin" type="button">登录</button>
-                <button id="tbDoLogout" type="button" class="outline" hidden>退出</button>
-            </div>
-
-            <p id="tbMsg" class="tab-msg"></p>
-            <div id="tbList" class="tab-list"><p class="tab-empty">读取中…</p></div>
-        </section>
+        <p class="at-tip">
+            渲染与播放用 <code>alphaTab</code>，整个库随页面一起放在站内，不连外网。
+            支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号。
+        </p>
     </main>
 
-    <footer>
-        <small>© 2026 bxd.info</small>
-    </footer>
-
-    <script>
+    <script src="vendor/alphatab/alphaTab.min.js" defer></script>
+    <script defer>
     (function () {
-        'use strict';
+        var fileInput = document.getElementById('atFile');
+        var sampleBtn = document.getElementById('atSample');
+        var playBtn = document.getElementById('atPlay');
+        var stopBtn = document.getElementById('atStop');
+        var speedSel = document.getElementById('atSpeed');
+        var trackSel = document.getElementById('atTrack');
+        var loopChk = document.getElementById('atLoop');
+        var stage = document.getElementById('atStage');
+        var emptyBox = document.getElementById('atEmpty');
+        var host = document.getElementById('atHost');
+        var statusEl = document.getElementById('atStatus');
 
-        // ===================================================================
-        // 基础常量
-        // ===================================================================
-        var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
-        var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
+        var api = null;
+        var score = null;
+        var playing = false;
 
-        var STR_NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
-        var STR_MIDI = [64, 59, 55, 50, 45, 40];
-        var NAME_INDEX = { e: 0, B: 1, G: 2, D: 3, A: 4, E: 5, '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5 };
+        // 手机上五线谱太挤，只给六线谱；宽屏两行都给
+        function narrow() { return window.innerWidth < 760; }
 
-        var COL_W = 19;
-        var LINE_GAP = 14;
-        var PAD_L = 62;
-        var PAD_R = 22;
-        var ROW_H = 108;
-        var TOP_PAD = 8;
-        var CHORD_GAP = 20;
-
-        // 一行放多少格：宽屏一行 40 格，窄屏收到 20 格，免得字缩成蚂蚁
-        function maxCols() {
-            return window.innerWidth < 760 ? 20 : 40;
+        function settings() {
+            var n = narrow();
+            return {
+                core: {
+                    useWorkers: false,
+                    fontDirectory: 'vendor/alphatab/font/'
+                },
+                display: {
+                    layoutMode: alphaTab.LayoutMode.Page,
+                    staveProfile: n ? alphaTab.StaveProfile.Tab : alphaTab.StaveProfile.ScoreTab,
+                    scale: n ? 0.82 : 1.0,
+                    barCountPerPartial: n ? 2 : 0
+                },
+                player: {
+                    enablePlayer: true,
+                    soundFont: 'vendor/alphatab/soundfont/sonivox.sf3',
+                    scrollMode: alphaTab.ScrollMode.Continuous
+                }
+            };
         }
 
-        var DEFAULT_TAB = [
-            '  Am              F',
-            'e|-------0--------|-------1--------|',
-            'B|-----1---1------|-----1---1------|',
-            'G|---2-------2----|---2-------2----|',
-            'D|----------------|-----3----------|',
-            'A|-0--------------|----------------|',
-            'E|----------------|----------------|'
+        function status(txt, isErr) {
+            statusEl.innerHTML = '';
+            var s = document.createElement('span');
+            if (isErr) s.className = 'err';
+            s.textContent = txt || '';
+            statusEl.appendChild(s);
+        }
+
+        function setEnabled(on) {
+            playBtn.disabled = !on;
+            stopBtn.disabled = !on;
+            speedSel.disabled = !on;
+            trackSel.disabled = !on || trackSel.options.length < 2;
+        }
+
+        function boot() {
+            if (api) return;
+            api = new alphaTab.AlphaTabApi(host, settings());
+            api.isLooping = loopChk.checked;
+            api.playbackSpeed = +speedSel.value || 1;
+
+            api.scoreLoaded.on(function (s) {
+                score = s;
+                emptyBox.hidden = true;
+                fillTracks(s);
+                setEnabled(true);
+                var n = s.tracks ? s.tracks.length : 0;
+                status('已载入：' + (s.title || '未命名') + ' · ' + n + ' 轨 · ' + (s.masterBars ? s.masterBars.length : '?') + ' 小节');
+            });
+
+            api.playerStateChanged.on(function (e) {
+                playing = e.state === alphaTab.synth.PlayerState.Playing;
+                playBtn.textContent = playing ? '暂停' : '播放';
+                playBtn.classList.toggle('is-main', !playing);
+            });
+
+            api.error.on(function (e) {
+                status('打不开这个文件：' + (e && e.message ? e.message : e), true);
+            });
+
+            api.renderFinished.on(function () {
+                host.style.minHeight = '';
+            });
+
+            api.playerReady.on(function () { /* 音色库就绪，播放时会自动加载 */ });
+        }
+
+        function fillTracks(s) {
+            trackSel.innerHTML = '';
+            if (!s.tracks) return;
+            s.tracks.forEach(function (t, i) {
+                var o = document.createElement('option');
+                o.value = i;
+                o.textContent = t.name || ('音轨 ' + (i + 1));
+                trackSel.appendChild(o);
+            });
+            trackSel.disabled = s.tracks.length < 2;
+        }
+
+        function loadArray(buf, name) {
+            boot();
+            status('正在解析 ' + name + '…');
+            try {
+                api.load(new Uint8Array(buf));
+            } catch (e) {
+                status('打不开这个文件：' + e.message, true);
+            }
+        }
+
+        function loadFile(f) {
+            if (!f) return;
+            var r = new FileReader();
+            r.onload = function () { loadArray(r.result, f.name); };
+            r.onerror = function () { status('读不了这个文件。', true); };
+            r.readAsArrayBuffer(f);
+        }
+
+        var SAMPLE = [
+            '\\title "示例 · 音阶练习"',
+            '\\subtitle "bxd.info"',
+            '\\tempo 88',
+            '\\tuning e5 b4 g4 d4 a3 e3',
+            '.',
+            ':4 0.6 1.6 3.6 0.5 | 2.5 3.5 0.4 2.4 |',
+            '3.4 0.3 2.3 1.2 | 3.2 0.2 1.2 0.1 |',
+            '3.1.1'
         ].join('\n');
 
-        // ===================================================================
-        // 元素
-        // ===================================================================
-        var textarea = document.getElementById('tabText');
-        var bpmInput = document.getElementById('tbBpm');
-        var sigSelect = document.getElementById('tbSig');
-        var resSelect = document.getElementById('tbRes');
-        var loopChk = document.getElementById('tbLoop');
-        var playBtn = document.getElementById('tbPlay');
-        var stopBtn = document.getElementById('tbStop');
-        var svgHost = document.getElementById('tabSvg');
-        var viewWrap = document.getElementById('tabViewWrap');
-        var statEl = document.getElementById('tbStat');
-        var titleInput = document.getElementById('tbTitle');
-        var publicChk = document.getElementById('tbPublic');
-        var saveBtn = document.getElementById('tbSave');
-        var newBtn = document.getElementById('tbNew');
-        var loginToggle = document.getElementById('tbLoginToggle');
-        var authBox = document.getElementById('tbAuth');
-        var emailInput = document.getElementById('tbEmail');
-        var passInput = document.getElementById('tbPass');
-        var doLoginBtn = document.getElementById('tbDoLogin');
-        var doLogoutBtn = document.getElementById('tbDoLogout');
-        var msgEl = document.getElementById('tbMsg');
-        var listEl = document.getElementById('tbList');
-
-        // ===================================================================
-        // 解析：ASCII 六线谱 → 事件表
-        //   一列 = 一格；竖线只做视觉分隔，不占时间
-        // ===================================================================
-        function parseTab(raw) {
-            var text = String(raw == null ? '' : raw).replace(/\r/g, '');
-            var lines = text.split('\n');
-            var headed = [];
-            var bare = [];
-            var chordLine = '';
-            var firstTabLine = -1;
-            var i, j, L, m;
-
-            for (i = 0; i < lines.length; i++) {
-                L = lines[i].replace(/\s+$/, '');
-                if (!L.trim()) continue;
-
-                m = L.match(/^(\s*)([eEbBgGdDaA]|[1-6])\s*[|:：]\s*([\s\S]*)$/);
-                if (m && /[-0-9xX]/.test(m[3])) {
-                    if (firstTabLine < 0) firstTabLine = i;
-                    headed.push({ name: m[2], body: m[3], prefix: m[1].length + m[2].length + 1 });
-                    continue;
-                }
-
-                if ((L.match(/-/g) || []).length >= 4 && /^[-0-9xX|hpbv~\/\\()\s]+$/.test(L)) {
-                    if (firstTabLine < 0) firstTabLine = i;
-                    bare.push({ name: null, body: L.replace(/^\s+/, ''), prefix: 0 });
-                    continue;
-                }
-            }
-
-            var limit = firstTabLine < 0 ? lines.length : firstTabLine;
-            for (j = 0; j < limit; j++) {
-                var C = lines[j].replace(/\s+$/, '');
-                if (!C.trim()) continue;
-                if (!/[A-G]/.test(C)) continue;
-                if (/-{2,}/.test(C)) continue;
-                chordLine = C;
-            }
-
-            var picked = headed.length ? headed.slice(0, 6) : bare.slice(0, 6);
-            var empty = { ok: false, events: [], totalCols: 0, bars: {}, chords: [] };
-            if (!picked.length) return empty;
-
-            // 弦名映射：名字齐全且不冲突才按名字排，否则按出现顺序
-            var bodies = ['', '', '', '', '', ''];
-            var byName = picked.every(function (p) { return p.name != null; });
-            if (byName) {
-                var seen = {};
-                picked.forEach(function (p) {
-                    var k = NAME_INDEX[p.name];
-                    if (k == null || seen[k]) byName = false;
-                    else seen[k] = 1;
-                });
-            }
-            if (byName) {
-                picked.forEach(function (p) { bodies[NAME_INDEX[p.name]] = p.body; });
-            } else {
-                picked.forEach(function (p, k) { if (k < 6) bodies[k] = p.body; });
-            }
-
-            // 去掉小节线，记下落点（落点 = 前面有多少格）
-            var cleaned = [];
-            var bars = {};
-            bodies.forEach(function (b) {
-                var out = '';
-                for (var n = 0; n < b.length; n++) {
-                    var ch = b.charAt(n);
-                    if (ch === '|') bars[out.length] = 1;
-                    else out += ch;
-                }
-                cleaned.push(out);
-            });
-
-            var totalCols = 0;
-            cleaned.forEach(function (b) { if (b.length > totalCols) totalCols = b.length; });
-
-            // 取音：数字（含两位数）与 x 闷音
-            var events = [];
-            cleaned.forEach(function (body, s) {
-                var n = 0;
-                while (n < body.length) {
-                    var ch = body.charAt(n);
-                    var start = n;
-                    if (ch >= '0' && ch <= '9') {
-                        var val = ch.charCodeAt(0) - 48;
-                        var span = 1;
-                        if (n + 1 < body.length) {
-                            var nx = body.charAt(n + 1);
-                            if (nx >= '0' && nx <= '9') {
-                                var two = val * 10 + (nx.charCodeAt(0) - 48);
-                                if (two <= 24) { val = two; span = 2; n++; }
-                            }
-                        }
-                        events.push({ col: start, s: s, fret: val, span: span, mute: false });
-                    } else if (ch === 'x' || ch === 'X') {
-                        events.push({ col: start, s: s, fret: 0, span: 1, mute: true });
-                    }
-                    n++;
-                }
-            });
-            events.sort(function (a, b) { return a.col - b.col || b.s - a.s; });
-
-            // 时值：这个音到同弦下一个音的跨度（没有下一个就到谱尾）
-            var byString = [[], [], [], [], [], []];
-            events.forEach(function (e) { byString[e.s].push(e); });
-            byString.forEach(function (list) {
-                for (var k = 0; k < list.length; k++) {
-                    var next = list[k + 1] ? list[k + 1].col : totalCols;
-                    list[k].len = Math.max(1, next - list[k].col);
-                }
-            });
-
-            // 和弦名：按列对齐（扣掉谱行前缀的宽度）
-            var chords = [];
-            if (chordLine) {
-                var off = 0;
-                for (var k2 = 0; k2 < headed.length; k2++) {
-                    if (headed[k2].prefix) { off = headed[k2].prefix; break; }
-                }
-                var re = /\S+/g;
-                var mm;
-                while ((mm = re.exec(chordLine)) !== null) {
-                    var col = mm.index - off;
-                    chords.push({ col: col < 0 ? 0 : col, text: mm[0] });
-                }
-            }
-
-            return {
-                ok: totalCols > 0,
-                events: events,
-                totalCols: totalCols,
-                bars: bars,
-                chords: chords
-            };
-        }
-
-        // ===================================================================
-        // 分行：以小节为单位装行，单行不超过 MAX_COLS 格
-        // ===================================================================
-        function layoutRows(totalCols, bars, max) {
-            if (totalCols <= 0) return [];
-            var cuts = [0];
-            Object.keys(bars).forEach(function (k) {
-                var b = +k;
-                if (b > 0 && b < totalCols) cuts.push(b);
-            });
-            cuts.push(totalCols);
-            cuts.sort(function (a, b) { return a - b; });
-            cuts = cuts.filter(function (v, idx, arr) { return idx === 0 || v !== arr[idx - 1]; });
-
-            var rows = [];
-            var cur = null;
-            for (var i = 0; i < cuts.length - 1; i++) {
-                var segStart = cuts[i];
-                var segEnd = cuts[i + 1];
-
-                while (segEnd - segStart > max) {
-                    if (cur) { rows.push(cur); cur = null; }
-                    rows.push({ start: segStart, end: segStart + max });
-                    segStart += max;
-                }
-
-                if (!cur) {
-                    cur = { start: segStart, end: segEnd };
-                } else if (segEnd - cur.start <= max) {
-                    cur.end = segEnd;
-                } else {
-                    rows.push(cur);
-                    cur = { start: segStart, end: segEnd };
-                }
-            }
-            if (cur) rows.push(cur);
-            return rows;
-        }
-
-        // ===================================================================
-        // 渲染
-        // ===================================================================
-        var parsed = { ok: false, events: [], totalCols: 0, bars: {}, chords: [] };
-        var rows = [];
-        var svgW = 0;
-
-        function esc(s) {
-            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-
-        // 拍号拆成分子分母
-        function sigParts() {
-            var v = (sigSelect.value || '4/4').split('/');
-            return { num: Math.max(1, +v[0] || 4), den: Math.max(1, +v[1] || 4) };
-        }
-
-        // 一拍占几格：拍号分母是几分音符，分辨率是每格几分音符
-        function beatCells() {
-            var s = sigParts();
-            var res = +resSelect.value || 16;
-            return Math.max(1, Math.round(res / s.den));
-        }
-
-        // 一小节应有多少格
-        function barCells() {
-            return beatCells() * sigParts().num;
-        }
-
-        function buildSVG() {
-            if (!parsed.ok) {
-                svgW = 0;
-                return '<p class="tab-empty">还没认出谱行。写成六行，行首是 e B G D A E，竖线当小节线：<br>' +
-                    '<span style="font-family:ui-monospace,monospace">e|-------0--------|</span></p>';
-            }
-
-            var rowW = function (r) { return (r.end - r.start) * COL_W; };
-            var maxRowW = 0;
-            rows.forEach(function (r) { if (rowW(r) > maxRowW) maxRowW = rowW(r); });
-
-            var W = PAD_L + maxRowW + PAD_R;
-            var H = TOP_PAD + rows.length * ROW_H + 2;
-            svgW = W;
-
-            var sig = sigParts();
-            var bc = beatCells();
-            var bpm = Math.min(240, Math.max(40, +bpmInput.value || 90));
-
-            var barKeys = Object.keys(parsed.bars).map(Number)
-                .filter(function (b) { return b > 0 && b < parsed.totalCols; })
-                .sort(function (a, b) { return a - b; });
-
-            function barNoAt(pos) {
-                var n = 1;
-                for (var i = 0; i < barKeys.length; i++) if (barKeys[i] <= pos) n++;
-                return n;
-            }
-
-            var out = [];
-            out.push('<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="六线谱">');
-
-            // 光标垫在最底层
-            out.push('<rect id="tbCursor" class="tb-cursor" x="0" y="0" width="' + COL_W + '" height="' + (5 * LINE_GAP + 12) + '" rx="4"/>');
-
-            rows.forEach(function (r, ri) {
-                var y0 = TOP_PAD + ri * ROW_H + CHORD_GAP;
-                var x0 = PAD_L;
-                var x1 = PAD_L + rowW(r);
-                var topY = y0 - 7;
-                var botY = y0 + 5 * LINE_GAP + 7;
-
-                // 拍号：每行左侧竖排，跟五线谱一个规矩
-                out.push('<text class="tb-sig" x="' + (PAD_L - 24) + '" y="' + (y0 + 26) + '">' + sig.num + '</text>');
-                out.push('<text class="tb-sig" x="' + (PAD_L - 24) + '" y="' + (y0 + 44) + '">' + sig.den + '</text>');
-
-                // 速度标记，只在第一行
-                if (ri === 0) {
-                    out.push('<text class="tb-tempo" x="7" y="' + (topY - 4) + '">♩ = ' + bpm + '</text>');
-                }
-
-                // 弦名与弦线
-                for (var s = 0; s < 6; s++) {
-                    var sy = y0 + s * LINE_GAP;
-                    out.push('<line class="tb-string" x1="' + x0 + '" y1="' + sy + '" x2="' + x1 + '" y2="' + sy + '"/>');
-                    out.push('<text class="tb-strname" x="10" y="' + sy + '">' + STR_NAMES[s] + '</text>');
-                }
-
-                // 行首竖线
-                out.push('<line class="tb-bar is-edge" x1="' + x0 + '" y1="' + topY + '" x2="' + x0 + '" y2="' + botY + '"/>');
-
-                // 小节号：放在谱体下方左端，不跟和弦名抢位置
-                out.push('<text class="tb-barno" x="' + x0 + '" y="' + (botY + 14) + '">' + barNoAt(r.start) + '</text>');
-
-                // 小节线
-                Object.keys(parsed.bars).forEach(function (k) {
-                    var b = +k;
-                    if (b <= r.start || b >= r.end) return;
-                    var bx = PAD_L + (b - r.start) * COL_W;
-                    out.push('<line class="tb-bar" x1="' + bx + '" y1="' + topY + '" x2="' + bx + '" y2="' + botY + '"/>');
-                });
-
-                // 行尾竖线
-                out.push('<line class="tb-bar is-edge" x1="' + x1 + '" y1="' + topY + '" x2="' + x1 + '" y2="' + botY + '"/>');
-
-                // 拍轨：每拍一个刻度，强拍长一点，让人数得出 1 2 3 4
-                for (var c = r.start + bc; c < r.end; c += bc) {
-                    var px = PAD_L + (c - r.start) * COL_W;
-                    var strong = (c - r.start) % (bc * sig.num) === 0;
-                    out.push('<line class="tb-beat' + (strong ? ' is-strong' : '') + '" x1="' + px + '" y1="' + (botY + 3) + '" x2="' + px + '" y2="' + (botY + (strong ? 12 : 7)) + '"/>');
-                }
-
-                // 和弦名
-                parsed.chords.forEach(function (ch) {
-                    if (ch.col < r.start || ch.col >= r.end) return;
-                    var cx = PAD_L + (ch.col - r.start) * COL_W + 1;
-                    out.push('<text class="tb-chord" x="' + cx + '" y="' + (y0 - 11) + '">' + esc(ch.text) + '</text>');
-                });
-
-                // 品位数字
-                parsed.events.forEach(function (ev) {
-                    if (ev.col < r.start || ev.col >= r.end) return;
-                    var ex = PAD_L + (ev.col - r.start) * COL_W + COL_W / 2;
-                    if (ev.span === 2) ex += COL_W / 2;
-                    var ey = y0 + ev.s * LINE_GAP;
-                    var cls = 'tb-fret' + (ev.mute ? ' is-mute' : '');
-                    out.push('<text class="' + cls + '" x="' + ex + '" y="' + ey + '">' +
-                        (ev.mute ? '×' : ev.fret) + '</text>');
-                });
-            });
-
-            out.push('</svg>');
-            return out.join('');
-        }
-
-        function cursorPos(col) {
-            for (var i = 0; i < rows.length; i++) {
-                if (col >= rows[i].start && col < rows[i].end) {
-                    return {
-                        x: PAD_L + (col - rows[i].start) * COL_W,
-                        y: TOP_PAD + i * ROW_H + CHORD_GAP - 9,
-                        row: i
-                    };
-                }
-            }
-            return null;
-        }
-
-        function renderAll() {
-            stopPlay();
-            parsed = parseTab(textarea.value);
-            rows = parsed.ok ? layoutRows(parsed.totalCols, parsed.bars, maxCols()) : [];
-            svgHost.innerHTML = buildSVG();
-            if (svgW) svgHost.style.setProperty('--tb-svg-w', svgW + 'px');
-
-            if (!parsed.ok) {
-                statEl.textContent = '—';
-                return;
-            }
-
-            var sig = sigParts();
-            var bc = beatCells();
-            var want = bc * sig.num;
-            var notes = parsed.events.filter(function (e) { return !e.mute; }).length;
-            var keys = Object.keys(parsed.bars).map(Number).sort(function (a, b) { return a - b; });
-
-            var head = parsed.totalCols + ' 格 · ' + keys.length + ' 小节 · ' + notes + ' 音 · ' +
-                sig.num + '/' + sig.den + ' · 一拍 ' + bc + ' 格';
-
-            var warn = '';
-            var prev = 0;
-            for (var i = 0; i < keys.length; i++) {
-                var w = keys[i] - prev;
-                if (w !== want) {
-                    warn = '第 ' + (i + 1) + ' 小节 ' + w + ' 格，应 ' + want + ' 格';
-                    break;
-                }
-                prev = keys[i];
-            }
-
-            statEl.textContent = head + (warn ? ' · ' + warn : '');
-            if (warn) statEl.classList.add('is-warn');
-            else statEl.classList.remove('is-warn');
-        }
-
-        // ===================================================================
-        // 音频：与 widget 页同源的小设施
-        // ===================================================================
-        var AC = null;
-
-        function audioCtx() {
-            if (!AC) {
-                var Ctor = window.AudioContext || window.webkitAudioContext;
-                AC = new Ctor();
-            }
-            if (AC.state === 'suspended') AC.resume();
-            return AC;
-        }
-
-        // 拨弦音色：三角波打底 + 锯齿给点毛刺，低通过掉刺耳的高频，快起慢落
-        // dur 传了的话按这个长度收尾，长短音才有区别
-        function pluck(c, midi, t, gain, dur) {
-            var f = 440 * Math.pow(2, (midi - 69) / 12);
-            var o1 = c.createOscillator();
-            var o2 = c.createOscillator();
-            var lp = c.createBiquadFilter();
-            var g = c.createGain();
-            var amp = gain || 0.1;
-            var d = Math.min(2.8, Math.max(0.1, dur || 1.1));
-
-            o1.type = 'triangle';
-            o2.type = 'sawtooth';
-            o1.frequency.value = f;
-            o2.frequency.value = f * 1.003;
-            lp.type = 'lowpass';
-            lp.frequency.value = 2600;
-            lp.Q.value = 0.7;
-
-            g.gain.setValueAtTime(0, t);
-            g.gain.linearRampToValueAtTime(amp, t + 0.006);
-            g.gain.setValueAtTime(amp * 0.72, t + d * 0.35);
-            g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-
-            o1.connect(lp);
-            o2.connect(lp);
-            lp.connect(g);
-            g.connect(c.destination);
-            o1.start(t);
-            o2.start(t);
-            o1.stop(t + d + 0.05);
-            o2.stop(t + d + 0.05);
-        }
-
-        // ===================================================================
-        // 播放
-        // ===================================================================
-        var play = {
-            on: false,
-            ctx: null,
-            startAt: 0,
-            nextIdx: 0,
-            stepDur: 0,
-            totalDur: 0,
-            timer: 0,
-            tickTimer: 0,
-            lastRow: -1
-        };
-
-        function startPlay() {
-            if (play.on) return;
-            if (!parsed.ok || !parsed.events.length) {
-                setMsg('谱子里还没有可播放的音。', true);
-                return;
-            }
-
-            var bpm = Math.min(240, Math.max(40, +bpmInput.value || 90));
-            var stepDur = (60 / bpm) / beatCells();
-
-            var c = audioCtx();
-            play.ctx = c;
-            play.stepDur = stepDur;
-            play.totalDur = parsed.totalCols * stepDur;
-            play.startAt = c.currentTime + 0.12;
-            play.nextIdx = 0;
-            play.lastRow = -1;
-            play.on = true;
-
-            playBtn.textContent = '播放中';
-            playBtn.setAttribute('aria-pressed', 'true');
-
-            play.timer = setInterval(schedule, 25);
-            play.tickTimer = setInterval(tick, 32);
-            schedule();
-            tick();
-        }
-
-        function schedule() {
-            if (!play.on) return;
-            var c = play.ctx;
-            var evs = parsed.events;
-            var horizon = c.currentTime + 0.18;
-
-            while (play.nextIdx < evs.length) {
-                var ev = evs[play.nextIdx];
-                var t = play.startAt + ev.col * play.stepDur;
-                if (t > horizon) break;
-                if (!ev.mute && ev.fret != null) {
-                    var len = Math.min(2.8, Math.max(0.12, (ev.len || 1) * play.stepDur));
-                    pluck(c, STR_MIDI[ev.s] + ev.fret, Math.max(t, c.currentTime), 0.075, len);
-                }
-                play.nextIdx++;
-            }
-
-            if (loopChk.checked) {
-                var guard = 0;
-                while (c.currentTime > play.startAt + play.totalDur && guard++ < 8) {
-                    play.startAt += play.totalDur;
-                    play.nextIdx = 0;
-                }
-            } else if (c.currentTime > play.startAt + play.totalDur + 1.2) {
-                stopPlay();
-            }
-        }
-
-        function tick() {
-            if (!play.on) return;
-            var c = play.ctx;
-            var elapsed = c.currentTime - play.startAt;
-            var col = Math.floor(elapsed / play.stepDur);
-            if (col < 0) col = 0;
-            if (col >= parsed.totalCols) col = parsed.totalCols - 1;
-
-            var pos = cursorPos(col);
-            var rect = document.getElementById('tbCursor');
-            if (pos && rect) {
-                rect.setAttribute('x', pos.x);
-                rect.setAttribute('y', pos.y);
-                rect.classList.add('is-on');
-                if (pos.row !== play.lastRow) {
-                    play.lastRow = pos.row;
-                    ensureVisible(pos.row);
-                }
-            }
-        }
-
-        function ensureVisible(rowIdx) {
-            var svg = svgHost.querySelector('svg');
-            if (!svg || !svgW) return;
-            var scale = svg.clientWidth / svgW;
-            var top = (TOP_PAD + rowIdx * ROW_H) * scale;
-            var bot = top + ROW_H * scale;
-            var sc = viewWrap.scrollTop;
-            var h = viewWrap.clientHeight;
-            if (top < sc) viewWrap.scrollTop = Math.max(0, top - ROW_H * scale * 0.4);
-            else if (bot > sc + h) viewWrap.scrollTop = bot - h + ROW_H * scale * 0.2;
-        }
-
-        function stopPlay() {
-            if (!play.on) {
-                var r0 = document.getElementById('tbCursor');
-                if (r0) r0.classList.remove('is-on');
-                return;
-            }
-            play.on = false;
-            clearInterval(play.timer);
-            clearInterval(play.tickTimer);
-            var r = document.getElementById('tbCursor');
-            if (r) r.classList.remove('is-on');
-            playBtn.textContent = '播放';
-            playBtn.setAttribute('aria-pressed', 'false');
-        }
-
-        // ===================================================================
-        // Supabase
-        // ===================================================================
-        var AUTH = { token: '', refresh: '', exp: 0, email: '' };
-        var currentId = null;
-
-        function setMsg(text, isErr) {
-            msgEl.textContent = text || '';
-            if (isErr) msgEl.classList.add('is-err');
-            else msgEl.classList.remove('is-err');
-        }
-
-        function loadAuth() {
-            try {
-                var raw = localStorage.getItem('tabAuth');
-                if (raw) AUTH = JSON.parse(raw);
-            } catch (e) { /* 忽略 */ }
-        }
-
-        function storeAuth() {
-            try { localStorage.setItem('tabAuth', JSON.stringify(AUTH)); } catch (e) { /* 忽略 */ }
-        }
-
-        function loggedIn() {
-            return !!AUTH.token && (Date.now() / 1000) < (AUTH.exp - 30);
-        }
-
-        // 带超时的 fetch：Supabase 第一个请求要建 TLS 连接，可能十几秒
-        // 不设上限会一直卡在「登录中…」，让人以为坏了
-        function fetchT(url, opts, ms) {
-            var limit = ms || 30000;
-            var o = {};
-            for (var k in (opts || {})) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
-            var ctl = null;
-            var timer = 0;
-            if (typeof AbortController !== 'undefined') {
-                ctl = new AbortController();
-                o.signal = ctl.signal;
-                timer = setTimeout(function () { ctl.abort(); }, limit);
-            }
-            return fetch(url, o).then(function (r) {
-                clearTimeout(timer);
-                return r;
-            }, function (e) {
-                clearTimeout(timer);
-                if (e && e.name === 'AbortError') {
-                    throw new Error('等了 ' + Math.round(limit / 1000) + ' 秒没连上，再点一次多半就通了');
-                }
-                throw new Error('连不上服务器，先看看网络');
-            });
-        }
-
-        function applyToken(body) {
-            AUTH.token = body.access_token || '';
-            AUTH.refresh = body.refresh_token || AUTH.refresh;
-            AUTH.exp = Math.floor(Date.now() / 1000) + (body.expires_in || 3600);
-            if (body.user && body.user.email) AUTH.email = body.user.email;
-            storeAuth();
-        }
-
-        function refreshToken() {
-            if (!AUTH.refresh) return Promise.reject(new Error('登录已过期，请重新登录'));
-            return fetchT(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
-                method: 'POST',
-                headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ refresh_token: AUTH.refresh })
-            }).then(function (r) {
-                return r.text().then(function (txt) {
-                    var body = {};
-                    try { body = txt ? JSON.parse(txt) : {}; } catch (e) { body = {}; }
-                    if (!r.ok) throw new Error(body.error_description || body.msg || '登录已过期');
-                    applyToken(body);
-                    return body;
-                });
-            });
-        }
-
-        function withToken(fn) {
-            if (loggedIn()) return Promise.resolve(fn(AUTH.token));
-            return refreshToken().then(function () { return fn(AUTH.token); });
-        }
-
-        function api(path, opts) {
-            opts = opts || {};
-            var headers = {
-                'apikey': SUPABASE_ANON_KEY,
-                'Accept': 'application/json'
-            };
-            headers['Authorization'] = 'Bearer ' + (opts.token || SUPABASE_ANON_KEY);
-            if (opts.body != null) headers['Content-Type'] = 'application/json';
-            if (opts.prefer) headers['Prefer'] = opts.prefer;
-
-            return fetchT(SUPABASE_URL + '/rest/v1/' + path, {
-                method: opts.method || 'GET',
-                headers: headers,
-                body: opts.body != null ? JSON.stringify(opts.body) : undefined
-            }, 30000).then(function (r) {
-                return r.text().then(function (txt) {
-                    var body = null;
-                    if (txt) {
-                        try { body = JSON.parse(txt); } catch (e) { body = null; }
-                    }
-                    if (!r.ok) {
-                        var msg = (body && (body.message || body.hint || body.details)) || ('HTTP ' + r.status);
-                        var err = new Error(msg);
-                        err.status = r.status;
-                        err.code = body && body.code;
-                        throw err;
-                    }
-                    return body;
-                });
-            });
-        }
-
-        // 表还没建：PostgREST 新旧两套报法都要认
-        function isMissingTable(err) {
-            if (!err) return false;
-            var msg = String(err.message || '');
-            if (err.code === '42P01' || err.code === 'PGRST205') return true;
-            return /does not exist/i.test(msg) || /Could not find the table/i.test(msg);
-        }
-
-        function fmtTime(s) {
-            if (!s) return '';
-            var d = new Date(s);
-            if (isNaN(d.getTime())) return '';
-            var p = function (n) { return n < 10 ? '0' + n : '' + n; };
-            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
-                ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-        }
-
-        function renderList(items) {
-            if (!items.length) {
-                listEl.innerHTML = '<p class="tab-empty">谱库还是空的。' +
-                    (loggedIn() ? '写完点「保存」。' : '登录后就能存进来。') + '</p>';
-                return;
-            }
-            listEl.innerHTML = items.map(function (it) {
-                var meta = (it.bpm || 90) + ' BPM · ' + fmtTime(it.updated_at) +
-                    (it.is_public ? ' · 公开' : '') +
-                    (it.id === currentId ? ' · 当前' : '');
-                return '<div class="tab-item' + (it.id === currentId ? ' is-current' : '') + '" data-id="' + it.id + '">' +
-                    '<div class="tab-item-main">' +
-                    '<div class="tab-item-title">' + esc(it.title || '未命名') + '</div>' +
-                    '<div class="tab-item-meta">' + esc(meta) + '</div>' +
-                    '</div>' +
-                    '<div class="tab-item-acts">' +
-                    '<button type="button" class="outline" data-act="open">打开</button>' +
-                    (loggedIn() ? '<button type="button" class="outline" data-act="del">删</button>' : '') +
-                    '</div>' +
-                    '</div>';
-            }).join('');
-        }
-
-        function loadList() {
-            var q = 'tabs?select=id,title,bpm,res,is_public,updated_at&order=updated_at.desc&limit=50';
-            if (!loggedIn()) q += '&is_public=eq.true';
-
-            // 第一个请求要建到 Supabase 的连接，慢起来二十秒，先把话说清楚
-            if (!listEl.querySelector('.tab-item')) {
-                listEl.innerHTML = '<p class="tab-empty">正在连服务器…第一次要十几秒，之后就好了。</p>';
-            }
-
-            return api(q).then(function (items) {
-                renderList(Array.isArray(items) ? items : []);
-            }).catch(function (err) {
-                if (isMissingTable(err)) {
-                    listEl.innerHTML = '<p class="tab-empty">谱库表还没建。先去 Supabase 的 SQL Editor 跑一次建表语句，回来刷新。</p>';
-                } else {
-                    listEl.innerHTML = '<p class="tab-empty">谱库读取失败：' + esc(String(err && err.message || '网络不通')) +
-                        ' <button type="button" data-act="reload" class="outline" style="padding:.15rem .6rem;font-size:.75rem;">重试</button></p>';
-                }
-            });
-        }
-
-        function doLogin() {
-            var email = (emailInput.value || '').trim();
-            var pass = passInput.value || '';
-            if (!email || !pass) {
-                setMsg('邮箱和密码都要填。', true);
-                return;
-            }
-            doLoginBtn.setAttribute('aria-busy', 'true');
-            setMsg('正在连服务器…第一次可能要十几秒');
-            fetchT(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
-                method: 'POST',
-                headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email, password: pass })
-            }, 30000).then(function (r) {
-                return r.text().then(function (txt) {
-                    var body = {};
-                    try { body = txt ? JSON.parse(txt) : {}; } catch (e) { body = {}; }
-                    if (!r.ok) throw new Error(body.error_description || body.msg || '登录失败');
-                    applyToken(body);
-                    passInput.value = '';
-                    setMsg('已登录：' + (AUTH.email || email));
-                    syncAuthUI();
-                    authBox.hidden = true;
-                    loadList();
-                });
-            }).catch(function (err) {
-                setMsg('登录失败：' + (err.message || '网络不通'), true);
-            }).then(function () {
-                doLoginBtn.removeAttribute('aria-busy');
-            });
-        }
-
-        function doLogout() {
-            withToken(function (token) {
-                return fetch(SUPABASE_URL + '/auth/v1/logout', {
-                    method: 'POST',
-                    headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + token }
-                }).catch(function () { });
-            }).catch(function () { });
-            AUTH = { token: '', refresh: '', exp: 0, email: '' };
-            storeAuth();
-            syncAuthUI();
-            setMsg('已退出。');
-            loadList();
-        }
-
-        function syncAuthUI() {
-            var on = loggedIn();
-            loginToggle.textContent = on ? '已登录' : '登录';
-            doLogoutBtn.hidden = !on;
-            doLoginBtn.hidden = on;
-            emailInput.hidden = on;
-            passInput.hidden = on;
-            if (on) authBox.hidden = false;
-        }
-
-        function saveTab() {
-            if (!loggedIn()) {
-                authBox.hidden = false;
-                setMsg('保存要先登录。', true);
-                return;
-            }
-            var payload = {
-                title: (titleInput.value || '').trim() || '未命名',
-                content: textarea.value,
-                bpm: Math.min(240, Math.max(40, +bpmInput.value || 90)),
-                res: +resSelect.value || 16,
-                sig: sigSelect.value || '4/4',
-                is_public: !!publicChk.checked,
-                updated_at: new Date().toISOString()
-            };
-
-            saveBtn.setAttribute('aria-busy', 'true');
-            setMsg('保存中…');
-
-            withToken(function (token) {
-                if (currentId) {
-                    return api('tabs?id=eq.' + encodeURIComponent(currentId), {
-                        method: 'PATCH',
-                        token: token,
-                        body: payload,
-                        prefer: 'return=representation'
-                    });
-                }
-                return api('tabs', {
-                    method: 'POST',
-                    token: token,
-                    body: payload,
-                    prefer: 'return=representation'
-                });
-            }).then(function (rowsOut) {
-                var row = Array.isArray(rowsOut) ? rowsOut[0] : null;
-                if (row && row.id) currentId = row.id;
-                setMsg('已保存：' + payload.title);
-                loadList();
-            }).catch(function (err) {
-                if (isMissingTable(err)) {
-                    setMsg('谱库表还没建，先在 Supabase 跑建表语句。', true);
-                } else if (err && err.status === 401) {
-                    setMsg('登录失效了，重新登录一次。', true);
-                    syncAuthUI();
-                } else {
-                    setMsg('保存失败：' + String(err && err.message || '网络不通'), true);
-                }
-            }).then(function () {
-                saveBtn.removeAttribute('aria-busy');
-            });
-        }
-
-        function openTab(id) {
-            withToken(function (token) {
-                return api('tabs?id=eq.' + encodeURIComponent(id) + '&select=*', { token: token });
-            }).catch(function () {
-                return api('tabs?id=eq.' + encodeURIComponent(id) + '&select=*');
-            }).then(function (rowsOut) {
-                var row = Array.isArray(rowsOut) ? rowsOut[0] : null;
-                if (!row) {
-                    setMsg('这条谱找不到了。', true);
-                    return;
-                }
-                currentId = row.id;
-                textarea.value = row.content || '';
-                titleInput.value = row.title || '';
-                bpmInput.value = row.bpm || 90;
-                resSelect.value = String(row.res || 16);
-                sigSelect.value = row.sig || '4/4';
-                publicChk.checked = !!row.is_public;
-                renderAll();
-                saveDraft();
-                setMsg('已打开：' + (row.title || '未命名'));
-                loadList();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }).catch(function (err) {
-                setMsg('打开失败：' + (err.message || '网络不通'), true);
-            });
-        }
-
-        function removeTab(id) {
-            if (!loggedIn()) return;
-            withToken(function (token) {
-                return api('tabs?id=eq.' + encodeURIComponent(id), { method: 'DELETE', token: token });
-            }).then(function () {
-                if (currentId === id) currentId = null;
-                setMsg('已删除。');
-                loadList();
-            }).catch(function (err) {
-                setMsg('删除失败：' + (err.message || '网络不通'), true);
-            });
-        }
-
-        // ===================================================================
-        // 本地草稿
-        // ===================================================================
-        function saveDraft() {
-            try {
-                localStorage.setItem('tabDraft', textarea.value);
-                localStorage.setItem('tabDraftConf', JSON.stringify({
-                    bpm: +bpmInput.value || 90,
-                    sig: sigSelect.value || '4/4',
-                    res: +resSelect.value || 16
-                }));
-            } catch (e) { /* 忽略 */ }
-        }
-
-        // ===================================================================
-        // 事件
-        // ===================================================================
-        textarea.addEventListener('input', function () {
-            renderAll();
-            saveDraft();
+        fileInput.addEventListener('change', function () {
+            loadFile(fileInput.files && fileInput.files[0]);
+            fileInput.value = '';
         });
 
-        // 换窗口宽度会改变每行能放几格，需要重排
-        var resizeTimer = 0;
-        window.addEventListener('resize', function () {
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(function () {
-                renderAll();
-            }, 200);
+        sampleBtn.addEventListener('click', function () {
+            boot();
+            status('正在排版示例…');
+            api.tex(SAMPLE);
         });
-
-        bpmInput.addEventListener('change', function () {
-            var v = Math.min(240, Math.max(40, +bpmInput.value || 90));
-            bpmInput.value = v;
-            renderAll();
-            saveDraft();
-        });
-
-        function rhythmChanged() {
-            renderAll();
-            saveDraft();
-            if (play.on) { stopPlay(); startPlay(); }
-        }
-
-        sigSelect.addEventListener('change', rhythmChanged);
-        resSelect.addEventListener('change', rhythmChanged);
 
         playBtn.addEventListener('click', function () {
-            if (play.on) stopPlay();
-            else startPlay();
+            if (!api) return;
+            api.playPause();
         });
 
-        stopBtn.addEventListener('click', stopPlay);
-
-        saveBtn.addEventListener('click', saveTab);
-
-        newBtn.addEventListener('click', function () {
-            stopPlay();
-            currentId = null;
-            titleInput.value = '';
-            publicChk.checked = false;
-            textarea.value = DEFAULT_TAB;
-            renderAll();
-            saveDraft();
-            setMsg('新谱。');
-            loadList();
+        stopBtn.addEventListener('click', function () {
+            if (!api) return;
+            api.stop();
         });
 
-        loginToggle.addEventListener('click', function () {
-            if (loggedIn()) {
-                authBox.hidden = !authBox.hidden;
-            } else {
-                authBox.hidden = false;
-                emailInput.focus();
-            }
+        speedSel.addEventListener('change', function () {
+            if (!api) return;
+            api.playbackSpeed = +speedSel.value || 1;
         });
 
-        doLoginBtn.addEventListener('click', doLogin);
-        doLogoutBtn.addEventListener('click', doLogout);
-
-        passInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); doLogin(); }
+        loopChk.addEventListener('change', function () {
+            if (!api) return;
+            api.isLooping = loopChk.checked;
         });
 
-        listEl.addEventListener('click', function (e) {
-            var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
-            if (!btn) return;
-            var act = btn.getAttribute('data-act');
-            if (act === 'reload') { loadList(); return; }
-            var item = btn.closest('.tab-item');
-            if (!item) return;
-            var id = item.getAttribute('data-id');
-            if (!id) return;
-            if (act === 'open') openTab(id);
-            else if (act === 'del') removeTab(id);
+        trackSel.addEventListener('change', function () {
+            if (!api || !score) return;
+            var t = score.tracks[+trackSel.value];
+            if (t) api.renderTracks([t]);
+        });
+
+        // 拖进来就排版
+        ['dragenter', 'dragover'].forEach(function (ev) {
+            stage.addEventListener(ev, function (e) {
+                e.preventDefault();
+                stage.classList.add('is-drop');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+            stage.addEventListener(ev, function (e) {
+                e.preventDefault();
+                stage.classList.remove('is-drop');
+            });
+        });
+        stage.addEventListener('drop', function (e) {
+            var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            if (f) loadFile(f);
+        });
+
+        // 窗口跨过断点就重排，手机上换成只显示六线谱
+        var lastNarrow = narrow();
+        var rt = 0;
+        window.addEventListener('resize', function () {
+            clearTimeout(rt);
+            rt = setTimeout(function () {
+                if (!api) return;
+                if (narrow() === lastNarrow) return;
+                lastNarrow = narrow();
+                api.updateSettings(settings());
+                api.render();
+            }, 260);
         });
 
         // ===================================================================
@@ -1485,10 +439,7 @@
         var moonSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
         var sunSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
 
-        function isDark() {
-            return html.getAttribute('data-theme') === 'dark';
-        }
-
+        function isDark() { return html.getAttribute('data-theme') === 'dark'; }
         function paintTheme() {
             var dark = isDark();
             icon.innerHTML = dark ? sunSVG : moonSVG;
@@ -1505,35 +456,8 @@
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
         });
 
-        // ===================================================================
-        // 启动
-        // ===================================================================
-        // 页面空闲下来先跟服务器握个手：第一个请求要建连接，二十来秒
-        // 提前打掉，等真点登录时就走热连接，一秒内就回来了
-        setTimeout(function () {
-            fetch(SUPABASE_URL + '/auth/v1/health', { headers: { apikey: SUPABASE_ANON_KEY } }).catch(function () { });
-        }, 0);
-
-        loadAuth();
         paintTheme();
-        syncAuthUI();
-
-        var draft = '';
-        try { draft = localStorage.getItem('tabDraft') || ''; } catch (e) { draft = ''; }
-
-        // 上次用的拍号、速度、分辨率一并恢复
-        try {
-            var conf = JSON.parse(localStorage.getItem('tabDraftConf') || 'null');
-            if (conf) {
-                if (conf.bpm) bpmInput.value = conf.bpm;
-                if (conf.sig) sigSelect.value = conf.sig;
-                if (conf.res) resSelect.value = String(conf.res);
-            }
-        } catch (e) { /* 忽略 */ }
-
-        textarea.value = draft || DEFAULT_TAB;
-        renderAll();
-        loadList();
+        setEnabled(false);
     })();
     </script>
 

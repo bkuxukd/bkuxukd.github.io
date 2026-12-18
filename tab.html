@@ -363,9 +363,11 @@
                 },
                 display: {
                     layoutMode: alphaTab.LayoutMode.Page,
-                    staveProfile: n ? alphaTab.StaveProfile.Tab : alphaTab.StaveProfile.ScoreTab,
-                    scale: n ? 0.82 : 1.0,
-                    barCountPerPartial: n ? 2 : 0
+                    // 两行都画。纯六线谱时 alphaTab 会把拍号压在 T A B 字母上，看不清。
+                    staveProfile: alphaTab.StaveProfile.ScoreTab,
+                    scale: n ? 0.66 : 1.0,
+                    // 手机上每行只放一小节，字才不至于糊成一片
+                    barsPerRow: n ? 1 : 0
                 },
                 player: {
                     enablePlayer: true,
@@ -402,6 +404,11 @@
 
             api.scoreLoaded.on(function (s) {
                 score = s;
+                // 有些 GP 文件把轨道存成"只显示六线谱"，拍号会跟 T A B 标记挤在一块。
+                // 统一拉成五线谱 + 六线谱两行；鼓轨不动。
+                if (forceTwoStaves(s)) {
+                    setTimeout(function () { if (api) api.render(); }, 30);
+                }
                 emptyBox.hidden = true;
                 fillTracks(s);
                 setEnabled(true);
@@ -434,6 +441,19 @@
             if (bootTip && bootTip.parentNode) bootTip.parentNode.removeChild(bootTip);
             bootTip = null;
             return true;
+        }
+
+        function forceTwoStaves(s) {
+            var changed = false;
+            (s.tracks || []).forEach(function (t) {
+                if (t.isPercussion) return;
+                (t.staves || []).forEach(function (st) {
+                    if (st.isPercussion) return;
+                    if (st.showStandardNotation === false) { st.showStandardNotation = true; changed = true; }
+                    if (st.showTablature === false) { st.showTablature = true; changed = true; }
+                });
+            });
+            return changed;
         }
 
         function fillTracks(s) {
@@ -636,18 +656,21 @@
             if (f) loadFile(f);
         });
 
-        // 窗口跨过断点就重排，手机上换成只显示六线谱
+        // 窗口跨过断点就重排（转屏、拖窗口大小）
         var lastNarrow = narrow();
         var rt = 0;
         window.addEventListener('resize', function () {
             clearTimeout(rt);
             rt = setTimeout(function () {
-                if (!api) return;
+                if (!api || !score) return;
                 if (narrow() === lastNarrow) return;
                 lastNarrow = narrow();
+                forceTwoStaves(score);
                 api.updateSettings(settings());
-                api.render();
-            }, 260);
+                var i = +trackSel.value || 0;
+                var t = score.tracks && score.tracks[i];
+                if (t) api.renderTracks([t]); else api.render();
+            }, 300);
         });
 
         // ===================================================================

@@ -16,3 +16,12 @@
 *.woff2 binary
 *.ttf binary
 *.zip binary
+
+# Guitar Pro 谱是二进制，绝不能当文本处理
+*.gp binary
+*.gp3 binary
+*.gp4 binary
+*.gp5 binary
+*.gp7 binary
+*.gpx binary
+*.capx binary

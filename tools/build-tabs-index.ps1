@@ -13,7 +13,7 @@ $exts = @('.gp', '.gp3', '.gp4', '.gp5', '.gpx', '.gp7', '.gp8', '.musicxml', '.
 
 $files = Get-ChildItem -LiteralPath $dir -File |
     Where-Object { $exts -contains $_.Extension.ToLower() } |
-    Sort-Object LastWriteTime -Descending
+    Sort-Object Name
 
 function Esc([string]$s) {
     return $s.Replace('\', '\\').Replace('"', '\"')

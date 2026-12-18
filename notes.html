@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
+    <!-- 页面一打开就先跟数据库建连，省掉一次 TLS 握手（跨境这笔开销不小） -->
+    <link rel="preconnect" href="https://ugvszzraxmsiehoyaeaj.supabase.co" crossorigin>
+    <link rel="dns-prefetch" href="https://ugvszzraxmsiehoyaeaj.supabase.co">
     <title>Notes · bxd.info</title>
     <link rel="stylesheet" href="pico.min.css">
     <link rel="stylesheet" href="style.css">
@@ -593,8 +596,34 @@
     }
 
     // ===== 阅读浮层：结构、开合、朗读、复制都在 js/note-modal.js =====
-    // 列表里不再带正文，点开时按 id 单取一篇；取过的留在内存里，来回翻不重复请求
-    var contentCache = {};
+    // 列表里不再带正文，点开时按 id 单取一篇；取过的存本机，刷新后也不用再等网络
+    // 缓存条目是 { t: 该篇最后改动时间, html: 正文 }，t 对不上就重新取，避免看到旧内容
+    var CONTENT_KEY = 'bxd.cache.note-content.v1';
+
+    function loadContentCache() {
+        try {
+            var obj = JSON.parse(localStorage.getItem(CONTENT_KEY) || '{}');
+            return (obj && typeof obj === 'object') ? obj : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveContentCache(map) {
+        try {
+            localStorage.setItem(CONTENT_KEY, JSON.stringify(map));
+        } catch (e) {
+            // 配额满了：只留最近的一半再试一次，还写不进就只放在内存里
+            try {
+                var keys = Object.keys(map);
+                var half = {};
+                keys.slice(Math.floor(keys.length / 2)).forEach(function (k) { half[k] = map[k]; });
+                localStorage.setItem(CONTENT_KEY, JSON.stringify(half));
+            } catch (e2) { }
+        }
+    }
+
+    var contentCache = loadContentCache();
     var openingId = null;
 
     function noteMeta(note) {
@@ -604,14 +633,16 @@
 
     function openNote(note) {
         var key = String(note.id);
+        var stamp = lastTouch(note);   // 用最后改动时间当版本号
         openingId = key;
 
-        if (contentCache[key] !== undefined) {
+        var hit = contentCache[key];
+        if (hit && hit.t === stamp) {
             NoteModal.open({
                 title: note.title || '无标题',
                 meta: noteMeta(note),
                 keyword: currentKw,
-                html: contentCache[key]
+                html: hit.html
             }, {
                 onOpen: function (body) { decorateCodeBlocks(body); }
             });
@@ -633,7 +664,8 @@
                 html = '<p>正文读取失败：' + escapeHtml((res.error && res.error.message) || '未知错误') + '</p>';
             } else {
                 html = safeContentHtml(res.data.content) || '<p>（这条笔记还没有正文）</p>';
-                contentCache[key] = html;
+                contentCache[key] = { t: stamp, html: html };
+                saveContentCache(contentCache);
             }
             NoteModal.setBody(html, function (body) { decorateCodeBlocks(body); });
         });

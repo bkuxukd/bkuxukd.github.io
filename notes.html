@@ -226,18 +226,16 @@
         return out.slice(0, 8);
     }
 
-    // 剥掉 HTML 标签再搜索，避免命中标签字符
-    function htmlToText(html) {
-        var d = document.createElement('div');
-        d.innerHTML = String(html || '');
-        return d.textContent || '';
-    }
+    // 标题和标签本地就能判；正文在库里，靠 searchHitIds —— 服务端按 search_text 查出来的 id 集合
+    var searchHitIds = null;   // null 表示当前关键词不在正文这一层过滤
+    var searchSeq = 0;         // 输入快时丢弃过期响应
 
     function matchKeyword(note, kw) {
         if (!kw) return true;
         if ((note.title || '').toLowerCase().indexOf(kw) >= 0) return true;
         if (normalizeTags(note.tags).join(' ').indexOf(kw) >= 0) return true;
-        return htmlToText(note.content).toLowerCase().indexOf(kw) >= 0;
+        if (searchHitIds && searchHitIds[String(note.id)]) return true;
+        return false;
     }
 
     function matchTag(note, tag) {
@@ -279,6 +277,7 @@
     function clearFilters() {
         currentTag = '';
         currentKw = '';
+        searchHitIds = null;
         noteSearch.value = '';
         var url = new URL(location.href);
         url.searchParams.delete('tag');
@@ -423,6 +422,7 @@
         currentPage = 1;
         // 从标签视图点进来时，把搜索词清掉，否则会带着标签名去筛正文
         currentKw = '';
+        searchHitIds = null;
         noteSearch.value = '';
         setView('list');
         var url = new URL(location.href);
@@ -593,15 +593,47 @@
     }
 
     // ===== 阅读浮层：结构、开合、朗读、复制都在 js/note-modal.js =====
-    // 这里只负责把这篇笔记的内容填进去
+    // 列表里不再带正文，点开时按 id 单取一篇；取过的留在内存里，来回翻不重复请求
+    var contentCache = {};
+    var openingId = null;
+
+    function noteMeta(note) {
+        return formatTime(note.created_at) + ' · ' + categoryLabel(note.category) +
+            (isEdited(note) ? ' · 改于 ' + formatDate(note.updated_at) : '');
+    }
+
     function openNote(note) {
+        var key = String(note.id);
+        openingId = key;
+
+        if (contentCache[key] !== undefined) {
+            NoteModal.open({
+                title: note.title || '无标题',
+                meta: noteMeta(note),
+                html: contentCache[key]
+            }, {
+                onOpen: function (body) { decorateCodeBlocks(body); }
+            });
+            return;
+        }
+
+        // 先把浮层打开，别让人点了没反应；正文随后填进去
         NoteModal.open({
             title: note.title || '无标题',
-            meta: formatTime(note.created_at) + ' · ' + categoryLabel(note.category) +
-                (isEdited(note) ? ' · 改于 ' + formatDate(note.updated_at) : ''),
-            html: safeContentHtml(note.content) || ''
-        }, {
-            onOpen: function (body) { decorateCodeBlocks(body); }
+            meta: noteMeta(note),
+            html: '<p class="note-loading">正在读取正文…</p>'
+        }, null);
+
+        supabase.from('notes').select('content').eq('id', note.id).single().then(function (res) {
+            if (openingId !== key) return;   // 已经翻到别的笔记了，晚到的响应直接丢
+            var html;
+            if (res.error || !res.data) {
+                html = '<p>正文读取失败：' + escapeHtml((res.error && res.error.message) || '未知错误') + '</p>';
+            } else {
+                html = safeContentHtml(res.data.content) || '<p>（这条笔记还没有正文）</p>';
+                contentCache[key] = html;
+            }
+            NoteModal.setBody(html, function (body) { decorateCodeBlocks(body); });
         });
     }
 
@@ -780,9 +812,10 @@
     // ===== 数据加载 =====
     // 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒）
     // v2：多了 tags 字段，旧 v1 缓存直接丢弃
-    var CACHE_KEY = 'bxd.cache.notes.v2';
+    var CACHE_KEY = 'bxd.cache.notes.v3';
     try {
         localStorage.removeItem('bxd.cache.notes.v1');
+        localStorage.removeItem('bxd.cache.notes.v2');   // v2 里带正文全文，已改用 v3 的轻量结构
         localStorage.removeItem('bxd.cache.tags.v1');   // 标签页已并入本页，旧缓存作废
     } catch (e) { }
 
@@ -819,11 +852,11 @@
             paint(true);
         }
 
-        // 查全部公开笔记。列按“最全 → 退化”三级：
-        // 带 updated_at → 只有 tags 没有 updated_at → 两者都没有（老库保底）
-        var colsFull = 'id, title, content, category, tags, is_public, created_at, updated_at';
-        var colsNoUpd = 'id, title, content, category, tags, is_public, created_at';
-        var colsMin = 'id, title, content, category, is_public, created_at';
+        // 查全部公开笔记的“元数据”，正文不在这里取（点开时按 id 单取，见 openNote）。
+        // 列按“最全 → 退化”三级：带 updated_at → 只有 tags 没有 updated_at → 两者都没有（老库保底）
+        var colsFull = 'id, title, category, tags, is_public, created_at, updated_at';
+        var colsNoUpd = 'id, title, category, tags, is_public, created_at';
+        var colsMin = 'id, title, category, is_public, created_at';
 
         var { data, error } = await supabase
             .from('notes')
@@ -872,18 +905,78 @@
         renderNotes();
     });
 
-    // ===== 搜索（标题 / 正文 / 标签，前端过滤） =====
+    // ===== 搜索：标题和标签本地判，正文交给数据库 =====
+    // search_text 列由 supabase/notes-search-text.sql 建立；没跑过就退回只搜标题
+    var searchTextMissing = false;   // 确认过列不存在后就不再白试
+
+    async function searchIds(kw) {
+        var pattern = '%' + kw.replace(/[\\%_]/g, '\\$&') + '%';
+        var res = null;
+
+        if (!searchTextMissing) {
+            res = await supabase
+                .from('notes')
+                .select('id')
+                .eq('is_public', true)
+                .ilike('search_text', pattern);
+            if (isMissingCol(res.error, 'search_text')) {
+                searchTextMissing = true;
+                res = null;
+            }
+        }
+
+        if (!res) {
+            // 列还没建：至少把标题搜出来，正文这一层暂时够不着
+            res = await supabase
+                .from('notes')
+                .select('id')
+                .eq('is_public', true)
+                .ilike('title', pattern);
+        }
+        if (res.error) return null;   // 断网或出错：退回标题/标签本地判
+
+        var map = {};
+        (res.data || []).forEach(function (row) { map[String(row.id)] = true; });
+        return map;
+    }
+
     var searchTimer = null;
-    function applySearch() {
-        currentKw = noteSearch.value.trim().toLowerCase();
+
+    async function applySearch() {
+        var kw = noteSearch.value.trim().toLowerCase();
+        currentKw = kw;
         currentPage = 1;
+
         if (currentView === 'tags') {
             // 标签视图下同一个输入框改为筛标签名
             renderTagsView();
-        } else {
+            return;
+        }
+
+        if (!kw) {
+            searchHitIds = null;
             renderFilter();
             renderNotes();
+            return;
         }
+
+        var seq = ++searchSeq;
+
+        // 先按标题/标签出一版，网络回来再把正文命中的补上，输入时不至于卡住
+        searchHitIds = null;
+        renderFilter();
+        renderNotes();
+
+        var ids = null;
+        try {
+            ids = await searchIds(kw);
+        } catch (err) {
+            ids = null;   // 网络异常就当没搜到正文，标题/标签仍然照常
+        }
+        if (seq !== searchSeq) return;   // 输入已经变了，这次结果作废
+        searchHitIds = ids;
+        renderFilter();
+        renderNotes();
     }
 
     noteSearch.addEventListener('input', function () {

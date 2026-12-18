@@ -527,6 +527,11 @@ header nav li {
   color: var(--pico-color);
   padding-right: 0.15rem;
 }
+/* 正文按 id 异步取回，先占个位 */
+.heat-modal-body .note-loading {
+  margin: 0;
+  color: var(--pico-muted-color);
+}
 /* ===== 浮层朗读条 ===== */
 /* 浮层工具行：复制全文常驻，朗读控件按内容出现 */
 .note-modal-tools {
@@ -1762,6 +1767,22 @@ body.dialog-open {
 .export-opt button[disabled] {
   opacity: 0.6;
   cursor: default;
+}
+/* 整包导出是首选，用主色区分出来 */
+.export-opt-primary {
+  border-color: var(--pico-primary);
+}
+.export-opt-primary button {
+  border-color: var(--pico-primary);
+  background: var(--pico-primary);
+  color: #fff;
+}
+.export-opt-primary button:hover:not([disabled]),
+.export-opt-primary button:focus:not([disabled]) {
+  border-color: var(--pico-primary);
+  background: var(--pico-primary);
+  color: #fff;
+  opacity: 0.88;
 }
 .export-note {
   margin: 0.85rem 0 0;

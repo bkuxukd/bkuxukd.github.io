@@ -158,6 +158,13 @@
                 <p class="export-lead">把全部笔记导到本机，共 <strong id="exportCount">0</strong> 条，含未公开的。</p>
 
                 <div class="export-list">
+                    <div class="export-opt export-opt-primary">
+                        <div class="export-opt-text">
+                            <h4>整包 zip</h4>
+                            <p>一个压缩包：每篇笔记一个 .md，外加完整 JSON 和说明文件。存网盘、移动硬盘用这个。</p>
+                        </div>
+                        <button type="button" id="exportZipBtn">下载整包</button>
+                    </div>
                     <div class="export-opt">
                         <div class="export-opt-text">
                             <h4>JSON 完整备份</h4>
@@ -240,6 +247,7 @@
     var exportCount = document.getElementById('exportCount');
     var exportJsonBtn = document.getElementById('exportJsonBtn');
     var exportMdBtn = document.getElementById('exportMdBtn');
+    var exportZipBtn = document.getElementById('exportZipBtn');
     var closeExportBtn = document.getElementById('closeExportBtn');
     var exportCloseBtn = document.getElementById('exportCloseBtn');
 
@@ -1014,6 +1022,119 @@
         }, 1500);
     }
 
+    function downloadBlob(filename, blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+            URL.revokeObjectURL(url);
+            if (a.parentNode) a.parentNode.removeChild(a);
+        }, 1500);
+    }
+
+    // ===== 极简 ZIP 打包 =====
+    // 只做 STORE（不压缩）：笔记都是文本，压缩收益有限；
+    // 手写这一份，省掉一个第三方库，离线也能用。文件名按 UTF-8（flag 0x0800）。
+    var CRC_TABLE = (function () {
+        var t = new Uint32Array(256);
+        for (var n = 0; n < 256; n++) {
+            var c = n;
+            for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+            t[n] = c >>> 0;
+        }
+        return t;
+    })();
+
+    function crc32(bytes) {
+        var c = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function dosStamp(d) {
+        return {
+            time: ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((d.getSeconds() >> 1) & 31),
+            date: (((d.getFullYear() - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31)
+        };
+    }
+
+    // files: [{ name: 'notes/x.md', data: Uint8Array }]
+    function zipStore(files) {
+        var enc = new TextEncoder();
+        var stamp = dosStamp(new Date());
+        var parts = [];      // 本地文件头 + 数据
+        var central = [];    // 中央目录
+        var offset = 0;
+
+        files.forEach(function (f) {
+            var nameBytes = enc.encode(f.name);
+            var data = f.data;
+            var crc = crc32(data);
+
+            var lh = new DataView(new ArrayBuffer(30));
+            lh.setUint32(0, 0x04034b50, true);
+            lh.setUint16(4, 20, true);
+            lh.setUint16(6, 0x0800, true);   // UTF-8 文件名
+            lh.setUint16(8, 0, true);        // STORE
+            lh.setUint16(10, stamp.time, true);
+            lh.setUint16(12, stamp.date, true);
+            lh.setUint32(14, crc, true);
+            lh.setUint32(18, data.length, true);
+            lh.setUint32(22, data.length, true);
+            lh.setUint16(26, nameBytes.length, true);
+            lh.setUint16(28, 0, true);
+
+            parts.push(new Uint8Array(lh.buffer), nameBytes, data);
+
+            var ch = new DataView(new ArrayBuffer(46));
+            ch.setUint32(0, 0x02014b50, true);
+            ch.setUint16(4, 20, true);       // 制作版本
+            ch.setUint16(6, 20, true);       // 解压所需版本
+            ch.setUint16(8, 0x0800, true);
+            ch.setUint16(10, 0, true);
+            ch.setUint16(12, stamp.time, true);
+            ch.setUint16(14, stamp.date, true);
+            ch.setUint32(16, crc, true);
+            ch.setUint32(20, data.length, true);
+            ch.setUint32(24, data.length, true);
+            ch.setUint16(28, nameBytes.length, true);
+            ch.setUint16(30, 0, true);       // extra
+            ch.setUint16(32, 0, true);       // comment
+            ch.setUint16(34, 0, true);       // disk
+            ch.setUint16(36, 0, true);       // 内部属性
+            ch.setUint32(38, 0, true);       // 外部属性
+            ch.setUint32(42, offset, true);  // 对应本地头的位置
+
+            central.push(new Uint8Array(ch.buffer), nameBytes);
+
+            offset += 30 + nameBytes.length + data.length;
+        });
+
+        var cdSize = central.reduce(function (n, x) { return n + x.length; }, 0);
+        var eocd = new DataView(new ArrayBuffer(22));
+        eocd.setUint32(0, 0x06054b50, true);
+        eocd.setUint16(4, 0, true);
+        eocd.setUint16(6, 0, true);
+        eocd.setUint16(8, files.length, true);
+        eocd.setUint16(10, files.length, true);
+        eocd.setUint32(12, cdSize, true);
+        eocd.setUint32(16, offset, true);
+        eocd.setUint16(20, 0, true);
+
+        return new Blob(parts.concat(central, [new Uint8Array(eocd.buffer)]), { type: 'application/zip' });
+    }
+
+    // 文件名清理：Windows 不允许 \ / : * ? " < > |
+    function safeFileName(s) {
+        var t = String(s || '').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!t) t = '无标题';
+        return t.length > 50 ? t.slice(0, 50) : t;
+    }
+
     // 导出前重新拉一次全表，确保拿到最新的；失败则用页面上已加载的兜底
     // Supabase 单次查询默认最多返回 1000 行，这里按批拉全，别让备份悄悄少一半
     async function notesForExport() {
@@ -1165,8 +1286,47 @@
         return head + '\n' + body + '\n';
     }
 
+    // 单篇笔记的 Markdown：YAML 头 + 正文，方便以后进别的笔记软件
+    function noteMarkdownFile(note) {
+        var tags = normalizeTags(note.tags);
+        var title = String(note.title || '').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
+        return [
+            '---',
+            'title: "' + title + '"',
+            'created: ' + formatTime(note.created_at),
+            'updated: ' + formatTime(note.updated_at || note.created_at),
+            'category: ' + categoryLabel(note.category),
+            'tags: [' + tags.join(', ') + ']',
+            'public: ' + (note.is_public ? 'true' : 'false'),
+            'id: ' + note.id,
+            '---',
+            '',
+            htmlToMarkdown(note.content) || '（暂无正文）',
+            ''
+        ].join('\n');
+    }
+
+    function buildReadme(notes, stamp) {
+        return [
+            'bxd.info 笔记备份',
+            '',
+            '导出时间：' + formatTime(new Date().toISOString()),
+            '笔记数量：' + notes.length + ' 条（含未公开）',
+            '',
+            '这个包里有什么',
+            '  bxd-notes-' + stamp + '.json   完整原始数据，恢复时以它为准',
+            '  notes/*.md                     每篇一份 Markdown，用于阅读和迁移',
+            '  README.txt                     本文件',
+            '',
+            '注意',
+            '  JSON 里的 content 是数据库原样的 HTML，恢复需要走后台录入或直接写库。',
+            '  Markdown 从 HTML 转来，标题、粗体、列表、代码块能对上，个别样式会丢。',
+            ''
+        ].join('\n');
+    }
+
     async function doExport(kind) {
-        var btn = kind === 'json' ? exportJsonBtn : exportMdBtn;
+        var btn = kind === 'json' ? exportJsonBtn : (kind === 'md' ? exportMdBtn : exportZipBtn);
         var oldLabel = btn.textContent;
         btn.disabled = true;
         btn.textContent = '生成中…';
@@ -1177,19 +1337,46 @@
                 return;
             }
             var stamp = dateStamp();
+            var payload = {
+                site: 'bxd.info',
+                exported_at: new Date().toISOString(),
+                count: notes.length,
+                notes: notes
+            };
+
             if (kind === 'json') {
-                var payload = {
-                    site: 'bxd.info',
-                    exported_at: new Date().toISOString(),
-                    count: notes.length,
-                    notes: notes
-                };
                 downloadText('bxd-notes-' + stamp + '.json', JSON.stringify(payload, null, 2), 'application/json');
                 toast('已导出 ' + notes.length + ' 条为 JSON', 'ok');
-            } else {
+                return;
+            }
+
+            if (kind === 'md') {
                 downloadText('bxd-notes-' + stamp + '.md', buildMarkdown(notes), 'text/markdown');
                 toast('已导出 ' + notes.length + ' 条为 Markdown', 'ok');
+                return;
             }
+
+            // zip：JSON 一份 + 每篇一个 md + 说明
+            var enc = new TextEncoder();
+            var files = [{
+                name: 'bxd-notes-' + stamp + '.json',
+                data: enc.encode(JSON.stringify(payload, null, 2))
+            }];
+
+            var used = {};
+            notes.forEach(function (n) {
+                var day = String(n.created_at || '').slice(0, 10) || stamp;
+                var base = day + '-' + safeFileName(n.title);
+                var name = base;
+                var i = 2;
+                while (used[name]) { name = base + '-' + i; i++; }
+                used[name] = true;
+                files.push({ name: 'notes/' + name + '.md', data: enc.encode(noteMarkdownFile(n)) });
+            });
+            files.push({ name: 'README.txt', data: enc.encode(buildReadme(notes, stamp)) });
+
+            downloadBlob('bxd-notes-' + stamp + '.zip', zipStore(files));
+            toast('已打包 ' + notes.length + ' 条，共 ' + files.length + ' 个文件', 'ok');
         } catch (err) {
             toast('导出失败：' + ((err && err.message) || '未知错误'), 'err');
         } finally {
@@ -1222,6 +1409,7 @@
     exportCloseBtn.addEventListener('click', closeExport);
     exportJsonBtn.addEventListener('click', function () { doExport('json'); });
     exportMdBtn.addEventListener('click', function () { doExport('md'); });
+    exportZipBtn.addEventListener('click', function () { doExport('zip'); });
 
     exportDialog.addEventListener('click', function (e) {
         if (e.target === exportDialog) closeExport();

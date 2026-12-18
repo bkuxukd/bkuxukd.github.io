@@ -183,6 +183,16 @@
         if (opts && typeof opts.onOpen === 'function') opts.onOpen(d.body);
     }
 
+    // 先开浮层、正文随后异步取回来时用这个填。
+    // 浮层已经关了就什么也不做，免得晚到的响应写进下一篇文章。
+    function setBody(html, after) {
+        if (!isOpen()) return;
+        dom.body.innerHTML = html || '（暂无正文）';
+        dom.body.scrollTop = 0;
+        prepare();
+        if (typeof after === 'function') after(dom.body);
+    }
+
     function close() {
         stop();
         if (dom) {
@@ -432,6 +442,7 @@
 
     window.NoteModal = {
         open: open,
+        setBody: setBody,
         close: close,
         isOpen: isOpen,
         body: function () { return dom ? dom.body : null; }

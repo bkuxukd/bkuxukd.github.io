@@ -894,6 +894,19 @@ article .note-body {
   box-shadow: none;
   padding: 0 0 1.6rem;
 }
+/* 列表卡片整卡可点，点开在浮层里读全文 */
+#noteList > .note-card {
+  cursor: pointer;
+}
+/* 只留标题时改成左对齐，与后台列表同一视觉 */
+#noteList > .note-card h3 {
+  text-align: left;
+}
+#noteList > .note-card:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 /* 首尾不留多余的线 */
 #noteList > .note-card:last-child,
 #noteListAdmin > .note-card:last-child {

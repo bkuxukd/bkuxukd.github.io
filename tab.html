@@ -72,6 +72,8 @@
       font-size: .76rem;
       color: var(--pico-muted-color);
     }
+    .tab-hint.is-warn { color: #c0392b; }
+    [data-theme="dark"] .tab-hint.is-warn { color: #ff9a8e; }
 
     #tabText {
       display: block;
@@ -118,6 +120,7 @@
     }
     .tab-field input[type="number"] { width: 4.8rem; }
     .tab-field select { width: 9rem; }
+    #tbSig { width: 5.4rem; }
 
     .tab-btns {
       display: flex;
@@ -189,6 +192,28 @@
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
       font-size: 12.5px;
       font-weight: 600;
+    }
+    .tb-sig {
+      fill: var(--pico-color);
+      font-family: Georgia, "Times New Roman", ui-serif, serif;
+      font-size: 17px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      opacity: .85;
+    }
+    .tb-tempo {
+      fill: var(--tb-mute);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tb-beat { stroke: var(--tb-line); stroke-width: 1; opacity: .55; }
+    .tb-beat.is-strong { stroke-width: 1.6; opacity: .95; }
+    .tb-barno {
+      fill: var(--tb-mute);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 9.5px;
     }
     .tb-cursor {
       fill: var(--tb-cursor);
@@ -371,6 +396,17 @@
                     <label class="tab-field"><span>BPM</span>
                         <input id="tbBpm" type="number" min="40" max="240" step="1" value="90">
                     </label>
+                    <label class="tab-field"><span>拍号</span>
+                        <select id="tbSig">
+                            <option value="4/4" selected>4/4</option>
+                            <option value="3/4">3/4</option>
+                            <option value="2/4">2/4</option>
+                            <option value="5/4">5/4</option>
+                            <option value="6/8">6/8</option>
+                            <option value="7/8">7/8</option>
+                            <option value="12/8">12/8</option>
+                        </select>
+                    </label>
                     <label class="tab-field"><span>每格</span>
                         <select id="tbRes">
                             <option value="8">八分音符</option>
@@ -441,9 +477,9 @@
 
         var COL_W = 19;
         var LINE_GAP = 14;
-        var PAD_L = 30;
+        var PAD_L = 62;
         var PAD_R = 22;
-        var ROW_H = 96;
+        var ROW_H = 108;
         var TOP_PAD = 8;
         var CHORD_GAP = 20;
 
@@ -453,13 +489,13 @@
         }
 
         var DEFAULT_TAB = [
-            '  Am                F',
-            'e|-------0---------|-------1---------|',
-            'B|-----1---1-------|-----1---1-------|',
-            'G|---2-------2-----|---2-------2-----|',
-            'D|-----------------|-----3-----------|',
-            'A|-0---------------|-----------------|',
-            'E|-----------------|-----------------|'
+            '  Am              F',
+            'e|-------0--------|-------1--------|',
+            'B|-----1---1------|-----1---1------|',
+            'G|---2-------2----|---2-------2----|',
+            'D|----------------|-----3----------|',
+            'A|-0--------------|----------------|',
+            'E|----------------|----------------|'
         ].join('\n');
 
         // ===================================================================
@@ -467,6 +503,7 @@
         // ===================================================================
         var textarea = document.getElementById('tabText');
         var bpmInput = document.getElementById('tbBpm');
+        var sigSelect = document.getElementById('tbSig');
         var resSelect = document.getElementById('tbRes');
         var loopChk = document.getElementById('tbLoop');
         var playBtn = document.getElementById('tbPlay');
@@ -590,6 +627,16 @@
             });
             events.sort(function (a, b) { return a.col - b.col || b.s - a.s; });
 
+            // 时值：这个音到同弦下一个音的跨度（没有下一个就到谱尾）
+            var byString = [[], [], [], [], [], []];
+            events.forEach(function (e) { byString[e.s].push(e); });
+            byString.forEach(function (list) {
+                for (var k = 0; k < list.length; k++) {
+                    var next = list[k + 1] ? list[k + 1].col : totalCols;
+                    list[k].len = Math.max(1, next - list[k].col);
+                }
+            });
+
             // 和弦名：按列对齐（扣掉谱行前缀的宽度）
             var chords = [];
             if (chordLine) {
@@ -664,11 +711,29 @@
             return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
+        // 拍号拆成分子分母
+        function sigParts() {
+            var v = (sigSelect.value || '4/4').split('/');
+            return { num: Math.max(1, +v[0] || 4), den: Math.max(1, +v[1] || 4) };
+        }
+
+        // 一拍占几格：拍号分母是几分音符，分辨率是每格几分音符
+        function beatCells() {
+            var s = sigParts();
+            var res = +resSelect.value || 16;
+            return Math.max(1, Math.round(res / s.den));
+        }
+
+        // 一小节应有多少格
+        function barCells() {
+            return beatCells() * sigParts().num;
+        }
+
         function buildSVG() {
             if (!parsed.ok) {
                 svgW = 0;
                 return '<p class="tab-empty">还没认出谱行。写成六行，行首是 e B G D A E，竖线当小节线：<br>' +
-                    '<span style="font-family:ui-monospace,monospace">e|-------0---------|</span></p>';
+                    '<span style="font-family:ui-monospace,monospace">e|-------0--------|</span></p>';
             }
 
             var rowW = function (r) { return (r.end - r.start) * COL_W; };
@@ -676,8 +741,22 @@
             rows.forEach(function (r) { if (rowW(r) > maxRowW) maxRowW = rowW(r); });
 
             var W = PAD_L + maxRowW + PAD_R;
-            var H = TOP_PAD + rows.length * ROW_H + 4;
+            var H = TOP_PAD + rows.length * ROW_H + 2;
             svgW = W;
+
+            var sig = sigParts();
+            var bc = beatCells();
+            var bpm = Math.min(240, Math.max(40, +bpmInput.value || 90));
+
+            var barKeys = Object.keys(parsed.bars).map(Number)
+                .filter(function (b) { return b > 0 && b < parsed.totalCols; })
+                .sort(function (a, b) { return a - b; });
+
+            function barNoAt(pos) {
+                var n = 1;
+                for (var i = 0; i < barKeys.length; i++) if (barKeys[i] <= pos) n++;
+                return n;
+            }
 
             var out = [];
             out.push('<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="六线谱">');
@@ -692,15 +771,27 @@
                 var topY = y0 - 7;
                 var botY = y0 + 5 * LINE_GAP + 7;
 
-                // 弦名
+                // 拍号：每行左侧竖排，跟五线谱一个规矩
+                out.push('<text class="tb-sig" x="' + (PAD_L - 24) + '" y="' + (y0 + 26) + '">' + sig.num + '</text>');
+                out.push('<text class="tb-sig" x="' + (PAD_L - 24) + '" y="' + (y0 + 44) + '">' + sig.den + '</text>');
+
+                // 速度标记，只在第一行
+                if (ri === 0) {
+                    out.push('<text class="tb-tempo" x="7" y="' + (topY - 4) + '">♩ = ' + bpm + '</text>');
+                }
+
+                // 弦名与弦线
                 for (var s = 0; s < 6; s++) {
                     var sy = y0 + s * LINE_GAP;
                     out.push('<line class="tb-string" x1="' + x0 + '" y1="' + sy + '" x2="' + x1 + '" y2="' + sy + '"/>');
-                    out.push('<text class="tb-strname" x="' + (PAD_L - 14) + '" y="' + sy + '">' + STR_NAMES[s] + '</text>');
+                    out.push('<text class="tb-strname" x="10" y="' + sy + '">' + STR_NAMES[s] + '</text>');
                 }
 
                 // 行首竖线
                 out.push('<line class="tb-bar is-edge" x1="' + x0 + '" y1="' + topY + '" x2="' + x0 + '" y2="' + botY + '"/>');
+
+                // 小节号：放在谱体下方左端，不跟和弦名抢位置
+                out.push('<text class="tb-barno" x="' + x0 + '" y="' + (botY + 14) + '">' + barNoAt(r.start) + '</text>');
 
                 // 小节线
                 Object.keys(parsed.bars).forEach(function (k) {
@@ -713,11 +804,18 @@
                 // 行尾竖线
                 out.push('<line class="tb-bar is-edge" x1="' + x1 + '" y1="' + topY + '" x2="' + x1 + '" y2="' + botY + '"/>');
 
+                // 拍轨：每拍一个刻度，强拍长一点，让人数得出 1 2 3 4
+                for (var c = r.start + bc; c < r.end; c += bc) {
+                    var px = PAD_L + (c - r.start) * COL_W;
+                    var strong = (c - r.start) % (bc * sig.num) === 0;
+                    out.push('<line class="tb-beat' + (strong ? ' is-strong' : '') + '" x1="' + px + '" y1="' + (botY + 3) + '" x2="' + px + '" y2="' + (botY + (strong ? 12 : 7)) + '"/>');
+                }
+
                 // 和弦名
-                parsed.chords.forEach(function (c) {
-                    if (c.col < r.start || c.col >= r.end) return;
-                    var cx = PAD_L + (c.col - r.start) * COL_W + 1;
-                    out.push('<text class="tb-chord" x="' + cx + '" y="' + (y0 - 11) + '">' + esc(c.text) + '</text>');
+                parsed.chords.forEach(function (ch) {
+                    if (ch.col < r.start || ch.col >= r.end) return;
+                    var cx = PAD_L + (ch.col - r.start) * COL_W + 1;
+                    out.push('<text class="tb-chord" x="' + cx + '" y="' + (y0 - 11) + '">' + esc(ch.text) + '</text>');
                 });
 
                 // 品位数字
@@ -760,9 +858,30 @@
                 statEl.textContent = '—';
                 return;
             }
-            var barCount = Math.max(0, Object.keys(parsed.bars).length);
-            statEl.textContent = parsed.totalCols + ' 格 · ' + barCount + ' 处小节线 · ' +
-                parsed.events.filter(function (e) { return !e.mute; }).length + ' 个音';
+
+            var sig = sigParts();
+            var bc = beatCells();
+            var want = bc * sig.num;
+            var notes = parsed.events.filter(function (e) { return !e.mute; }).length;
+            var keys = Object.keys(parsed.bars).map(Number).sort(function (a, b) { return a - b; });
+
+            var head = parsed.totalCols + ' 格 · ' + keys.length + ' 小节 · ' + notes + ' 音 · ' +
+                sig.num + '/' + sig.den + ' · 一拍 ' + bc + ' 格';
+
+            var warn = '';
+            var prev = 0;
+            for (var i = 0; i < keys.length; i++) {
+                var w = keys[i] - prev;
+                if (w !== want) {
+                    warn = '第 ' + (i + 1) + ' 小节 ' + w + ' 格，应 ' + want + ' 格';
+                    break;
+                }
+                prev = keys[i];
+            }
+
+            statEl.textContent = head + (warn ? ' · ' + warn : '');
+            if (warn) statEl.classList.add('is-warn');
+            else statEl.classList.remove('is-warn');
         }
 
         // ===================================================================
@@ -779,13 +898,16 @@
             return AC;
         }
 
-        function pluck(c, midi, t, gain) {
+        // 拨弦音色：三角波打底 + 锯齿给点毛刺，低通过掉刺耳的高频，快起慢落
+        // dur 传了的话按这个长度收尾，长短音才有区别
+        function pluck(c, midi, t, gain, dur) {
             var f = 440 * Math.pow(2, (midi - 69) / 12);
             var o1 = c.createOscillator();
             var o2 = c.createOscillator();
             var lp = c.createBiquadFilter();
             var g = c.createGain();
             var amp = gain || 0.1;
+            var d = Math.min(2.8, Math.max(0.1, dur || 1.1));
 
             o1.type = 'triangle';
             o2.type = 'sawtooth';
@@ -797,7 +919,8 @@
 
             g.gain.setValueAtTime(0, t);
             g.gain.linearRampToValueAtTime(amp, t + 0.006);
-            g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+            g.gain.setValueAtTime(amp * 0.72, t + d * 0.35);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + d);
 
             o1.connect(lp);
             o2.connect(lp);
@@ -805,8 +928,8 @@
             g.connect(c.destination);
             o1.start(t);
             o2.start(t);
-            o1.stop(t + 1.15);
-            o2.stop(t + 1.15);
+            o1.stop(t + d + 0.05);
+            o2.stop(t + d + 0.05);
         }
 
         // ===================================================================
@@ -832,8 +955,7 @@
             }
 
             var bpm = Math.min(240, Math.max(40, +bpmInput.value || 90));
-            var res = +resSelect.value || 16;
-            var stepDur = (60 / bpm) * (4 / res);
+            var stepDur = (60 / bpm) / beatCells();
 
             var c = audioCtx();
             play.ctx = c;
@@ -864,7 +986,8 @@
                 var t = play.startAt + ev.col * play.stepDur;
                 if (t > horizon) break;
                 if (!ev.mute && ev.fret != null) {
-                    pluck(c, STR_MIDI[ev.s] + ev.fret, Math.max(t, c.currentTime), 0.075);
+                    var len = Math.min(2.8, Math.max(0.12, (ev.len || 1) * play.stepDur));
+                    pluck(c, STR_MIDI[ev.s] + ev.fret, Math.max(t, c.currentTime), 0.075, len);
                 }
                 play.nextIdx++;
             }
@@ -1139,6 +1262,7 @@
                 content: textarea.value,
                 bpm: Math.min(240, Math.max(40, +bpmInput.value || 90)),
                 res: +resSelect.value || 16,
+                sig: sigSelect.value || '4/4',
                 is_public: !!publicChk.checked,
                 updated_at: new Date().toISOString()
             };
@@ -1196,6 +1320,7 @@
                 titleInput.value = row.title || '';
                 bpmInput.value = row.bpm || 90;
                 resSelect.value = String(row.res || 16);
+                sigSelect.value = row.sig || '4/4';
                 publicChk.checked = !!row.is_public;
                 renderAll();
                 saveDraft();
@@ -1224,7 +1349,14 @@
         // 本地草稿
         // ===================================================================
         function saveDraft() {
-            try { localStorage.setItem('tabDraft', textarea.value); } catch (e) { /* 忽略 */ }
+            try {
+                localStorage.setItem('tabDraft', textarea.value);
+                localStorage.setItem('tabDraftConf', JSON.stringify({
+                    bpm: +bpmInput.value || 90,
+                    sig: sigSelect.value || '4/4',
+                    res: +resSelect.value || 16
+                }));
+            } catch (e) { /* 忽略 */ }
         }
 
         // ===================================================================
@@ -1247,11 +1379,18 @@
         bpmInput.addEventListener('change', function () {
             var v = Math.min(240, Math.max(40, +bpmInput.value || 90));
             bpmInput.value = v;
+            renderAll();
+            saveDraft();
         });
 
-        resSelect.addEventListener('change', function () {
+        function rhythmChanged() {
+            renderAll();
+            saveDraft();
             if (play.on) { stopPlay(); startPlay(); }
-        });
+        }
+
+        sigSelect.addEventListener('change', rhythmChanged);
+        resSelect.addEventListener('change', rhythmChanged);
 
         playBtn.addEventListener('click', function () {
             if (play.on) stopPlay();
@@ -1342,6 +1481,17 @@
 
         var draft = '';
         try { draft = localStorage.getItem('tabDraft') || ''; } catch (e) { draft = ''; }
+
+        // 上次用的拍号、速度、分辨率一并恢复
+        try {
+            var conf = JSON.parse(localStorage.getItem('tabDraftConf') || 'null');
+            if (conf) {
+                if (conf.bpm) bpmInput.value = conf.bpm;
+                if (conf.sig) sigSelect.value = conf.sig;
+                if (conf.res) resSelect.value = String(conf.res);
+            }
+        } catch (e) { /* 忽略 */ }
+
         textarea.value = draft || DEFAULT_TAB;
         renderAll();
         loadList();

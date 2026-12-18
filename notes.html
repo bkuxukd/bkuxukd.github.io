@@ -93,15 +93,36 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js"></script>
+    <!-- 公开页只读，直接用 PostgREST，不装 supabase-js（省 58KB） -->
     <script src="assets/vendor/purify.min.js"></script>
     <script src="js/note-modal.js"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
-    var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 薄薄一层 REST：返回 { data, error }，跟原来的调用形状保持一致
+    function apiGet(query) {
+        return fetch(SUPABASE_URL + '/rest/v1/' + query, {
+            headers: {
+                'apikey': SUPABASE_ANON_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+            }
+        }).then(function (r) {
+            return r.text().then(function (txt) {
+                var body = null;
+                try { body = txt ? JSON.parse(txt) : null; } catch (e) { body = null; }
+                if (!r.ok) {
+                    var err = (body && !Array.isArray(body)) ? body : { message: 'HTTP ' + r.status };
+                    if (!err.message) err.message = 'HTTP ' + r.status;
+                    return { data: null, error: err };
+                }
+                return { data: body, error: null };
+            });
+        }, function (e) {
+            return { data: null, error: { message: (e && e.message) || '网络不通' } };
+        });
+    }
 
     // ===== 分类定义（必须与 admin-notes.html 保持一致） =====
     var CATEGORIES = [
@@ -697,13 +718,14 @@
             linkUrl: noteLink(note)
         });
 
-        supabase.from('notes').select('content').eq('id', note.id).single().then(function (res) {
+        apiGet('notes?select=content&id=eq.' + encodeURIComponent(note.id) + '&limit=1').then(function (res) {
             if (openingId !== key) return;   // 已经翻到别的笔记了，晚到的响应直接丢
             var html;
-            if (res.error || !res.data) {
+            var row = res.data && res.data[0];
+            if (res.error || !row) {
                 html = '<p>正文读取失败：' + escapeHtml((res.error && res.error.message) || '未知错误') + '</p>';
             } else {
-                html = safeContentHtml(res.data.content) || '<p>（这条笔记还没有正文）</p>';
+                html = safeContentHtml(row.content) || '<p>（这条笔记还没有正文）</p>';
                 contentCache[key] = { t: stamp, html: html };
                 saveContentCache(contentCache);
             }
@@ -928,32 +950,22 @@
 
         // 查全部公开笔记的“元数据”，正文不在这里取（点开时按 id 单取，见 openNote）。
         // 列按“最全 → 退化”三级：带 updated_at → 只有 tags 没有 updated_at → 两者都没有（老库保底）
-        var colsFull = 'id, title, category, tags, is_public, created_at, updated_at';
-        var colsNoUpd = 'id, title, category, tags, is_public, created_at';
-        var colsMin = 'id, title, category, is_public, created_at';
+        var colsFull = 'id,title,category,tags,is_public,created_at,updated_at';
+        var colsNoUpd = 'id,title,category,tags,is_public,created_at';
+        var colsMin = 'id,title,category,is_public,created_at';
 
-        var { data, error } = await supabase
-            .from('notes')
-            .select(colsFull)
-            .eq('is_public', true)
-            .order('updated_at', { ascending: false });
+        var r1 = await apiGet('notes?select=' + colsFull + '&is_public=eq.true&order=updated_at.desc');
+        var data = r1.data;
+        var error = r1.error;
 
         if (isMissingCol(error, 'updated_at')) {
-            var r2 = await supabase
-                .from('notes')
-                .select(colsNoUpd)
-                .eq('is_public', true)
-                .order('created_at', { ascending: false });
+            var r2 = await apiGet('notes?select=' + colsNoUpd + '&is_public=eq.true&order=created_at.desc');
             data = r2.data;
             error = r2.error;
         }
 
         if (isMissingCol(error, 'tags')) {
-            var r3 = await supabase
-                .from('notes')
-                .select(colsMin)
-                .eq('is_public', true)
-                .order('created_at', { ascending: false });
+            var r3 = await apiGet('notes?select=' + colsMin + '&is_public=eq.true&order=created_at.desc');
             data = r3.data;
             error = r3.error;
         }
@@ -988,11 +1000,7 @@
         var res = null;
 
         if (!searchTextMissing) {
-            res = await supabase
-                .from('notes')
-                .select('id')
-                .eq('is_public', true)
-                .ilike('search_text', pattern);
+            res = await apiGet('notes?select=id&is_public=eq.true&search_text=ilike.' + encodeURIComponent(pattern));
             if (isMissingCol(res.error, 'search_text')) {
                 searchTextMissing = true;
                 res = null;
@@ -1001,11 +1009,7 @@
 
         if (!res) {
             // 列还没建：至少把标题搜出来，正文这一层暂时够不着
-            res = await supabase
-                .from('notes')
-                .select('id')
-                .eq('is_public', true)
-                .ilike('title', pattern);
+            res = await apiGet('notes?select=id&is_public=eq.true&title=ilike.' + encodeURIComponent(pattern));
         }
         if (res.error) return null;   // 断网或出错：退回标题/标签本地判
 
@@ -1124,34 +1128,63 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
     });
 
-    // 从 ?note=<id> 进来时，等列表拉完再把那一篇弹出来
-    function openLinkedNote() {
-        var wanted = pickInitialNote();
-        if (!wanted) return;
-
-        var target = null;
-        for (var i = 0; i < allNotes.length; i++) {
-            if (String(allNotes[i].id) === wanted) { target = allNotes[i]; break; }
+    // 从 ?note=<id> 进来：一次请求就拿到这一篇（含正文），不等列表。
+    // 列表照常在后台刷，关掉浮层就能看到。
+    async function openById(id) {
+        // 本地列表缓存里就有：网络都不用，正文命中缓存就是零请求
+        var cachedList = readCache();
+        if (cachedList) {
+            for (var i = 0; i < cachedList.length; i++) {
+                if (String(cachedList[i].id) === id) {
+                    openNote(cachedList[i]);
+                    return;
+                }
+            }
         }
 
-        if (target) {
-            openNote(target);
+        var res = await apiGet('notes?select=*&id=eq.' + encodeURIComponent(id) + '&is_public=eq.true&limit=1');
+        var row = res.data && res.data[0];
+
+        if (res.error) {
+            NoteModal.open({
+                title: '这篇没取回来',
+                meta: '',
+                html: '<p>' + escapeHtml(res.error.message || '网络不通') + '</p>'
+            }, { onClose: clearUrlNote });
             return;
         }
 
-        // 链接是旧的：删掉了，或者改成了私密
-        NoteModal.open({
-            title: '这篇笔记不在了',
-            meta: '',
-            html: '<p>链接里指向的笔记找不到，可能已经删除，或者改成了私密。</p>'
-        }, { onClose: clearUrlNote });
+        if (!row) {
+            // 链接是旧的：删掉了，或者改成了私密
+            NoteModal.open({
+                title: '这篇笔记不在了',
+                meta: '',
+                html: '<p>链接里指向的笔记找不到，可能已经删除，或者改成了私密。</p>'
+            }, { onClose: clearUrlNote });
+            return;
+        }
+
+        // 先写进正文缓存，openNote 便会走缓存分支，直接渲染
+        contentCache[String(row.id)] = {
+            t: lastTouch(row),
+            html: safeContentHtml(row.content) || '<p>（这条笔记还没有正文）</p>'
+        };
+        saveContentCache(contentCache);
+        openNote(row);
     }
 
     updateUI();
     loadFontScale();
     applyFontScale();
     setView(pickInitialView(), true);
-    loadNotes().then(openLinkedNote);
+
+    var startId = pickInitialNote();
+    if (startId) {
+        openById(startId);     // 不等列表，先出内容
+        loadNotes();           // 列表在后台刷
+    } else {
+        loadNotes();
+    }
     </script>
 </body>
 </html>

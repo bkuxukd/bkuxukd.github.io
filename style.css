@@ -557,6 +557,9 @@ header nav li {
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
+.note-copy-all[hidden] {
+  display: none;
+}
 .note-copy-all:hover,
 .note-copy-all.ok {
   border-color: var(--pico-primary);

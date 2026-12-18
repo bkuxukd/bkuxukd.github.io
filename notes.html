@@ -347,6 +347,40 @@
         } catch (e) { return 'list'; }
     }
 
+    // ===== ?note=<id>：让每一篇都有自己的网址 =====
+    // 打开时写进地址栏，关掉时收回来；从别处点进来就直接弹出那一篇。
+
+    function pickInitialNote() {
+        try {
+            return new URLSearchParams(location.search).get('note') || '';
+        } catch (e) { return ''; }
+    }
+
+    function noteLink(note) {
+        try {
+            return location.origin + location.pathname + '?note=' + encodeURIComponent(String(note.id));
+        } catch (e) { return ''; }
+    }
+
+    // 只改 note 这一个参数，?tag= ?view= #hash 都留着
+    function setUrlNote(id) {
+        try {
+            var p = new URLSearchParams(location.search);
+            p.set('note', id);
+            history.replaceState(null, '', location.pathname + '?' + p.toString() + (location.hash || ''));
+        } catch (e) {}
+    }
+
+    function clearUrlNote() {
+        try {
+            var p = new URLSearchParams(location.search);
+            if (!p.has('note')) return;
+            p.delete('note');
+            var qs = p.toString();
+            history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + (location.hash || ''));
+        } catch (e) {}
+    }
+
     // ===== 视图切换：列表 / 标签 =====
     function setView(view, silent) {
         currentView = view === 'tags' ? 'tags' : 'list';
@@ -635,6 +669,7 @@
         var key = String(note.id);
         var stamp = lastTouch(note);   // 用最后改动时间当版本号
         openingId = key;
+        setUrlNote(key);               // 地址栏记下这一篇，方便收藏和转给别人
 
         var hit = contentCache[key];
         if (hit && hit.t === stamp) {
@@ -644,7 +679,9 @@
                 keyword: currentKw,
                 html: hit.html
             }, {
-                onOpen: function (body) { decorateCodeBlocks(body); }
+                onOpen: function (body) { decorateCodeBlocks(body); },
+                onClose: clearUrlNote,
+                linkUrl: noteLink(note)
             });
             return;
         }
@@ -655,7 +692,10 @@
             meta: noteMeta(note),
             keyword: currentKw,
             html: '<p class="note-loading">正在读取正文…</p>'
-        }, null);
+        }, {
+            onClose: clearUrlNote,
+            linkUrl: noteLink(note)
+        });
 
         supabase.from('notes').select('content').eq('id', note.id).single().then(function (res) {
             if (openingId !== key) return;   // 已经翻到别的笔记了，晚到的响应直接丢
@@ -1084,11 +1124,34 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
     });
 
+    // 从 ?note=<id> 进来时，等列表拉完再把那一篇弹出来
+    function openLinkedNote() {
+        var wanted = pickInitialNote();
+        if (!wanted) return;
+
+        var target = null;
+        for (var i = 0; i < allNotes.length; i++) {
+            if (String(allNotes[i].id) === wanted) { target = allNotes[i]; break; }
+        }
+
+        if (target) {
+            openNote(target);
+            return;
+        }
+
+        // 链接是旧的：删掉了，或者改成了私密
+        NoteModal.open({
+            title: '这篇笔记不在了',
+            meta: '',
+            html: '<p>链接里指向的笔记找不到，可能已经删除，或者改成了私密。</p>'
+        }, { onClose: clearUrlNote });
+    }
+
     updateUI();
     loadFontScale();
     applyFontScale();
     setView(pickInitialView(), true);
-    loadNotes();
+    loadNotes().then(openLinkedNote);
     </script>
 </body>
 </html>

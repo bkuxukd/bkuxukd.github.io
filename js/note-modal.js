@@ -16,6 +16,8 @@
     var rate = 1;
     var accent = 'en-US';
     var current = null;    // 当前打开的笔记，供复制全文用
+    var linkUrl = '';      // 这一篇的固定网址，空则不显示复制链接
+    var closeCb = null;    // 关闭后的回调，页面用它收回地址栏里的 ?note=
     var hits = [];         // 正文里被标出的关键词节点
     var hitIndex = -1;
 
@@ -28,6 +30,7 @@
         '  <h3 class="heat-modal-title" id="noteModalTitle" data-el="title"></h3>',
         '  <div class="note-modal-tools">',
         '    <button type="button" class="note-copy-all" data-el="copy" data-label="复制全文">复制全文</button>',
+        '    <button type="button" class="note-copy-all" data-el="link" data-label="复制链接" hidden>复制链接</button>',
         '    <div class="kw-nav" data-el="kwnav" hidden>',
         '      <span class="kw-count" data-el="kwcount"></span>',
         '      <button type="button" class="kw-next" data-el="kwnext">下一处</button>',
@@ -76,6 +79,7 @@
             close: root.querySelector('[data-el="close"]'),
             title: root.querySelector('[data-el="title"]'),
             copy: root.querySelector('[data-el="copy"]'),
+            link: root.querySelector('[data-el="link"]'),
             kwnav: root.querySelector('[data-el="kwnav"]'),
             kwcount: root.querySelector('[data-el="kwcount"]'),
             kwnext: root.querySelector('[data-el="kwnext"]'),
@@ -100,6 +104,7 @@
         });
 
         dom.copy.addEventListener('click', copyWhole);
+        dom.link.addEventListener('click', copyLink);
         dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
 
         dom.play.addEventListener('click', function () {
@@ -135,6 +140,14 @@
             .trim();
         var text = (current.title || '无标题') + '\n\n' + bodyText;
         copyText(text, dom.copy);
+    }
+
+    // ---------- 复制链接 ----------
+    // 只在页面给了 linkUrl 时才出现（Notes 页有固定网址，首页没有）
+
+    function copyLink() {
+        if (!linkUrl) return;
+        copyText(linkUrl, dom.link);
     }
 
     function copyText(text, btn) {
@@ -175,6 +188,9 @@
     function open(note, opts) {
         var d = ensureDom();
         current = note || {};
+        linkUrl = (opts && opts.linkUrl) || '';
+        closeCb = (opts && opts.onClose) || null;
+        d.link.hidden = !linkUrl;
 
         d.meta.textContent = current.meta || '';
         d.title.textContent = current.title || '无标题';
@@ -204,6 +220,7 @@
     }
 
     function close() {
+        if (!isOpen()) return;
         stop();
         if (dom) {
             dom.root.hidden = true;
@@ -211,6 +228,11 @@
             dom.body.innerHTML = '';
         }
         current = null;
+        linkUrl = '';
+        // 页面在这里把地址栏的 ?note= 去掉；先取出来再清，避免回调里又开一篇
+        var cb = closeCb;
+        closeCb = null;
+        if (typeof cb === 'function') cb();
     }
 
     function isOpen() {

@@ -844,6 +844,14 @@
       fill: var(--pico-muted-color);
       text-anchor: middle;
     }
+    /* 左边那列弦号：比品号略重一点，看题时先定位弦 */
+    .fb-svg .fb-str {
+      font-size: 8px;
+      font-weight: 600;
+      fill: var(--pico-muted-color);
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
     .fb-dot {
       fill: transparent;
       stroke: var(--pico-muted-border-color);
@@ -859,24 +867,27 @@
       fill: var(--iv-accent);
       stroke: var(--iv-accent);
     }
-    .fb-dot.is-target {
-      stroke: var(--iv-accent);
-      stroke-width: 2.2;
-      stroke-dasharray: 3 2.4;
-      fill: rgba(91, 63, 191, 0.16);
-      cursor: default;
+    /* 认音模式：整片格子压到只剩影子，一眼就能找到目标 */
+    .fb-svg.is-quiz .fb-dot {
+      opacity: 0.16;
     }
-    .fb-dot.is-target.is-on {
+    .fb-svg.is-quiz .fb-dot.is-target,
+    .fb-svg.is-quiz .fb-dot.is-ok {
+      opacity: 1;
+    }
+    /* 目标点：实心 + 一圈半透明粗描边当光晕 */
+    .fb-dot.is-target {
       fill: var(--iv-accent);
+      stroke: var(--iv-accent);
+      stroke-width: 7;
+      stroke-opacity: 0.2;
+      cursor: default;
     }
     .fb-dot.is-ok {
       fill: #3a9c46;
       stroke: #3a9c46;
-    }
-    .fb-dot.is-bad {
-      stroke: #d9534f;
-      stroke-width: 2.2;
-      fill: rgba(217, 83, 79, 0.18);
+      stroke-width: 7;
+      stroke-opacity: 0.2;
     }
     .fb-side {
       flex: 1 1 14rem;
@@ -1424,19 +1435,27 @@
             <div class="w-bar">
                 <button type="button" id="fbModeQuiz" class="w-btn is-playing">认音练习</button>
                 <button type="button" id="fbModeFind" class="w-btn">和弦识别</button>
+                <label class="w-field" id="fbRangeField">范围
+                    <select id="fbRange" aria-label="认音练习抽取的品格范围">
+                        <option value="5">1–5 品</option>
+                        <option value="7" selected>1–7 品</option>
+                        <option value="12">全把位</option>
+                    </select>
+                </label>
                 <span class="w-field" id="fbStatus"></span>
+                <button type="button" id="fbNext" class="w-btn" hidden>下一个</button>
                 <button type="button" id="fbClear" class="w-btn">清空</button>
             </div>
 
             <div class="fb-panel">
                 <div class="fb-wrap">
-                    <svg class="fb-svg" id="fbSvg" viewBox="0 0 319 172" role="img" aria-label="吉他指板"></svg>
+                    <svg class="fb-svg" id="fbSvg" viewBox="0 0 355 186" role="img" aria-label="吉他指板"></svg>
                 </div>
                 <div class="fb-side" id="fbSide"></div>
             </div>
 
             <p class="widget-hint">
-                认音练习：系统随机点一个位置（虚线圈），你在右边选音名；答对变绿，答错变红并把正确位置标出来，连续答对会累计。和弦识别：直接点指板上的位置，凑够三个音以上就算是什么和弦——同一个形状常有不止一个名字（C6 和 Am7 是同一组音），会一起列出来；多出来的音或者缺的音也会指出来。× 号位置在最左列，代表空弦。
+                左边数字是弦号（1 弦最细，画在最上面）。认音练习：随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。和弦识别：直接点指板上的位置，凑够三个音就能认出和弦，同一个形状常有不止一个名字（C6 和 Am7 是同一组音），会一起列出来；多出来的音或者缺的音也会指出来。最左那一列是空弦。
             </p>
         </section>
 
@@ -3527,15 +3546,20 @@
             var quizBtn = document.getElementById('fbModeQuiz');
             var findBtn = document.getElementById('fbModeFind');
             var clearBtn = document.getElementById('fbClear');
+            var nextBtn = document.getElementById('fbNext');
+            var rangeSel = document.getElementById('fbRange');
+            var rangeField = document.getElementById('fbRangeField');
 
-            var NFRET = 12;
-            var X0 = 32;
+            var NFRET = 12;        // 指板画到 12 品
+            var SX = 13;           // 左边弦号那一列的宽度
+            var X0 = 32 + SX;      // 一品左边界
             var DX = 24;
             var Y0 = 22;
             var DY = 28;
-            var OPEN_X = 12;
+            var OPEN_X = 12 + SX;  // 空弦那一列的中心
 
             var mode = 'quiz';
+            var maxFret = 7;       // 出题最多到几品，由“范围”决定
             var picked = {};
             var target = null;
             var last = null;
@@ -3561,6 +3585,11 @@
                     parts.push('<line class="fb-line" x1="' + OPEN_X + '" y1="' + cyOf(s) +
                         '" x2="' + rightEdge + '" y2="' + cyOf(s) + '" />');
                 }
+                // 左边一列弦号：s = 0 是一弦（最细），画在最上面
+                for (s = 0; s < 6; s++) {
+                    parts.push('<text class="fb-str" x="' + (SX / 2 + 1) + '" y="' + cyOf(s) +
+                        '">' + (s + 1) + '</text>');
+                }
                 for (f = 1; f <= NFRET; f++) {
                     parts.push('<text class="fb-num" x="' + (X0 + (f - 0.5) * DX) +
                         '" y="' + (bottom + 14) + '">' + f + '</text>');
@@ -3584,8 +3613,8 @@
                     var f = parseInt(d.getAttribute('data-f'), 10);
                     d.classList.toggle('is-on', !!picked[s + '-' + f]);
                     d.classList.toggle('is-target', !!(target && target.s === s && target.f === f));
-                    d.classList.toggle('is-ok', !!(last && last.ok && last.s === s && last.f === f));
-                    d.classList.toggle('is-bad', !!(last && !last.ok && last.s === s && last.f === f));
+                    // 一揭晓就变绿：那个位置本来就是正确答案，标红反而误导
+                    d.classList.toggle('is-ok', !!(last && last.s === s && last.f === f));
                 });
             }
 
@@ -3670,10 +3699,11 @@
             function newQuestion() {
                 target = {
                     s: Math.floor(Math.random() * 6),
-                    f: 1 + Math.floor(Math.random() * NFRET)
+                    f: 1 + Math.floor(Math.random() * maxFret)
                 };
                 last = null;
                 locked = false;
+                nextBtn.hidden = true;
                 statusEl.textContent = '';
                 renderSide();
                 paintDots();
@@ -3684,6 +3714,8 @@
                 locked = true;
                 var want = pcAt(target.s, target.f);
                 var ok = (pc === want);
+                var where = (target.s + 1) + ' 弦 ' + target.f + ' 品';
+                var name = CHORD.ROOT_NAMES[want];
 
                 total++;
                 if (ok) { right++; streak++; } else { streak = 0; }
@@ -3691,11 +3723,20 @@
 
                 btn.classList.add(ok ? 'is-right' : 'is-wrong');
                 paintDots();
-                statusEl.textContent = ok
-                    ? '答对了 · ' + CHORD.ROOT_NAMES[want]
-                    : '这是 ' + CHORD.ROOT_NAMES[want] + '，再来一个';
 
-                setTimeout(newQuestion, ok ? 560 : 1400);
+                // 统计只重写这一行，不重建整块，免得把刚标红的按钮抹掉
+                var stat = side.querySelector('.fb-stat');
+                if (stat) {
+                    stat.innerHTML = '连对 <b>' + streak + '</b> 个 · 累计答对 <b>' + right + '/' + total + '</b>';
+                }
+
+                if (ok) {
+                    statusEl.textContent = where + ' = ' + name;
+                    setTimeout(newQuestion, 620);       // 对了就往下走，别拖节奏
+                } else {
+                    statusEl.textContent = '答错：' + where + ' = ' + name;
+                    nextBtn.hidden = false;             // 停在原位，等你自己确认
+                }
             }
 
             function setMode(m) {
@@ -3703,6 +3744,9 @@
                 quizBtn.classList.toggle('is-playing', m === 'quiz');
                 findBtn.classList.toggle('is-playing', m === 'find');
                 clearBtn.hidden = (m === 'quiz');
+                rangeField.hidden = (m !== 'quiz');   // 抽题范围只对认音练习有意义
+                nextBtn.hidden = true;
+                svg.classList.toggle('is-quiz', m === 'quiz');
                 picked = {};
                 target = null;
                 last = null;
@@ -3738,6 +3782,17 @@
                 renderSide();
             });
 
+            // 答错时停着不走，靠这个按钮往下翻
+            nextBtn.addEventListener('click', function () {
+                if (mode === 'quiz' && locked) newQuestion();
+            });
+
+            rangeSel.addEventListener('change', function () {
+                maxFret = parseInt(rangeSel.value, 10) || 7;
+                if (mode === 'quiz') newQuestion();
+            });
+
+            maxFret = parseInt(rangeSel.value, 10) || 7;
             buildBoard();
             setMode('quiz');
         })();

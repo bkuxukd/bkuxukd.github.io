@@ -215,6 +215,7 @@
             <div id="atEmpty" class="at-empty">
                 <div class="big">把 .gp5 / .gpx / .gp 文件拖到这里</div>
                 <div class="small">也认 Guitar Pro 3–8、MusicXML、Capella。<br>选好文件就开始排版，不用上传到任何服务器。</div>
+                <div id="atBoot" class="small" style="opacity:.75">正在加载谱面引擎…</div>
             </div>
             <div id="atHost"></div>
         </div>
@@ -245,6 +246,17 @@
         var api = null;
         var score = null;
         var playing = false;
+
+        // 引擎没到位之前，先别让人对着白屏干等
+        var bootTip = document.getElementById('atBoot');
+        (function (tip) {
+            if (!tip) return;
+            setTimeout(function () {
+                if (tip.parentNode) {
+                    tip.textContent = '引擎还没下载完。这块约 1.2 MB，网慢的时候第一次要等一会儿；进过一次之后就快了。';
+                }
+            }, 18000);
+        })(bootTip);
 
         // 手机上五线谱太挤，只给六线谱；宽屏两行都给
         function narrow() { return window.innerWidth < 760; }
@@ -286,7 +298,11 @@
         }
 
         function boot() {
-            if (api) return;
+            if (api) return true;
+            if (typeof alphaTab === 'undefined') {
+                status('谱面引擎还在下载，稍等一下再点。', true);
+                return false;
+            }
             api = new alphaTab.AlphaTabApi(host, settings());
             api.isLooping = loopChk.checked;
             api.playbackSpeed = +speedSel.value || 1;
@@ -307,7 +323,13 @@
             });
 
             api.error.on(function (e) {
-                status('打不开这个文件：' + (e && e.message ? e.message : e), true);
+                var m = (e && e.message) ? e.message : String(e);
+                if (/No compatible importer/i.test(m)) {
+                    m = '这不是 Guitar Pro / MusicXML / Capella 谱，或者文件已经坏了。';
+                } else if (/Unexpected end of/i.test(m) || /corrupt/i.test(m)) {
+                    m = '文件像是没下完整，重新下一份再试。';
+                }
+                status('打不开：' + m, true);
             });
 
             api.renderFinished.on(function () {
@@ -315,6 +337,10 @@
             });
 
             api.playerReady.on(function () { /* 音色库就绪，播放时会自动加载 */ });
+
+            if (bootTip && bootTip.parentNode) bootTip.parentNode.removeChild(bootTip);
+            bootTip = null;
+            return true;
         }
 
         function fillTracks(s) {
@@ -330,7 +356,7 @@
         }
 
         function loadArray(buf, name) {
-            boot();
+            if (!boot()) return;
             status('正在解析 ' + name + '…');
             try {
                 api.load(new Uint8Array(buf));
@@ -364,7 +390,7 @@
         });
 
         sampleBtn.addEventListener('click', function () {
-            boot();
+            if (!boot()) return;
             status('正在排版示例…');
             api.tex(SAMPLE);
         });

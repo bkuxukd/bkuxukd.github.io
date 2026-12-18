@@ -389,6 +389,10 @@
             item.latest = item.latest.slice(0, 3);
         });
         list.sort(function (a, b) {
+            // 最近有更新的标签排在前面，其次按条数、再按名称
+            var ta = new Date((a.latest[0] && a.latest[0].created_at) || 0).getTime() || 0;
+            var tb = new Date((b.latest[0] && b.latest[0].created_at) || 0).getTime() || 0;
+            if (tb !== ta) return tb - ta;
             if (b.count !== a.count) return b.count - a.count;
             return a.tag.localeCompare(b.tag, 'zh-Hans-CN');
         });
@@ -427,9 +431,9 @@
         var totalTagged = allNotes.filter(function (n) { return normalizeTags(n.tags).length; }).length;
         tagSummary.textContent = '共 ' + list.length + ' 个标签 · ' + totalTagged + ' 条笔记打过标签';
 
-        list.forEach(function (item, idx) {
+        list.forEach(function (item) {
             var a = document.createElement('a');
-            a.className = 'tag-card' + (idx < 3 ? ' is-top' : '');
+            a.className = 'tag-card';
             a.href = 'notes.html?tag=' + encodeURIComponent(item.tag);
 
             var head = document.createElement('div');
@@ -447,21 +451,10 @@
 
             a.appendChild(head);
 
-            var latest = document.createElement('div');
-            latest.className = 'tag-card-latest';
-            item.latest.forEach(function (n) {
-                var row = document.createElement('span');
-                row.className = 'tag-card-note';
-                row.textContent = n.title || '(无标题)';
-                latest.appendChild(row);
-            });
-            a.appendChild(latest);
-
-            var foot = document.createElement('span');
-            foot.className = 'tag-card-foot';
-            foot.textContent = '最后更新 ' + formatDate(item.latest[0] && item.latest[0].created_at) +
-                ' · 分类 ' + categoryLabel(item.latest[0] && item.latest[0].category);
-            a.appendChild(foot);
+            var date = document.createElement('span');
+            date.className = 'tag-card-date';
+            date.textContent = formatDate(item.latest[0] && item.latest[0].created_at);
+            a.appendChild(date);
 
             a.addEventListener('click', function (e) {
                 e.preventDefault();

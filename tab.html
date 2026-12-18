@@ -1078,6 +1078,31 @@
             return !!AUTH.token && (Date.now() / 1000) < (AUTH.exp - 30);
         }
 
+        // 带超时的 fetch：Supabase 第一个请求要建 TLS 连接，可能十几秒
+        // 不设上限会一直卡在「登录中…」，让人以为坏了
+        function fetchT(url, opts, ms) {
+            var limit = ms || 30000;
+            var o = {};
+            for (var k in (opts || {})) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+            var ctl = null;
+            var timer = 0;
+            if (typeof AbortController !== 'undefined') {
+                ctl = new AbortController();
+                o.signal = ctl.signal;
+                timer = setTimeout(function () { ctl.abort(); }, limit);
+            }
+            return fetch(url, o).then(function (r) {
+                clearTimeout(timer);
+                return r;
+            }, function (e) {
+                clearTimeout(timer);
+                if (e && e.name === 'AbortError') {
+                    throw new Error('等了 ' + Math.round(limit / 1000) + ' 秒没连上，再点一次多半就通了');
+                }
+                throw new Error('连不上服务器，先看看网络');
+            });
+        }
+
         function applyToken(body) {
             AUTH.token = body.access_token || '';
             AUTH.refresh = body.refresh_token || AUTH.refresh;
@@ -1088,7 +1113,7 @@
 
         function refreshToken() {
             if (!AUTH.refresh) return Promise.reject(new Error('登录已过期，请重新登录'));
-            return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
+            return fetchT(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
                 method: 'POST',
                 headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ refresh_token: AUTH.refresh })
@@ -1118,11 +1143,11 @@
             if (opts.body != null) headers['Content-Type'] = 'application/json';
             if (opts.prefer) headers['Prefer'] = opts.prefer;
 
-            return fetch(SUPABASE_URL + '/rest/v1/' + path, {
+            return fetchT(SUPABASE_URL + '/rest/v1/' + path, {
                 method: opts.method || 'GET',
                 headers: headers,
                 body: opts.body != null ? JSON.stringify(opts.body) : undefined
-            }).then(function (r) {
+            }, 30000).then(function (r) {
                 return r.text().then(function (txt) {
                     var body = null;
                     if (txt) {
@@ -1184,13 +1209,19 @@
             var q = 'tabs?select=id,title,bpm,res,is_public,updated_at&order=updated_at.desc&limit=50';
             if (!loggedIn()) q += '&is_public=eq.true';
 
+            // 第一个请求要建到 Supabase 的连接，慢起来二十秒，先把话说清楚
+            if (!listEl.querySelector('.tab-item')) {
+                listEl.innerHTML = '<p class="tab-empty">正在连服务器…第一次要十几秒，之后就好了。</p>';
+            }
+
             return api(q).then(function (items) {
                 renderList(Array.isArray(items) ? items : []);
             }).catch(function (err) {
                 if (isMissingTable(err)) {
                     listEl.innerHTML = '<p class="tab-empty">谱库表还没建。先去 Supabase 的 SQL Editor 跑一次建表语句，回来刷新。</p>';
                 } else {
-                    listEl.innerHTML = '<p class="tab-empty">谱库读取失败：' + esc(String(err && err.message || '网络不通')) + '</p>';
+                    listEl.innerHTML = '<p class="tab-empty">谱库读取失败：' + esc(String(err && err.message || '网络不通')) +
+                        ' <button type="button" data-act="reload" class="outline" style="padding:.15rem .6rem;font-size:.75rem;">重试</button></p>';
                 }
             });
         }
@@ -1203,12 +1234,12 @@
                 return;
             }
             doLoginBtn.setAttribute('aria-busy', 'true');
-            setMsg('登录中…');
-            fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+            setMsg('正在连服务器…第一次可能要十几秒');
+            fetchT(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
                 method: 'POST',
                 headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: email, password: pass })
-            }).then(function (r) {
+            }, 30000).then(function (r) {
                 return r.text().then(function (txt) {
                     var body = {};
                     try { body = txt ? JSON.parse(txt) : {}; } catch (e) { body = {}; }
@@ -1432,12 +1463,14 @@
         listEl.addEventListener('click', function (e) {
             var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
             if (!btn) return;
+            var act = btn.getAttribute('data-act');
+            if (act === 'reload') { loadList(); return; }
             var item = btn.closest('.tab-item');
             if (!item) return;
             var id = item.getAttribute('data-id');
             if (!id) return;
-            if (btn.getAttribute('data-act') === 'open') openTab(id);
-            else if (btn.getAttribute('data-act') === 'del') removeTab(id);
+            if (act === 'open') openTab(id);
+            else if (act === 'del') removeTab(id);
         });
 
         // ===================================================================
@@ -1475,6 +1508,12 @@
         // ===================================================================
         // 启动
         // ===================================================================
+        // 页面空闲下来先跟服务器握个手：第一个请求要建连接，二十来秒
+        // 提前打掉，等真点登录时就走热连接，一秒内就回来了
+        setTimeout(function () {
+            fetch(SUPABASE_URL + '/auth/v1/health', { headers: { apikey: SUPABASE_ANON_KEY } }).catch(function () { });
+        }, 0);
+
         loadAuth();
         paintTheme();
         syncAuthUI();

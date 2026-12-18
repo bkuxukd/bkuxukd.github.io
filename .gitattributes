@@ -1,6 +1,10 @@
 # 统一换行符：仓库内文本一律 LF，Windows 上也不再因为 CRLF 产生假改动
 * text=auto eol=lf
 
+# Windows 批处理必须保持 CRLF，双击才能正常跑
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # 二进制资源不做换行转换
 *.png binary
 *.jpg binary

@@ -610,6 +610,7 @@
             NoteModal.open({
                 title: note.title || '无标题',
                 meta: noteMeta(note),
+                keyword: currentKw,
                 html: contentCache[key]
             }, {
                 onOpen: function (body) { decorateCodeBlocks(body); }
@@ -621,6 +622,7 @@
         NoteModal.open({
             title: note.title || '无标题',
             meta: noteMeta(note),
+            keyword: currentKw,
             html: '<p class="note-loading">正在读取正文…</p>'
         }, null);
 

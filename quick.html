@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Quick · bxd.info</title>
+    <link rel="stylesheet" href="pico.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script>
+    (function () {
+        var saved = localStorage.getItem('theme');
+        var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+    })();
+    </script>
+    <style>
+    /* 这一页只给手机用，样式就近放，不往 style.css 里加 */
+    body.quick-page { padding-bottom: 2rem; }
+    .quick-lead { color: var(--pico-muted-color); font-size: 0.84rem; }
+    .quick-card {
+        border: 1px solid var(--pico-muted-border-color);
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    .quick-card label { font-size: 0.8rem; }
+    #qBody {
+        min-height: 42vh;
+        resize: vertical;
+        font-size: 1rem;
+        line-height: 1.7;
+    }
+    .quick-row {
+        display: flex;
+        gap: 0.6rem;
+    }
+    .quick-row > * {
+        flex: 1 1 0;
+        min-width: 0;
+        margin-bottom: 0.85rem;
+    }
+    .quick-save {
+        width: 100%;
+        margin-bottom: 0.6rem;
+    }
+    .quick-status {
+        margin: 0;
+        min-height: 1.4em;
+        font-size: 0.78rem;
+        color: var(--pico-muted-color);
+        transition: color 0.2s ease;
+    }
+    .quick-status.ok { color: var(--pico-primary); }
+    .quick-status.err { color: #e05555; }
+    @media (max-width: 480px) {
+        .quick-row { flex-direction: column; gap: 0; }
+        .quick-row > * { margin-bottom: 0.85rem; }
+        /* 手机上正文别占满整屏，露出下面的分类和保存 */
+        #qBody { min-height: 32vh; }
+    }
+    </style>
+</head>
+<body class="container quick-page">
+
+    <header>
+        <nav>
+            <ul>
+                <li>
+                    <img id="siteLogo" class="brand-logo" alt="bxd.info">
+                </li>
+            </ul>
+            <ul>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="notes.html">Notes</a></li>
+                <li>
+                    <span id="themeBtn" tabindex="0" aria-label="切换明暗主题">
+                        <span id="themeIcon"></span>
+                    </span>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main>
+        <section>
+            <hgroup>
+                <h2>Quick</h2>
+                <p class="quick-lead">随手记一条。标题可以不填，会自动取正文开头。</p>
+            </hgroup>
+        </section>
+
+        <!-- 未登录 -->
+        <section id="authArea" class="quick-card" hidden>
+            <form id="loginForm">
+                <label for="quickEmail">邮箱
+                    <input type="email" id="quickEmail" autocomplete="username" required>
+                </label>
+                <label for="quickPwd">密码
+                    <input type="password" id="quickPwd" autocomplete="current-password" required>
+                </label>
+                <button type="submit" id="quickLoginBtn">登录</button>
+            </form>
+            <p class="quick-status" id="loginStatus"></p>
+        </section>
+
+        <!-- 已登录：录入 -->
+        <section id="composeArea" class="quick-card" hidden>
+            <label for="qTitle">标题
+                <input type="text" id="qTitle" placeholder="可不填" autocomplete="off">
+            </label>
+
+            <label for="qBody">正文</label>
+            <textarea id="qBody" placeholder="想到什么写什么，换行会保留"></textarea>
+
+            <div class="quick-row">
+                <label for="qCat">分类
+                    <select id="qCat">
+                        <option value="general" selected>通识</option>
+                        <option value="music">音乐</option>
+                        <option value="language">语言</option>
+                        <option value="tools">工具</option>
+                        <option value="links">网址</option>
+                    </select>
+                </label>
+                <label for="qTags">标签
+                    <input type="text" id="qTags" placeholder="空格分隔" autocomplete="off">
+                </label>
+            </div>
+
+            <label>
+                <input type="checkbox" id="qPublic" checked>
+                公开（不勾就是私密，自己在后台能看到）
+            </label>
+
+            <button type="button" id="qSave" class="quick-save">保存</button>
+            <p class="quick-status" id="qStatus" role="status" aria-live="polite"></p>
+        </section>
+    </main>
+
+    <footer>
+        <small>© 2026 bxd.info</small>
+    </footer>
+
+    <script src="assets/vendor/supabase.js"></script>
+    <script>
+    var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
+    var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
+    var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    var authArea = document.getElementById('authArea');
+    var composeArea = document.getElementById('composeArea');
+    var loginForm = document.getElementById('loginForm');
+    var loginStatus = document.getElementById('loginStatus');
+    var qTitle = document.getElementById('qTitle');
+    var qBody = document.getElementById('qBody');
+    var qCat = document.getElementById('qCat');
+    var qTags = document.getElementById('qTags');
+    var qPublic = document.getElementById('qPublic');
+    var qSave = document.getElementById('qSave');
+    var qStatus = document.getElementById('qStatus');
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    // 纯文本 → 段落 HTML：后台 Quill 打开时换行不会糊成一段
+    function plainToHtml(s) {
+        return String(s || '').split(/\r?\n/).map(function (line) {
+            return line ? '<p>' + escapeHtml(line) + '</p>' : '<p><br></p>';
+        }).join('');
+    }
+
+    // 标签归一：与后台、前台保持一致
+    function normalizeTags(v) {
+        var arr = String(v || '').split(/[,，、;；\s]+/);
+        var out = [], seen = {};
+        arr.forEach(function (t) {
+            t = String(t || '').trim().toLowerCase().replace(/^#+/, '');
+            if (!t) return;
+            if (t.length > 24) t = t.slice(0, 24);
+            if (seen[t]) return;
+            seen[t] = 1;
+            out.push(t);
+        });
+        return out.slice(0, 8);
+    }
+
+    function setStatus(el, msg, kind) {
+        el.textContent = msg || '';
+        el.className = 'quick-status' + (kind ? ' ' + kind : '');
+    }
+
+    // ===== 登录态 =====
+    function showLogin() {
+        authArea.hidden = false;
+        composeArea.hidden = true;
+    }
+
+    function showCompose() {
+        authArea.hidden = true;
+        composeArea.hidden = false;
+        qTitle.focus();
+    }
+
+    supabase.auth.getSession().then(function (res) {
+        var session = res && res.data && res.data.session;
+        if (session) showCompose(); else showLogin();
+    }).catch(function () {
+        showLogin();
+    });
+
+    loginForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = document.getElementById('quickEmail').value.trim();
+        var pwd = document.getElementById('quickPwd').value;
+        if (!email || !pwd) return;
+
+        document.getElementById('quickLoginBtn').disabled = true;
+        setStatus(loginStatus, '登录中…');
+        supabase.auth.signInWithPassword({ email: email, password: pwd }).then(function (res) {
+            document.getElementById('quickLoginBtn').disabled = false;
+            if (res.error) {
+                setStatus(loginStatus, '登录失败：' + res.error.message, 'err');
+                return;
+            }
+            setStatus(loginStatus, '');
+            document.getElementById('quickPwd').value = '';
+            showCompose();
+        }, function (err) {
+            document.getElementById('quickLoginBtn').disabled = false;
+            setStatus(loginStatus, '登录失败：' + ((err && err.message) || '网络错误'), 'err');
+        });
+    });
+
+    // ===== 保存 =====
+    var saving = false;
+
+    function saveNote() {
+        if (saving) return;
+
+        var body = qBody.value.replace(/\s+$/, '');
+        var title = qTitle.value.trim();
+
+        if (!title && !body) {
+            setStatus(qStatus, '空白的，写点什么再存。', 'err');
+            qTitle.focus();
+            return;
+        }
+        if (!title) {
+            // 没填标题就取正文第一行开头
+            var first = body.split(/\r?\n/)[0].trim() || '随手记';
+            title = first.length > 30 ? first.slice(0, 30) : first;
+        }
+
+        var payload = {
+            title: title,
+            content: plainToHtml(body),
+            category: qCat.value || 'general',
+            tags: normalizeTags(qTags.value),
+            is_public: qPublic.checked
+        };
+
+        saving = true;
+        qSave.disabled = true;
+        qSave.textContent = '保存中…';
+
+        supabase.from('notes').insert([payload]).then(function (res) {
+            saving = false;
+            qSave.disabled = false;
+            qSave.textContent = '保存';
+
+            if (res.error) {
+                var msg = res.error.message || '未知错误';
+                if (/401|JWT|row-level/i.test(msg)) {
+                    setStatus(qStatus, '登录已过期，重新登录一下。', 'err');
+                    showLogin();
+                    return;
+                }
+                setStatus(qStatus, '保存失败：' + msg, 'err');
+                return;
+            }
+
+            var d = new Date();
+            var hh = d.getHours() < 10 ? '0' + d.getHours() : d.getHours();
+            var mm = d.getMinutes() < 10 ? '0' + d.getMinutes() : d.getMinutes();
+            setStatus(qStatus, '已保存「' + title + '」 · ' + hh + ':' + mm, 'ok');
+
+            qTitle.value = '';
+            qBody.value = '';
+            qBody.style.height = '';
+            qTags.value = '';
+            qTitle.focus();
+        }, function (err) {
+            saving = false;
+            qSave.disabled = false;
+            qSave.textContent = '保存';
+            setStatus(qStatus, '保存失败：' + ((err && err.message) || '网络错误'), 'err');
+        });
+    }
+
+    qSave.addEventListener('click', saveNote);
+
+    // 手机上回车换行，保存用 Ctrl/Cmd+Enter
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            if (!composeArea.hidden) saveNote();
+        }
+    });
+
+    // 正文随内容长高，手机上少滚一点
+    qBody.addEventListener('input', function () {
+        qBody.style.height = 'auto';
+        qBody.style.height = Math.min(qBody.scrollHeight + 2, 620) + 'px';
+    });
+
+    // ===== 主题与 Logo（与全站一致） =====
+    var btn = document.getElementById('themeBtn');
+    var icon = document.getElementById('themeIcon');
+    var logo = document.getElementById('siteLogo');
+    var html = document.documentElement;
+    var moonSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    var sunSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+
+    function currentTheme() {
+        return html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function updateUI() {
+        var dark = currentTheme() === 'dark';
+        icon.innerHTML = dark ? sunSVG : moonSVG;
+        logo.src = dark ? 'assets/logo-dark.png' : 'assets/logo-light.png';
+    }
+
+    btn.addEventListener('click', function () {
+        var next = currentTheme() === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+        updateUI();
+    });
+    btn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); btn.click(); }
+    });
+
+    updateUI();
+    </script>
+</body>
+</html>

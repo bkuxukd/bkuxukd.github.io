@@ -76,6 +76,8 @@
                 </div>
             </div>
 
+            <p id="backupHint" class="backup-hint" hidden></p>
+
             <div class="admin-bar">
                 <h3>全部笔记 <span id="adminCount" class="count-badge">0</span></h3>
                 <div class="admin-tools">
@@ -122,6 +124,7 @@
                 <div class="field-hint">
                     <span>不填也行；标签用来跨分类聚合，可在 Tags 页看热词</span>
                 </div>
+                <div id="tagSuggest" class="tag-suggest" aria-label="已有标签，点一下加进输入框"></div>
 
                 <label>内容</label>
                 <div class="editor-shell">
@@ -248,6 +251,8 @@
     var exportJsonBtn = document.getElementById('exportJsonBtn');
     var exportMdBtn = document.getElementById('exportMdBtn');
     var exportZipBtn = document.getElementById('exportZipBtn');
+    var backupHint = document.getElementById('backupHint');
+    var tagSuggest = document.getElementById('tagSuggest');
     var closeExportBtn = document.getElementById('closeExportBtn');
     var exportCloseBtn = document.getElementById('exportCloseBtn');
 
@@ -264,6 +269,38 @@
     // ===== 后台分页：每页几条（改这里即可） =====
     var ADMIN_PAGE_SIZE = 10;
     var currentAdminPage = 1;
+
+    // 已有标签做成可点的小块：点一下追加到输入框，免得同一个概念写出两个词
+    function renderTagSuggest() {
+        if (!tagSuggest) return;
+        var counts = {};
+        (allNotes || []).forEach(function (n) {
+            normalizeTags(n.tags).forEach(function (t) {
+                counts[t] = (counts[t] || 0) + 1;
+            });
+        });
+        var list = Object.keys(counts).sort(function (a, b) {
+            if (counts[b] !== counts[a]) return counts[b] - counts[a];
+            return a.localeCompare(b, 'zh-Hans-CN');
+        });
+
+        tagSuggest.innerHTML = '';
+        if (!list.length) return;
+
+        list.forEach(function (t) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = '#' + t;
+            b.addEventListener('click', function () {
+                var cur = normalizeTags(noteTags.value);
+                if (cur.indexOf(t) !== -1) return;
+                cur.push(t);
+                noteTags.value = cur.join(' ');
+                noteTags.focus();
+            });
+            tagSuggest.appendChild(b);
+        });
+    }
 
     function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, function (c) {
@@ -503,6 +540,7 @@
     async function showAdmin() {
         authArea.style.display = 'none';
         adminPanel.style.display = 'block';
+        renderBackupHint();
         await loadAdminNotes();
         if (!draftRestored) {
             draftRestored = true;
@@ -970,6 +1008,7 @@
         }
         allNotes = data || [];
         renderAdminNotes();
+        renderTagSuggest();
     }
 
     adminFilter.addEventListener('change', function () {
@@ -1005,6 +1044,34 @@
     function dateStamp() {
         var d = new Date();
         return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
+    // ===== 备份提醒：导出时间只记在本机，不上传 =====
+    var EXPORT_KEY = 'bxd.lastExport';
+
+    function markExported() {
+        try { localStorage.setItem(EXPORT_KEY, String(Date.now())); } catch (e) { }
+        renderBackupHint();
+    }
+
+    function renderBackupHint() {
+        if (!backupHint) return;
+        var last = 0;
+        try { last = parseInt(localStorage.getItem(EXPORT_KEY) || '0', 10) || 0; } catch (e) { last = 0; }
+
+        if (!last) {
+            backupHint.textContent = '还没导出过备份，建议先存一份整包。';
+            backupHint.className = 'backup-hint warn';
+            backupHint.hidden = false;
+            return;
+        }
+
+        var days = Math.floor((Date.now() - last) / 86400000);
+        backupHint.textContent = days <= 0
+            ? '上次导出：今天'
+            : '上次导出：' + days + ' 天前' + (days >= 30 ? '，该再存一份了' : '');
+        backupHint.className = 'backup-hint' + (days >= 30 ? ' warn' : '');
+        backupHint.hidden = false;
     }
 
     function downloadText(filename, text, mime) {
@@ -1347,12 +1414,14 @@
             if (kind === 'json') {
                 downloadText('bxd-notes-' + stamp + '.json', JSON.stringify(payload, null, 2), 'application/json');
                 toast('已导出 ' + notes.length + ' 条为 JSON', 'ok');
+                markExported();
                 return;
             }
 
             if (kind === 'md') {
                 downloadText('bxd-notes-' + stamp + '.md', buildMarkdown(notes), 'text/markdown');
                 toast('已导出 ' + notes.length + ' 条为 Markdown', 'ok');
+                markExported();
                 return;
             }
 
@@ -1377,6 +1446,7 @@
 
             downloadBlob('bxd-notes-' + stamp + '.zip', zipStore(files));
             toast('已打包 ' + notes.length + ' 条，共 ' + files.length + ' 个文件', 'ok');
+            markExported();
         } catch (err) {
             toast('导出失败：' + ((err && err.message) || '未知错误'), 'err');
         } finally {

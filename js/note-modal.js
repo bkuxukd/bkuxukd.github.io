@@ -16,6 +16,8 @@
     var rate = 1;
     var accent = 'en-US';
     var current = null;    // 当前打开的笔记，供复制全文用
+    var hits = [];         // 正文里被标出的关键词节点
+    var hitIndex = -1;
 
     var TEMPLATE = [
         '<div class="heat-modal-card" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">',
@@ -26,6 +28,10 @@
         '  <h3 class="heat-modal-title" id="noteModalTitle" data-el="title"></h3>',
         '  <div class="note-modal-tools">',
         '    <button type="button" class="note-copy-all" data-el="copy" data-label="复制全文">复制全文</button>',
+        '    <div class="kw-nav" data-el="kwnav" hidden>',
+        '      <span class="kw-count" data-el="kwcount"></span>',
+        '      <button type="button" class="kw-next" data-el="kwnext">下一处</button>',
+        '    </div>',
         '    <div class="tts-bar" data-el="bar" hidden>',
         '      <button type="button" class="tts-play" data-el="play" aria-pressed="false">▶ 朗读</button>',
         '      <label class="tts-opt"><span>语速</span>',
@@ -70,6 +76,9 @@
             close: root.querySelector('[data-el="close"]'),
             title: root.querySelector('[data-el="title"]'),
             copy: root.querySelector('[data-el="copy"]'),
+            kwnav: root.querySelector('[data-el="kwnav"]'),
+            kwcount: root.querySelector('[data-el="kwcount"]'),
+            kwnext: root.querySelector('[data-el="kwnext"]'),
             bar: root.querySelector('[data-el="bar"]'),
             play: root.querySelector('[data-el="play"]'),
             rate: root.querySelector('[data-el="rate"]'),
@@ -91,6 +100,7 @@
         });
 
         dom.copy.addEventListener('click', copyWhole);
+        dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
 
         dom.play.addEventListener('click', function () {
             if (!canSpeak()) return;
@@ -205,6 +215,89 @@
 
     function isOpen() {
         return !!(dom && !dom.root.hidden);
+    }
+
+    // ---------- 关键词高亮 ----------
+    // 从搜索点进来时把命中的词标出来，打开就跳到第一处。
+    // 必须在分句之后做：先高亮会把句子切断，朗读会跟着断。
+
+    function escapeReg(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function clearMarks() {
+        var old = dom.body.querySelectorAll('mark.kw-hit');
+        Array.prototype.forEach.call(old, function (m) {
+            var parent = m.parentNode;
+            if (!parent) return;
+            parent.replaceChild(document.createTextNode(m.textContent), m);
+            parent.normalize();
+        });
+    }
+
+    function renderHighlight() {
+        if (!dom || !dom.body) return;
+        clearMarks();
+        hits = [];
+        hitIndex = -1;
+
+        var kw = (current && current.keyword) || '';
+        if (!kw) {
+            if (dom.kwnav) dom.kwnav.hidden = true;
+            return;
+        }
+
+        var re = new RegExp(escapeReg(kw), 'gi');
+        var walker = document.createTreeWalker(dom.body, NodeFilter.SHOW_TEXT, null, false);
+        var nodes = [];
+        var n;
+        while ((n = walker.nextNode())) nodes.push(n);
+
+        nodes.forEach(function (node) {
+            var text = node.nodeValue;
+            if (!text) return;
+            re.lastIndex = 0;
+            if (!re.test(text)) return;
+
+            var frag = document.createDocumentFragment();
+            var last = 0;
+            var m;
+            re.lastIndex = 0;
+            while ((m = re.exec(text)) !== null) {
+                if (!m[0]) { re.lastIndex++; continue; }
+                if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+                var mk = document.createElement('mark');
+                mk.className = 'kw-hit';
+                mk.textContent = m[0];
+                frag.appendChild(mk);
+                last = m.index + m[0].length;
+            }
+            if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+            if (node.parentNode) node.parentNode.replaceChild(frag, node);
+        });
+
+        hits = Array.prototype.slice.call(dom.body.querySelectorAll('mark.kw-hit'));
+        if (!hits.length) {
+            if (dom.kwnav) dom.kwnav.hidden = true;
+            return;
+        }
+
+        dom.kwnav.hidden = false;
+        scrollToHit(0);
+    }
+
+    function scrollToHit(i) {
+        if (!hits.length) return;
+        hitIndex = ((i % hits.length) + hits.length) % hits.length;
+        Array.prototype.forEach.call(hits, function (el) { el.classList.remove('kw-cur'); });
+        var el = hits[hitIndex];
+        el.classList.add('kw-cur');
+        dom.kwcount.textContent = (hitIndex + 1) + ' / ' + hits.length;
+        try {
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        } catch (e) {
+            el.scrollIntoView();
+        }
     }
 
     // ---------- 朗读 ----------
@@ -426,18 +519,18 @@
         return 0;
     }
 
-    // 换一篇笔记时重新分句，有可读句子才显示朗读条
+    // 换一篇笔记时重新分句，有可读句子才显示朗读条；分完再标高亮
     function prepare() {
         if (!dom || !dom.bar) return;
         stop();
         items = [];
-        if (!canSpeak() || !dom.body) {
-            dom.bar.hidden = true;
-            return;
+        var spoken = 0;
+        if (canSpeak() && dom.body) {
+            spoken = wrapSentences(dom.body);
         }
-        var n = wrapSentences(dom.body);
-        dom.bar.hidden = n === 0;
+        dom.bar.hidden = spoken === 0;
         syncBtn();
+        renderHighlight();
     }
 
     window.NoteModal = {

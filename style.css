@@ -568,6 +568,57 @@ header nav li {
   padding: 0;
   border-bottom: 0;
 }
+/* 搜索命中导航：几处命中 + 下一处 */
+.kw-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  color: var(--pico-muted-color);
+}
+.kw-nav[hidden] {
+  display: none;
+}
+.kw-nav .kw-count {
+  white-space: nowrap;
+}
+.kw-next {
+  margin: 0;
+  width: auto;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.kw-next:hover,
+.kw-next:focus {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+}
+/* 正文里的命中词：标黄，当前那处加深 */
+.heat-modal-body mark.kw-hit {
+  background: rgba(250, 204, 21, 0.45);
+  color: inherit;
+  padding: 0 0.08em;
+  border-radius: 2px;
+}
+.heat-modal-body mark.kw-hit.kw-cur {
+  background: rgba(250, 204, 21, 0.8);
+  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.55);
+}
+[data-theme="dark"] .heat-modal-body mark.kw-hit {
+  background: rgba(250, 204, 21, 0.3);
+}
+[data-theme="dark"] .heat-modal-body mark.kw-hit.kw-cur {
+  background: rgba(250, 204, 21, 0.6);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.75);
+}
 .tts-bar {
   display: flex;
   align-items: center;
@@ -1994,6 +2045,47 @@ body.dialog-open {
   margin: -0.55rem 0 0.9rem;
   font-size: 0.72rem;
   color: var(--pico-muted-color);
+}
+/* 标签输入框下的已有标签，点一下追加 */
+.tag-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: -0.6rem 0 1rem;
+}
+.tag-suggest:empty {
+  display: none;
+}
+.tag-suggest button {
+  margin: 0;
+  width: auto;
+  padding: 0.1rem 0.52rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pico-muted-color);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.tag-suggest button:hover,
+.tag-suggest button:focus {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+}
+/* 备份提醒：普通状态灰，久了变橙 */
+.backup-hint {
+  margin: 0 0 0.9rem;
+  font-size: 0.76rem;
+  color: var(--pico-muted-color);
+}
+.backup-hint.warn {
+  color: #c2760f;
+}
+[data-theme="dark"] .backup-hint.warn {
+  color: #f0b23c;
 }
 /* 列表工具条 */
 .admin-tools {

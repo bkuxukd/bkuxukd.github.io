@@ -184,6 +184,36 @@
         return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate());
     }
 
+    // 只到月日，用在卡片上标注“改于几号”
+    function formatMonthDay(iso) {
+        if (!iso) return '';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return pad2(d.getMonth() + 1) + '/' + pad2(d.getDate());
+    }
+
+    // 一条笔记的“最后改动时间”：没有 updated_at 列时退回创建时间
+    function lastTouch(note) {
+        return (note && (note.updated_at || note.created_at)) || '';
+    }
+
+    // 改动时间比创建时间晚一分钟以上，才算真的编辑过
+    function isEdited(note) {
+        if (!note || !note.updated_at || !note.created_at) return false;
+        var a = new Date(note.created_at).getTime();
+        var b = new Date(note.updated_at).getTime();
+        if (isNaN(a) || isNaN(b)) return false;
+        return b - a > 60000;
+    }
+
+    // 列不存在（42703 / PGRST204）时用于降级查询
+    function isMissingCol(error, col) {
+        if (!error) return false;
+        if (error.code === '42703' || error.code === 'PGRST204') return true;
+        var msg = error.message || '';
+        return /does not exist|schema cache/i.test(msg) && (!col || msg.indexOf(col) !== -1);
+    }
+
     function normalizeCategory(v) {
         for (var i = 0; i < CATEGORIES.length; i++) {
             if (CATEGORIES[i].v === v) return v;
@@ -384,14 +414,14 @@
         var list = Object.keys(map).map(function (k) { return map[k]; });
         list.forEach(function (item) {
             item.latest.sort(function (a, b) {
-                return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+                return new Date(lastTouch(b) || 0) - new Date(lastTouch(a) || 0);
             });
             item.latest = item.latest.slice(0, 3);
         });
         list.sort(function (a, b) {
             // 最近有更新的标签排在前面，其次按条数、再按名称
-            var ta = new Date((a.latest[0] && a.latest[0].created_at) || 0).getTime() || 0;
-            var tb = new Date((b.latest[0] && b.latest[0].created_at) || 0).getTime() || 0;
+            var ta = new Date(lastTouch(a.latest[0]) || 0).getTime() || 0;
+            var tb = new Date(lastTouch(b.latest[0]) || 0).getTime() || 0;
             if (tb !== ta) return tb - ta;
             if (b.count !== a.count) return b.count - a.count;
             return a.tag.localeCompare(b.tag, 'zh-Hans-CN');
@@ -453,7 +483,7 @@
 
             var date = document.createElement('span');
             date.className = 'tag-card-date';
-            date.textContent = formatDate(item.latest[0] && item.latest[0].created_at);
+            date.textContent = formatDate(lastTouch(item.latest[0]));
             a.appendChild(date);
 
             a.addEventListener('click', function (e) {
@@ -557,7 +587,8 @@
     var noteModalClose = document.getElementById('noteModalClose');
 
     function openNote(note) {
-        noteModalMeta.textContent = formatTime(note.created_at) + ' · ' + categoryLabel(note.category);
+        noteModalMeta.textContent = formatTime(note.created_at) + ' · ' + categoryLabel(note.category) +
+            (isEdited(note) ? ' · 改于 ' + formatDate(note.updated_at) : '');
         noteModalTitle.textContent = note.title || '无标题';
         var bodyHtml = safeContentHtml(note.content);
         if (bodyHtml) {
@@ -883,7 +914,8 @@
 
         var time = document.createElement('span');
         time.className = 'note-time';
-        time.textContent = formatTime(note.created_at);
+        time.textContent = formatTime(note.created_at) +
+            (isEdited(note) ? ' · 改于 ' + formatMonthDay(note.updated_at) : '');
         meta.appendChild(time);
 
         var right = document.createElement('span');
@@ -1077,24 +1109,36 @@
             paint(true);
         }
 
+        // 查全部公开笔记。列按“最全 → 退化”三级：
+        // 带 updated_at → 只有 tags 没有 updated_at → 两者都没有（老库保底）
+        var colsFull = 'id, title, content, category, tags, is_public, created_at, updated_at';
+        var colsNoUpd = 'id, title, content, category, tags, is_public, created_at';
+        var colsMin = 'id, title, content, category, is_public, created_at';
+
         var { data, error } = await supabase
             .from('notes')
-            .select('id, title, content, category, tags, is_public, created_at')
+            .select(colsFull)
             .eq('is_public', true)
-            .order('created_at', { ascending: false });
+            .order('updated_at', { ascending: false });
 
-        if (error) {
-            // tags 列还没建时（错误 42703），退回到不带标签的查询，至少能正常浏览
-            var isMissingCol = error.code === '42703' || /tags/i.test(error.message || '');
-            if (isMissingCol) {
-                var retry = await supabase
-                    .from('notes')
-                    .select('id, title, content, category, is_public, created_at')
-                    .eq('is_public', true)
-                    .order('created_at', { ascending: false });
-                data = retry.data;
-                error = retry.error;
-            }
+        if (isMissingCol(error, 'updated_at')) {
+            var r2 = await supabase
+                .from('notes')
+                .select(colsNoUpd)
+                .eq('is_public', true)
+                .order('created_at', { ascending: false });
+            data = r2.data;
+            error = r2.error;
+        }
+
+        if (isMissingCol(error, 'tags')) {
+            var r3 = await supabase
+                .from('notes')
+                .select(colsMin)
+                .eq('is_public', true)
+                .order('created_at', { ascending: false });
+            data = r3.data;
+            error = r3.error;
         }
 
         if (error) {

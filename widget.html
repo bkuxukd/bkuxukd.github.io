@@ -1291,7 +1291,7 @@
         <section class="widget-card" id="metroCard" hidden>
             <div class="widget-head">
                 <h3>节拍器</h3>
-                <p>可选拍号与细分 · 第一拍重音</p>
+                <p>可选拍号、细分与音色 · 第一拍重音</p>
             </div>
 
             <div class="w-bar">
@@ -1313,6 +1313,13 @@
                     <option value="2">八分</option>
                     <option value="3">三连音</option>
                 </select>
+                <select id="metroTone" aria-label="节拍器音色">
+                    <option value="beep" selected>音色：电子</option>
+                    <option value="wood">音色：木鱼</option>
+                    <option value="stick">音色：鼓棒</option>
+                    <option value="bell">音色：钟声</option>
+                    <option value="mech">音色：机械</option>
+                </select>
                 <label class="w-field"><input type="checkbox" id="metroAccent" checked> 重音</label>
                 <label class="w-field"><input type="checkbox" id="metroCountIn"> 预备 1 小节</label>
             </div>
@@ -1323,7 +1330,7 @@
             </div>
 
             <p class="widget-hint">
-                BPM 指每分钟的拍数，拍号决定一小节几拍；细分会在每拍内部再插轻击。重音只作用于每小节第一拍。Tap 测速：跟着心里的拍子连点几下，平均间隔自动换算成 BPM；勾「预备 1 小节」后，开始时会先空数一小节再进入正常循环。焦点不在输入框或按钮上时，按空格键开始/停止。设置会自动记在本机。
+                BPM 指每分钟的拍数，拍号决定一小节几拍；细分会在每拍内部再插轻击。重音只作用于每小节第一拍。音色可选电子、木鱼、鼓棒、钟声、机械，全部由浏览器现场合成；未播放时切换会试听一声。Tap 测速：跟着心里的拍子连点几下，平均间隔自动换算成 BPM；勾「预备 1 小节」后，开始时会先空数一小节再进入正常循环。焦点不在输入框或按钮上时，按空格键开始/停止。设置会自动记在本机。
             </p>
         </section>
 
@@ -2329,6 +2336,7 @@
             var rangeInput = document.getElementById('metroRange');
             var sigSelect = document.getElementById('metroSig');
             var subSelect = document.getElementById('metroSub');
+            var toneSelect = document.getElementById('metroTone');
             var accentBox = document.getElementById('metroAccent');
             var countInBox = document.getElementById('metroCountIn');
             var tapBtn = document.getElementById('metroTap');
@@ -2351,6 +2359,7 @@
                     bpm: bpm(),
                     sig: sigSelect.value,
                     sub: subSelect.value,
+                    tone: toneSelect.value,
                     accent: accentBox.checked,
                     countIn: countInBox.checked
                 });
@@ -2395,17 +2404,72 @@
                 beatLabel.textContent = playing ? '1 / ' + n : '待开始';
             }
 
-            function click(c, t, type) {
+            function oscClick(c, t, wave, freq, peak, attack, decay, drop) {
                 var o = c.createOscillator();
-                var g = c.createGain();
-                o.type = 'triangle';
-                o.frequency.setValueAtTime(type === 'accent' ? 1760 : type === 'beat' ? 1150 : 880, t);
-                var peak = type === 'sub' ? 0.14 : 0.32;
-                g.gain.setValueAtTime(0, t);
-                g.gain.linearRampToValueAtTime(peak, t + 0.001);
-                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+                var g = env(c, peak, t, attack, decay);
+                o.type = wave;
+                if (drop && drop !== 1) {
+                    o.frequency.setValueAtTime(freq * drop, t);
+                    o.frequency.exponentialRampToValueAtTime(freq, t + attack + 0.012);
+                } else {
+                    o.frequency.setValueAtTime(freq, t);
+                }
                 o.connect(g); g.connect(c.destination);
-                o.start(t); o.stop(t + 0.07);
+                o.start(t); o.stop(t + attack + decay + 0.02);
+            }
+
+            function noiseClick(c, t, freq, q, peak, decay) {
+                var src = noiseSource(c);
+                var flt = c.createBiquadFilter();
+                flt.type = 'bandpass';
+                flt.frequency.setValueAtTime(freq, t);
+                flt.Q.setValueAtTime(q, t);
+                var g = env(c, peak, t, 0.001, decay);
+                src.connect(flt); flt.connect(g); g.connect(c.destination);
+                src.start(t); src.stop(t + decay + 0.02);
+            }
+
+            function click(c, t, type) {
+                var timbre = toneSelect.value;
+                var isAccent = type === 'accent';
+                var isSub = type === 'sub';
+
+                if (timbre === 'wood') {
+                    var fw = isAccent ? 1280 : isSub ? 720 : 960;
+                    var pw = isAccent ? 0.34 : isSub ? 0.12 : 0.27;
+                    oscClick(c, t, 'sine', fw, pw, 0.002, isSub ? 0.035 : 0.065, 1.35);
+                    noiseClick(c, t, fw * 2.1, 4.5, pw * 0.32, 0.018);
+                } else if (timbre === 'stick') {
+                    var fs = isAccent ? 2600 : isSub ? 1700 : 2100;
+                    var ps = isAccent ? 0.30 : isSub ? 0.10 : 0.23;
+                    noiseClick(c, t, fs, 2.4, ps, 0.026);
+                    oscClick(c, t, 'triangle', fs * 0.62, ps * 0.5, 0.001, 0.018, 1.15);
+                } else if (timbre === 'bell') {
+                    var fb = isAccent ? 1046.5 : isSub ? 659.3 : 880;
+                    var pb = isAccent ? 0.25 : isSub ? 0.08 : 0.18;
+                    var db = isAccent ? 0.62 : isSub ? 0.15 : 0.42;
+                    oscClick(c, t, 'sine', fb, pb, 0.002, db, 1);
+                    oscClick(c, t, 'sine', fb * 2.76, pb * 0.34, 0.002, db * 0.55, 1);
+                    oscClick(c, t, 'sine', fb * 5.4, pb * 0.14, 0.002, db * 0.3, 1);
+                } else if (timbre === 'mech') {
+                    var fm = isAccent ? 2600 : isSub ? 1900 : 2300;
+                    var low = isAccent ? 480 : isSub ? 340 : 420;
+                    var am = isAccent ? 0.16 : isSub ? 0.065 : 0.12;
+                    var lm = isAccent ? 0.24 : isSub ? 0.09 : 0.18;
+                    noiseClick(c, t, fm, 1.4, am, 0.022);
+                    oscClick(c, t, 'triangle', low, lm, 0.002, isSub ? 0.03 : 0.05, 1.2);
+                } else {
+                    var o = c.createOscillator();
+                    var g = c.createGain();
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(isAccent ? 1760 : isSub ? 880 : 1150, t);
+                    var peak = isSub ? 0.14 : 0.32;
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(peak, t + 0.001);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+                    o.connect(g); g.connect(c.destination);
+                    o.start(t); o.stop(t + 0.07);
+                }
             }
 
             function schedule() {
@@ -2498,6 +2562,13 @@
                 saveMetro();
             });
 
+            toneSelect.addEventListener('change', function () {
+                saveMetro();
+                if (!playing) {
+                    var c = audioCtx();
+                    click(c, c.currentTime + 0.02, 'beat');
+                }
+            });
             accentBox.addEventListener('change', saveMetro);
             countInBox.addEventListener('change', saveMetro);
 
@@ -2548,6 +2619,9 @@
             }
             if (saved.sub && Array.prototype.some.call(subSelect.options, function (o) { return o.value === saved.sub; })) {
                 subSelect.value = saved.sub;
+            }
+            if (saved.tone && Array.prototype.some.call(toneSelect.options, function (o) { return o.value === saved.tone; })) {
+                toneSelect.value = saved.tone;
             }
             if (typeof saved.accent === 'boolean') accentBox.checked = saved.accent;
             if (typeof saved.countIn === 'boolean') countInBox.checked = saved.countIn;

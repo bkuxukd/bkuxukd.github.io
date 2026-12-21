@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、五度圈、调音器、和弦与指板速认等练习工具。">
+    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、时值换算、五度圈、调音器、和弦与指板速认等练习工具。">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="bxd.info">
     <meta property="og:title" content="Widget · bxd.info">
-    <meta property="og:description" content="鼓机、节拍器、五度圈、调音器、和弦与指板速认等音乐练习工具。">
+    <meta property="og:description" content="鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、时值换算、五度圈、调音器、和弦与指板速认等音乐练习工具。">
     <meta name="theme-color" content="#ffffff">
     <title>Widget · bxd.info</title>
     <link rel="icon" href="favicon.ico" sizes="any">
@@ -1105,6 +1105,354 @@
       font-weight: 600;
     }
 
+/* ===== 节奏视奏 ===== */
+    .rt-stage {
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      padding: 0.75rem 0.8rem 0.6rem;
+      margin-bottom: 0.75rem;
+      overflow-x: auto;
+    }
+    .rt-beats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 3px;
+      margin-bottom: 0.3rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--pico-muted-color);
+      font-variant-numeric: tabular-nums;
+    }
+    .rt-beats span {
+      padding-left: 0.2rem;
+    }
+    .rt-beats span.is-now {
+      color: var(--iv-accent);
+    }
+    .rt-strip {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 3px;
+      min-width: 260px;
+    }
+    .rt-sub {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 3px;
+      margin-top: 0.28rem;
+      font-size: 0.62rem;
+      line-height: 1.2;
+      color: var(--pico-muted-color);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      min-width: 260px;
+    }
+    .rt-cell {
+      grid-row: 1;
+      height: 3rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+    .rt-note {
+      background: var(--iv-accent);
+      border: 1px solid var(--iv-accent);
+      color: #fff;
+      transition: background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
+    }
+    .rt-rest {
+      border: 1px dashed var(--pico-muted-border-color);
+      color: var(--pico-muted-color);
+      background: transparent;
+      font-size: 0.66rem;
+      font-weight: 400;
+    }
+    .rt-note.is-hit {
+      background: var(--drum-on);
+      border-color: var(--drum-on);
+    }
+    .rt-note.is-now {
+      box-shadow: 0 0 0 2px var(--pico-card-background-color), 0 0 0 4px var(--pico-primary);
+    }
+    .rt-tap-row {
+      display: flex;
+      align-items: stretch;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .rt-tap {
+      flex: 1 1 12rem;
+      min-height: 5rem;
+      margin: 0;
+      padding: 0.55rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+      border: 1px solid var(--iv-accent);
+      border-radius: 12px;
+      background: rgba(91, 63, 191, 0.08);
+      color: var(--iv-accent);
+      font-size: 1rem;
+      font-weight: 600;
+      box-shadow: none;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .rt-tap small {
+      font-size: 0.68rem;
+      font-weight: 400;
+      opacity: 0.78;
+    }
+    .rt-tap.is-idle { opacity: 0.68; }
+    .rt-tap:active,
+    .rt-tap.is-pulse {
+      background: var(--iv-accent);
+      color: #fff;
+    }
+    .rt-feed {
+      flex: 1 1 9rem;
+      align-self: center;
+      min-height: 1.5rem;
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: var(--pico-muted-color);
+    }
+    .rt-feed.is-right { color: #3a9c46; font-weight: 600; }
+    .rt-feed.is-warn { color: var(--metro-on); font-weight: 600; }
+    .rt-feed.is-wrong { color: #d9534f; font-weight: 600; }
+    .rt-stats {
+      margin-top: 0.55rem;
+      font-size: 0.78rem;
+      line-height: 1.75;
+      color: var(--pico-muted-color);
+    }
+    .rt-stats b { color: var(--pico-color); font-weight: 600; }
+
+    /* ===== 音阶指板 ===== */
+    .sc-wrap {
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      padding: 0.55rem 0.6rem;
+      margin-bottom: 0.8rem;
+      overflow-x: auto;
+    }
+    .sc-dot {
+      fill: transparent;
+      stroke: var(--pico-muted-border-color);
+      stroke-opacity: 0.45;
+      stroke-width: 1;
+      cursor: pointer;
+    }
+    .sc-dot:hover {
+      stroke: var(--iv-accent);
+      stroke-opacity: 1;
+    }
+    .sc-dot.is-in {
+      fill: var(--iv-accent);
+      stroke: var(--iv-accent);
+    }
+    .sc-dot.is-root {
+      fill: var(--drum-on);
+      stroke: var(--drum-on);
+    }
+    .sc-dot.is-out {
+      opacity: 0.16;
+      cursor: default;
+    }
+    .sc-dot.is-now {
+      stroke: var(--pico-color);
+      stroke-width: 2.4;
+      opacity: 1;
+    }
+    .sc-lab {
+      font-size: 6.8px;
+      font-weight: 600;
+      fill: #fff;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .sc-readout {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.9rem;
+      margin-bottom: 0.4rem;
+      font-size: 0.86rem;
+    }
+    .sc-readout b {
+      font-size: 1.05rem;
+      color: var(--pico-color);
+    }
+    .sc-readout span {
+      font-size: 0.78rem;
+      color: var(--pico-muted-color);
+    }
+    .sc-now {
+      min-height: 1.4rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.8rem;
+      color: var(--pico-muted-color);
+    }
+
+    /* ===== 五线谱认音 ===== */
+    .st-wrap {
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      padding: 0.45rem 0.7rem;
+      margin-bottom: 0.75rem;
+      overflow-x: auto;
+    }
+    .st-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 260px;
+    }
+    .st-svg .st-line {
+      stroke: var(--pico-muted-color);
+      stroke-width: 1.2;
+      opacity: 0.75;
+    }
+    .st-svg .st-ledger {
+      stroke: var(--pico-color);
+      stroke-width: 1.4;
+    }
+    .st-svg .st-clef {
+      fill: var(--pico-color);
+      font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Music", "Noto Sans Symbols 2", serif;
+      font-size: 62px;
+    }
+    .st-svg .st-clef-label {
+      font-size: 8px;
+      fill: var(--pico-muted-color);
+      text-anchor: middle;
+    }
+    .st-svg .st-note {
+      fill: var(--iv-accent);
+      stroke: var(--iv-accent);
+      stroke-width: 1;
+    }
+    .st-svg .st-stem {
+      stroke: var(--iv-accent);
+      stroke-width: 1.8;
+    }
+    .st-svg .st-acc {
+      fill: var(--iv-accent);
+      font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", serif;
+      font-size: 24px;
+      font-weight: 600;
+    }
+    .st-keys {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.35rem;
+      margin-bottom: 0.7rem;
+    }
+    .st-keys.is-12 {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .st-feed {
+      min-height: 1.5rem;
+      margin-bottom: 0.45rem;
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: var(--pico-muted-color);
+    }
+    .st-feed.is-right { color: #3a9c46; font-weight: 600; }
+    .st-feed.is-wrong { color: #d9534f; }
+
+    /* ===== 时值换算 ===== */
+    .tm-summary {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.35rem 1.2rem;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 0.75rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      font-size: 0.84rem;
+      color: var(--pico-muted-color);
+    }
+    .tm-summary b {
+      font-size: 1.18rem;
+      color: var(--pico-color);
+      font-variant-numeric: tabular-nums;
+    }
+    .tm-summary .tm-seg {
+      white-space: nowrap;
+    }
+    .tm-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.8rem;
+    }
+    .tm-card {
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 10px;
+      padding: 0.55rem 0.65rem;
+    }
+    .tm-card small {
+      display: block;
+      margin-bottom: 0.15rem;
+      font-size: 0.7rem;
+      color: var(--pico-muted-color);
+    }
+    .tm-card b {
+      display: block;
+      font-size: 0.98rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--iv-accent);
+    }
+    .tm-card span {
+      display: block;
+      margin-top: 0.1rem;
+      font-size: 0.68rem;
+      color: var(--pico-muted-color);
+    }
+    .tm-table th:nth-child(1),
+    .tm-table td:nth-child(1) { width: 42%; }
+    .tm-table th:nth-child(2),
+    .tm-table td:nth-child(2) { width: 22%; }
+    .tm-table th:nth-child(3),
+    .tm-table td:nth-child(3) { width: 36%; }
+    .tm-table tbody tr { cursor: default; }
+    .tm-table td.num { text-align: left; }
+
+    .fb-dot.is-wrong {
+      fill: #d9534f;
+      stroke: #d9534f;
+      stroke-opacity: 1;
+      opacity: 1;
+    }
+    .fb-dot.is-sol {
+      fill: rgba(58, 156, 70, 0.22);
+      stroke: #3a9c46;
+      stroke-width: 2;
+      stroke-opacity: 1;
+      opacity: 1;
+    }
+    .fb-dot.is-sol.is-ok {
+      fill: #3a9c46;
+      stroke: #3a9c46;
+      stroke-width: 7;
+      stroke-opacity: 0.2;
+    }
+
+    
     @media (max-width: 640px) {
       .widget-shell {
         grid-template-columns: minmax(0, 1fr);
@@ -1207,6 +1555,19 @@
       .fb-key { padding: 0.38rem 0.05rem; font-size: 0.75rem; }
       .ear-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
       .ear-opt { padding: 0.6rem 0.3rem; font-size: 0.83rem; }
+.rt-stage { padding: 0.6rem 0.45rem 0.5rem; }
+      .rt-strip, .rt-sub { min-width: 0; gap: 2px; }
+      .rt-cell { height: 2.75rem; font-size: 0.72rem; border-radius: 6px; }
+      .rt-rest { font-size: 0.6rem; }
+      .rt-tap { min-height: 4.6rem; }
+      .rt-feed { flex-basis: 100%; text-align: center; }
+      .sc-wrap { padding: 0.4rem 0.45rem; }
+      .sc-svg { min-width: 300px; }
+      .st-wrap { padding: 0.35rem 0.45rem; }
+      .st-keys { gap: 0.25rem; }
+      .st-key { padding: 0.42rem 0.05rem; font-size: 0.78rem; }
+      .tm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tm-summary { padding: 0.6rem 0.7rem; }
     }
     </style>
 </head>
@@ -1252,15 +1613,19 @@
                     <span class="rail-group">练习</span>
                     <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
                     <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
+                    <button type="button" class="rail-item" data-panel="rhythm" aria-pressed="false">节奏视奏</button>
                     <button type="button" class="rail-item" data-panel="prog" aria-pressed="false">和弦进行</button>
                     <button type="button" class="rail-item" data-panel="fret" aria-pressed="false">指板速认</button>
                     <button type="button" class="rail-item" data-panel="ear" aria-pressed="false">练耳</button>
+                    <button type="button" class="rail-item" data-panel="staff" aria-pressed="false">五线谱认音</button>
                     <span class="rail-group">乐理</span>
                     <button type="button" class="rail-item" data-panel="interval" aria-pressed="false">音程计算器</button>
                     <button type="button" class="rail-item" data-panel="circle" aria-pressed="false">五度圈</button>
                     <button type="button" class="rail-item" data-panel="chord" aria-pressed="false">和弦速查</button>
+                    <button type="button" class="rail-item" data-panel="scale" aria-pressed="false">音阶指板</button>
                     <span class="rail-group">辅助</span>
                     <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
+                    <button type="button" class="rail-item" data-panel="times" aria-pressed="false">时值换算</button>
                 </nav>
                 <div class="widget-stage">
 
@@ -1351,6 +1716,50 @@
             </p>
         </section>
 
+<!-- ===== 节奏视奏 ===== -->
+        <section class="widget-card" id="rhythmCard" hidden>
+            <div class="widget-head">
+                <h3>节奏视奏</h3>
+                <p>看谱拍击 · 随机一小节节奏，听预备拍后跟着打</p>
+            </div>
+
+            <div class="w-bar">
+                <button type="button" id="rtPlay" class="w-btn">▶ 开始</button>
+                <label class="w-field">BPM
+                    <input type="number" id="rtBpm" value="80" min="40" max="200" step="1" aria-label="节奏视奏每分钟拍数">
+                </label>
+                <label class="w-field">难度
+                    <select id="rtLevel" aria-label="节奏视奏难度">
+                        <option value="1" selected>1 · 四分与休止</option>
+                        <option value="2">2 · 八分音符</option>
+                        <option value="3">3 · 附点与切分</option>
+                        <option value="4">4 · 十六分音符</option>
+                        <option value="5">5 · 三连音</option>
+                    </select>
+                </label>
+                <button type="button" id="rtNew" class="w-btn">换一条</button>
+                <label class="w-field"><input type="checkbox" id="rtGuide" checked> 每拍提示音</label>
+            </div>
+
+            <div class="rt-stage">
+                <div class="rt-beats" id="rtBeats" aria-hidden="true">
+                    <span>1</span><span>2</span><span>3</span><span>4</span>
+                </div>
+                <div class="rt-strip" id="rtStrip" aria-label="一小节节奏谱"></div>
+                <div class="rt-sub" id="rtSub" aria-hidden="true"></div>
+            </div>
+
+            <div class="rt-tap-row">
+                <button type="button" id="rtTap" class="rt-tap is-idle">点这里打拍子<small>或按空格键</small></button>
+                <div class="rt-feed" id="rtFeed" aria-live="polite">点「开始」，先听一小节预备拍</div>
+            </div>
+
+            <div class="rt-stats" id="rtStats"></div>
+
+            <p class="widget-hint">
+                一小节固定 4/4 拍。点「开始」后先空数一小节预备拍，然后按谱面循环打——有音符的色块在起点处拍下去，虚线格是休止。判定会显示偏早、偏晚或空拍，并记下平均偏差；绿色表示这一拍已经打中。难度 1 只有四分音符和整拍休止，2 放入八分，3 是附点与切分，4 到十六分，5 每拍三等分；换难度或「换一条」会重新生成谱子并停止播放。不勾「每拍提示音」时只保留预备拍。焦点不在输入框或按钮上时，按空格键开始/停止，播放中用空格拍击。设置会自动记在本机。
+            </p>
+        </section>
         <!-- ===== 音程计算器 ===== -->
         <section class="widget-card" id="intervalCard" hidden>
             <div class="widget-head">
@@ -1490,6 +1899,60 @@
             </p>
         </section>
 
+<!-- ===== 音阶指板 ===== -->
+        <section class="widget-card" id="scaleCard" hidden>
+            <div class="widget-head">
+                <h3>音阶指板</h3>
+                <p>选根音与调式 · 指板上高亮所有音位，可点响、可上下行试听</p>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field">根音
+                    <select id="scRoot" aria-label="音阶根音">
+                        <option value="0" selected>C</option>
+                        <option value="1">C♯ / D♭</option>
+                        <option value="2">D</option>
+                        <option value="3">D♯ / E♭</option>
+                        <option value="4">E</option>
+                        <option value="5">F</option>
+                        <option value="6">F♯ / G♭</option>
+                        <option value="7">G</option>
+                        <option value="8">G♯ / A♭</option>
+                        <option value="9">A</option>
+                        <option value="10">A♯ / B♭</option>
+                        <option value="11">B</option>
+                    </select>
+                </label>
+                <label class="w-field">调式
+                    <select id="scMode" aria-label="音阶调式"></select>
+                </label>
+                <label class="w-field">范围
+                    <select id="scRange" aria-label="指板显示把位">
+                        <option value="0-5" selected>0–5 品</option>
+                        <option value="5-12">5–12 品</option>
+                        <option value="0-12">全把位 0–12 品</option>
+                    </select>
+                </label>
+                <label class="w-field">标记
+                    <select id="scLabel" aria-label="指板上的标记">
+                        <option value="deg" selected>级数</option>
+                        <option value="note">音名</option>
+                    </select>
+                </label>
+                <button type="button" id="scAsc" class="w-btn">▶ 上行</button>
+                <button type="button" id="scDesc" class="w-btn">▶ 下行</button>
+            </div>
+
+            <div class="sc-readout" id="scReadout"></div>
+            <div class="sc-wrap">
+                <svg class="fb-svg sc-svg" id="scSvg" viewBox="0 0 355 186" role="img" aria-label="音阶指板"></svg>
+            </div>
+            <div class="sc-now" id="scNow" aria-live="polite">点任意位置试听；彩色圆点是当前音阶音，橙色是根音。</div>
+
+            <p class="widget-hint">
+                左边数字是弦号（1 弦最细，画在最上面），最左列是空弦。绿色底是根音，紫色是音阶里的其它音，颜色淡下去的是范围外或不在音阶里的位置；标记可选级数或音名，范围管 0–5 品、5–12 品或全把位。点单个位置会响一声并在下方说明弦号、品位和级数；「上行 / 下行」按根音所在八度把一个八度内的音阶依次弹出来，弹奏时同音高的位置会一起亮。播放中再点另一个方向会从头改播。
+            </p>
+        </section>
         <!-- ===== 和弦进行练习 ===== -->
         <section class="widget-card" id="progCard" hidden>
             <div class="widget-head">
@@ -1555,12 +2018,13 @@
         <section class="widget-card" id="fretCard" hidden>
             <div class="widget-head">
                 <h3>指板速认</h3>
-                <p>点亮一个位置认音名 · 点几个位置反查和弦</p>
+                <p>点亮一个位置认音名 · 点几个位置反查和弦 · 听音在指板上找位</p>
             </div>
 
             <div class="w-bar">
                 <button type="button" id="fbModeQuiz" class="w-btn is-playing">认音练习</button>
                 <button type="button" id="fbModeFind" class="w-btn">和弦识别</button>
+                <button type="button" id="fbModeEar" class="w-btn">听音找位</button>
                 <label class="w-field" id="fbRangeField">范围
                     <select id="fbRange" aria-label="认音练习抽取的品格范围">
                         <option value="5">1–5 品</option>
@@ -1568,7 +2032,9 @@
                         <option value="12">全把位</option>
                     </select>
                 </label>
+                <label class="w-field" id="fbRefField" hidden><input type="checkbox" id="fbRef" checked> 先给参照 C</label>
                 <span class="w-field" id="fbStatus"></span>
+                <button type="button" id="fbReplay" class="w-btn" hidden>▶ 再听</button>
                 <button type="button" id="fbNext" class="w-btn" hidden>下一个</button>
                 <button type="button" id="fbClear" class="w-btn">清空</button>
             </div>
@@ -1581,10 +2047,47 @@
             </div>
 
             <p class="widget-hint">
-                左边数字是弦号（1 弦最细，画在最上面）。认音练习：随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。和弦识别：直接点指板上的位置，凑够三个音就能认出和弦，同一个形状常有不止一个名字（C6 和 Am7 是同一组音），会一起列出来；多出来的音或者缺的音也会指出来。最左那一列是空弦。
+                左边数字是弦号（1 弦最细，画在最上面）。认音练习：随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。和弦识别：直接点指板上的位置，凑够三个音就能认出和弦，同一个形状常有不止一个名字（C6 和 Am7 是同一组音），会一起列出来；多出来的音或者缺的音也会指出来。听音找位：页面会先给一个低音 C 当参照（可取消勾选「先给参照 C」），再响目标音；你在指板上点出任意一个同音名的位置就算对，点错会标红并告诉你那个位置是什么音，点对后所有同音高的位置会一起标绿；「再听」可以重播参照音和目标音。最左那一列是空弦。
             </p>
         </section>
 
+<!-- ===== 五线谱认音 ===== -->
+        <section class="widget-card" id="staffCard" hidden>
+            <div class="widget-head">
+                <h3>五线谱认音</h3>
+                <p>看谱面认音名 · 可换高音 / 低音谱号，逐步加入加线与升降号</p>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field">谱号
+                    <select id="stClef" aria-label="五线谱谱号">
+                        <option value="treble" selected>高音谱号</option>
+                        <option value="bass">低音谱号</option>
+                    </select>
+                </label>
+                <label class="w-field">范围
+                    <select id="stLevel" aria-label="五线谱认音范围">
+                        <option value="basic" selected>基础（谱内音）</option>
+                        <option value="ledger">含加线</option>
+                        <option value="acc">含升降号</option>
+                    </select>
+                </label>
+                <button type="button" id="stListen" class="w-btn">▶ 听音</button>
+                <button type="button" id="stNext" class="w-btn">换一题</button>
+                <span class="w-field" id="stStat"></span>
+            </div>
+
+            <div class="st-wrap">
+                <svg class="st-svg" id="stSvg" viewBox="0 0 320 200" role="img" aria-label="五线谱认音题面"></svg>
+            </div>
+
+            <div class="st-keys" id="stKeys"></div>
+            <div class="st-feed" id="stFeed" aria-live="polite">看上面的音符，选出它的音名</div>
+
+            <p class="widget-hint">
+                高音谱号最下面一条线是 E4，低音谱号最下面一条线是 G2；基础范围只出五线谱内的音，含加线会把上下加线的音也放进来，含升降号则在含加线的范围里随机带 ♯ 或 ♭。选对会响一声并自动换下一题，选错可以继续认，认清再选；「听音」只播放当前音符，不显示答案。「换一题」可以直接跳过。统计只记本次打开页面后的正确率与连对。
+            </p>
+        </section>
         <!-- ===== 练耳 ===== -->
         <section class="widget-card" id="earCard" hidden>
             <div class="widget-head">
@@ -1624,6 +2127,44 @@
 
             <p class="widget-hint">
                 「先给根音」是练耳的老办法：先响一个根音，稍停再响目标音，有参照就容易判断；熟练后关掉，只听题目本身。音程题可以选上行、下行或和声（同时响），也能先把范围收到五度以内，练稳了再放到全部；和弦题可以先只练三和弦，再放入七和弦和挂留和弦。「再听」可以反复听到有把握为止，不算错。做错的题会自动记进错题本，勾「只练错题」就专攻这些；在只练错题模式下答对后该题会从错题本移出。正确率、连对和错题都记在本机，随时可以清空。
+            </p>
+        </section>
+
+<!-- ===== 时值换算 ===== -->
+        <section class="widget-card" id="timeCard" hidden>
+            <div class="widget-head">
+                <h3>时值换算</h3>
+                <p>BPM 与音符时长、延迟效果器时值互查 · 带 Tap 测速</p>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field">BPM
+                    <input type="number" id="tmBpm" value="90" min="30" max="300" step="1" aria-label="时值换算每分钟拍数">
+                </label>
+                <input type="range" id="tmRange" min="30" max="300" value="90" step="1" aria-label="时值换算速度滑块">
+                <button type="button" id="tmTap" class="w-btn" title="按拍子连点几下，自动算出 BPM">Tap 测速</button>
+                <span class="w-field" id="tmTapInfo">Tap 几下…</span>
+            </div>
+
+            <div class="tm-summary" id="tmSummary"></div>
+
+            <div class="tm-grid" id="tmDelay"></div>
+
+            <div class="iv-table-wrap tm-table-wrap">
+                <table class="iv-table tm-table">
+                    <thead>
+                        <tr>
+                            <th>音符</th>
+                            <th>拍数</th>
+                            <th>时长</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tmRows"></tbody>
+                </table>
+            </div>
+
+            <p class="widget-hint">
+                每拍按四分音符计算。上半部分四张卡片是延迟效果器常用的时值（四分、八分、附点八分、八分三连音），下面是全音符到十六分三连音的完整对照，单位都是毫秒；改 BPM 或拖动滑块会实时重算。Tap 测速：跟着心里的拍子连点「Tap 测速」，按最近几下之间的平均间隔算出 BPM，停两秒半会自动重新开始计。
             </p>
         </section>
 
@@ -4496,16 +5037,21 @@ function startOverlay() {
         // ===================================================================
         // 八、指板速认 / 和弦识别
         // ===================================================================
-        (function initFret() {
+        var fretApi = (function initFret() {
             var svg = document.getElementById('fbSvg');
             var side = document.getElementById('fbSide');
             var statusEl = document.getElementById('fbStatus');
             var quizBtn = document.getElementById('fbModeQuiz');
             var findBtn = document.getElementById('fbModeFind');
+            var earBtn = document.getElementById('fbModeEar');
             var clearBtn = document.getElementById('fbClear');
             var nextBtn = document.getElementById('fbNext');
+            var replayBtn = document.getElementById('fbReplay');
             var rangeSel = document.getElementById('fbRange');
             var rangeField = document.getElementById('fbRangeField');
+            var refField = document.getElementById('fbRefField');
+            var refChk = document.getElementById('fbRef');
+            var card = document.getElementById('fretCard');
 
             var NFRET = 12;        // 指板画到 12 品
             var SX = 13;           // 左边弦号那一列的宽度
@@ -4522,6 +5068,15 @@ function startOverlay() {
             var last = null;
             var locked = false;
             var right = 0, total = 0, streak = 0;
+
+            // 听音找位（第三模式）的状态
+            var earTarget = null;
+            var earTried = false;
+            var earDone = false;
+            var earHit = null;
+            var wrongDots = {};
+            var earTimer = null;
+            var quizTimer = null;
 
             function cxOf(f) { return f === 0 ? OPEN_X : X0 + (f - 0.5) * DX; }
             function cyOf(s) { return Y0 + s * DY; }
@@ -4568,10 +5123,20 @@ function startOverlay() {
                 Array.prototype.forEach.call(dots, function (d) {
                     var s = parseInt(d.getAttribute('data-s'), 10);
                     var f = parseInt(d.getAttribute('data-f'), 10);
-                    d.classList.toggle('is-on', !!picked[s + '-' + f]);
-                    d.classList.toggle('is-target', !!(target && target.s === s && target.f === f));
-                    // 一揭晓就变绿：那个位置本来就是正确答案，标红反而误导
-                    d.classList.toggle('is-ok', !!(last && last.s === s && last.f === f));
+                    var k = s + '-' + f;
+                    d.classList.remove('is-on', 'is-target', 'is-ok', 'is-wrong', 'is-sol');
+                    if (mode === 'quiz') {
+                        d.classList.toggle('is-on', !!picked[k]);
+                        d.classList.toggle('is-target', !!(target && target.s === s && target.f === f));
+                        // 一揭晓就变绿：那个位置本来就是正确答案，标红反而误导
+                        d.classList.toggle('is-ok', !!(last && last.s === s && last.f === f));
+                    } else if (mode === 'find') {
+                        d.classList.toggle('is-on', !!picked[k]);
+                    } else {
+                        if (wrongDots[k]) d.classList.add('is-wrong');
+                        if (earDone && earTarget && pcAt(s, f) === earTarget.pc) d.classList.add('is-sol');
+                        if (earHit && earHit.s === s && earHit.f === f) d.classList.add('is-ok');
+                    }
                 });
             }
 
@@ -4648,12 +5213,89 @@ function startOverlay() {
                 side.innerHTML = html;
             }
 
+            function renderEarSide() {
+                side.innerHTML = '<p class="fb-empty">听一个音，在左边指板上点出它所在的任意位置——只要音名对了，哪根弦、第几品都行。' +
+                    (refChk.checked ? '开始时会先给一个低音 C 当参照。' : '') + '</p>' +
+                    '<p class="fb-stat">连对 <b>' + streak + '</b> 个 · 累计答对 <b>' + right + '/' + total + '</b></p>';
+            }
+
             function renderSide() {
                 if (mode === 'quiz') renderQuizSide();
-                else renderFindSide();
+                else if (mode === 'find') renderFindSide();
+                else renderEarSide();
+            }
+
+            function playMidi(midi) {
+                var c = audioCtx();
+                blip(c, [midi], c.currentTime + 0.03, 0.8, 0, 0.17);
+            }
+
+            function playEarTarget() {
+                if (!earTarget) return;
+                var c = audioCtx();
+                var t = c.currentTime + 0.03;
+                if (refChk.checked) {
+                    blip(c, [48], t, 0.5, 0, 0.14);
+                    blip(c, [earTarget.midi], t + 0.72, 0.8, 0, 0.17);
+                } else {
+                    blip(c, [earTarget.midi], t, 0.8, 0, 0.17);
+                }
+            }
+
+            function newEarQuestion() {
+                if (earTimer) { clearTimeout(earTimer); earTimer = null; }
+                earTarget = { midi: 55 + Math.floor(Math.random() * 22) };
+                earTarget.pc = earTarget.midi % 12;
+                earTried = false;
+                earDone = false;
+                earHit = null;
+                wrongDots = {};
+                statusEl.textContent = refChk.checked ? '先听参照 C，再听目标音' : '听目标音，在指板上找';
+                renderEarSide();
+                paintDots();
+                if (card && !card.hidden) playEarTarget();
+            }
+
+            function earAnswer(s, f) {
+                if (!earTarget || earDone) return;
+                var pc = pcAt(s, f);
+                var where = (s + 1) + ' 弦 ' + (f === 0 ? '空弦' : f + ' 品');
+                if (pc === earTarget.pc) {
+                    if (!earTried) {
+                        total++;
+                        right++;
+                        streak++;
+                    } else {
+                        right++;
+                    }
+                    earTried = true;
+                    earDone = true;
+                    earHit = { s: s, f: f };
+                    wrongDots = {};
+                    statusEl.textContent = '对了：' + where + ' = ' + CHORD.ROOT_NAMES[earTarget.pc];
+                    renderEarSide();
+                    paintDots();
+                    playMidi(earTarget.midi);
+                    earTimer = setTimeout(function () {
+                        earTimer = null;
+                        if (mode === 'ear' && card && !card.hidden) newEarQuestion();
+                    }, 1150);
+                } else {
+                    if (!earTried) {
+                        earTried = true;
+                        total++;
+                        streak = 0;
+                    }
+                    wrongDots[s + '-' + f] = true;
+                    statusEl.textContent = '那里是 ' + CHORD.ROOT_NAMES[pc] + '，不是目标音' +
+                        (refChk.checked ? '，先听参照 C 再听目标音' : '，再听一遍');
+                    renderEarSide();
+                    paintDots();
+                }
             }
 
             function newQuestion() {
+                if (mode !== 'quiz') return;
                 target = {
                     s: Math.floor(Math.random() * 6),
                     f: 1 + Math.floor(Math.random() * maxFret)
@@ -4689,7 +5331,11 @@ function startOverlay() {
 
                 if (ok) {
                     statusEl.textContent = where + ' = ' + name;
-                    setTimeout(newQuestion, 620);       // 对了就往下走，别拖节奏
+                    if (quizTimer) clearTimeout(quizTimer);
+                    quizTimer = setTimeout(function () {
+                        quizTimer = null;
+                        if (mode === 'quiz') newQuestion();
+                    }, 620);       // 对了就往下走，别拖节奏
                 } else {
                     statusEl.textContent = '答错：' + where + ' = ' + name;
                     nextBtn.hidden = false;             // 停在原位，等你自己确认
@@ -4697,33 +5343,72 @@ function startOverlay() {
             }
 
             function setMode(m) {
+                if (earTimer) { clearTimeout(earTimer); earTimer = null; }
+                if (quizTimer) { clearTimeout(quizTimer); quizTimer = null; }
                 mode = m;
                 quizBtn.classList.toggle('is-playing', m === 'quiz');
                 findBtn.classList.toggle('is-playing', m === 'find');
-                clearBtn.hidden = (m === 'quiz');
+                earBtn.classList.toggle('is-playing', m === 'ear');
+                clearBtn.hidden = (m !== 'find');
                 rangeField.hidden = (m !== 'quiz');   // 抽题范围只对认音练习有意义
+                replayBtn.hidden = (m !== 'ear');
+                refField.hidden = (m !== 'ear');
                 nextBtn.hidden = true;
                 svg.classList.toggle('is-quiz', m === 'quiz');
                 picked = {};
                 target = null;
                 last = null;
                 locked = false;
+                earTarget = null;
+                earTried = false;
+                earDone = false;
+                earHit = null;
+                wrongDots = {};
                 statusEl.textContent = '';
 
                 if (m === 'quiz') {
                     newQuestion();
-                } else {
+                } else if (m === 'find') {
                     renderSide();
                     paintDots();
+                } else {
+                    renderEarSide();
+                    paintDots();
+                    newEarQuestion();
                 }
             }
 
+            function stop() {
+                if (earTimer) { clearTimeout(earTimer); earTimer = null; }
+            }
+
+            function enter() {
+                if (mode !== 'ear' || !card || card.hidden) return;
+                if (earTarget && earDone) {
+                    // 上一题答对后切走页面：计时器被取消，回来直接出一题新的，别停在已揭晓的题上
+                    newEarQuestion();
+                    return;
+                }
+                if (earTarget && !earDone) {
+                    statusEl.textContent = refChk.checked ? '先听参照 C，再听目标音' : '听目标音，在指板上找';
+                    playEarTarget();
+                }
+            }
+
+            function saveFret() {
+                WState.set('fret', { range: rangeSel.value, mode: mode, ref: refChk.checked });
+            }
+
             svg.addEventListener('click', function (e) {
-                if (mode !== 'find') return;
                 var t = e.target;
                 if (!t || !t.classList || !t.classList.contains('fb-dot')) return;
                 var s = parseInt(t.getAttribute('data-s'), 10);
                 var f = parseInt(t.getAttribute('data-f'), 10);
+                if (mode === 'ear') {
+                    earAnswer(s, f);
+                    return;
+                }
+                if (mode !== 'find') return;
                 var k = s + '-' + f;
                 if (picked[k]) delete picked[k];
                 else picked[k] = true;
@@ -4733,16 +5418,32 @@ function startOverlay() {
 
             quizBtn.addEventListener('click', function () {
                 setMode('quiz');
-                WState.set('fret', { range: rangeSel.value, mode: mode });
+                saveFret();
             });
             findBtn.addEventListener('click', function () {
                 setMode('find');
-                WState.set('fret', { range: rangeSel.value, mode: mode });
+                saveFret();
+            });
+            earBtn.addEventListener('click', function () {
+                setMode('ear');
+                saveFret();
             });
             clearBtn.addEventListener('click', function () {
                 picked = {};
                 paintDots();
                 renderSide();
+            });
+            replayBtn.addEventListener('click', function () {
+                if (mode !== 'ear' || !earTarget || earDone) return;
+                statusEl.textContent = '再听：' + (refChk.checked ? '参照 C → 目标音' : '目标音');
+                playEarTarget();
+            });
+            refChk.addEventListener('change', function () {
+                saveFret();
+                if (mode === 'ear') {
+                    renderEarSide();
+                    if (!earDone && card && !card.hidden) playEarTarget();
+                }
             });
 
             // 答错时停着不走，靠这个按钮往下翻
@@ -4754,15 +5455,19 @@ function startOverlay() {
             if (savedFret.range && Array.prototype.some.call(rangeSel.options, function (o) { return o.value === String(savedFret.range); })) {
                 rangeSel.value = String(savedFret.range);
             }
+            if (typeof savedFret.ref === 'boolean') refChk.checked = savedFret.ref;
             rangeSel.addEventListener('change', function () {
                 maxFret = parseInt(rangeSel.value, 10) || 7;
                 if (mode === 'quiz') newQuestion();
-                WState.set('fret', { range: rangeSel.value, mode: mode });
+                saveFret();
             });
 
             maxFret = parseInt(rangeSel.value, 10) || 7;
             buildBoard();
-            setMode(savedFret.mode === 'find' ? 'find' : 'quiz');
+            var initialMode = savedFret.mode === 'find' || savedFret.mode === 'ear' ? savedFret.mode : 'quiz';
+            setMode(initialMode);
+
+            return { stop: stop, enter: enter };
         })();
 
         // ===================================================================
@@ -5132,6 +5837,1156 @@ function startOverlay() {
             })();
         })();
 
+// ===================================================================
+        // 十、节奏视奏（拍击读谱）
+        // ===================================================================
+        var rhythmApi = (function initRhythm() {
+            var playBtn = document.getElementById('rtPlay');
+            var newBtn = document.getElementById('rtNew');
+            var bpmInput = document.getElementById('rtBpm');
+            var levelSel = document.getElementById('rtLevel');
+            var guideChk = document.getElementById('rtGuide');
+            var stripEl = document.getElementById('rtStrip');
+            var subEl = document.getElementById('rtSub');
+            var beatEls = Array.prototype.slice.call(document.querySelectorAll('#rtBeats span'));
+            var tapBtn = document.getElementById('rtTap');
+            var feedEl = document.getElementById('rtFeed');
+            var statsEl = document.getElementById('rtStats');
+
+            var saved = WState.get('rhythm') || {};
+            function clampInt(v, lo, hi, fallback) {
+                v = parseInt(v, 10);
+                if (isNaN(v)) return fallback;
+                return Math.max(lo, Math.min(hi, v));
+            }
+            var bpmVal = clampInt(saved.bpm, 40, 200, 80);
+            var levelVal = clampInt(saved.level, 1,5, 1);
+            var guideVal = typeof saved.guide === 'boolean' ? saved.guide : true;
+
+            var spb = 4;
+            var totalSlots = 16;
+            var events = [];
+            var noteEvs = [];
+            var noteEls = [];
+            var playing = false;
+            var startTime = 0;
+            var beatDur = 0;
+            var barDur = 0;
+            var schedTimer = null;
+            var uiTimer = null;
+            var nextClick = -4;
+            var hitKeys = {};
+            var lastBar = -1;
+            var lastBeat = -1;
+            var lastActiveEv = -1;
+            var stats = blankStats();
+            var tapPulseTimer = null;
+
+            function blankStats() {
+                return { notes: 0, hit: 0, good: 0, sumAbs: 0, extra: 0 };
+            }
+
+            function saveRhythm() {
+                WState.set('rhythm', { bpm: bpmVal, level: levelVal, guide: guideChk.checked });
+            }
+
+            function pickWeighted(list, weights) {
+                var sum = 0;
+                for (var i = 0; i < weights.length; i++) sum += weights[i];
+                var r = Math.random() * sum;
+                for (var j = 0; j < list.length; j++) {
+                    r -= weights[j];
+                    if (r <= 0) return list[j];
+                }
+                return list[list.length - 1];
+            }
+
+            function appendTpl(out, tpl, baseSlot) {
+                var pos = baseSlot;
+                tpl.forEach(function (item) {
+                    out.push({ s: pos, d: item[0], rest: !!item[1] });
+                    pos += item[0];
+                });
+            }
+
+            function genEvents(level) {
+                var out = [];
+                var attempts = 0;
+                do {
+                    out = [];
+                    if (level === 1) {
+                        var beats = [];
+                        for (var b = 0; b < 4; b++) beats.push(Math.random() < 0.68 ? 'n' : 'r');
+                        if (beats.join('') === 'rrrr') beats[1] = 'n';
+                        var i = 0;
+                        while (i < 4) {
+                            if (beats[i] === 'r') {
+                                out.push({ s: i * 4, d: 4, rest: true });
+                                i++;
+                            } else if (i + 1 < 4 && beats[i + 1] === 'n' && Math.random() < 0.35) {
+                                out.push({ s: i * 4, d: 8, rest: false });
+                                i += 2;
+                            } else {
+                                out.push({ s: i * 4, d: 4, rest: false });
+                                i++;
+                            }
+                        }
+                    } else if (level === 2) {
+                        var tpls2 = [
+                            [[4, 0]],
+                            [[2, 0], [2, 0]],
+                            [[2, 0], [2, 1]],
+                            [[2, 1], [2, 0]],
+                            [[4, 1]]
+                        ];
+                        var weights2 = [0.25, 0.33, 0.16, 0.14, 0.12];
+                        for (var b2 = 0; b2 < 4; b2++) appendTpl(out, pickWeighted(tpls2, weights2), b2 * 4);
+                    } else if (level === 3) {
+                        var tpls3 = [
+                            [[8, 0]],
+                            [[4, 0], [4, 0]],
+                            [[6, 0], [2, 0]],
+                            [[2, 0], [6, 0]],
+                            [[2, 0], [4, 0], [2, 0]],
+                            [[4, 0], [2, 0], [2, 0]],
+                            [[4, 0], [4, 1]],
+                            [[4, 1], [4, 0]],
+                            [[2, 0], [2, 1], [4, 0]],
+                            [[2, 0], [2, 0], [4, 1]]
+                        ];
+                        var weights3 = [0.08, 0.14, 0.16, 0.11, 0.15, 0.12, 0.07, 0.07, 0.05, 0.05];
+                        for (var p = 0; p < 2; p++) appendTpl(out, pickWeighted(tpls3, weights3), p * 8);
+                    } else if (level === 4) {
+                        var tpls4 = [
+                            [[4, 0]],
+                            [[2, 0], [2, 0]],
+                            [[1, 0], [1, 0], [2, 0]],
+                            [[2, 0], [1, 0], [1, 0]],
+                            [[1, 0], [1, 0], [1, 0], [1, 0]],
+                            [[2, 0], [1, 0], [1, 1]],
+                            [[1, 0], [1, 0], [2, 1]],
+                            [[1, 0], [1, 1], [2, 0]],
+                            [[2, 0], [2, 1]],
+                            [[2, 1], [2, 0]]
+                        ];
+                        var weights4 = [0.14, 0.18, 0.14, 0.12, 0.15, 0.07, 0.05, 0.06, 0.05, 0.04];
+                        for (var b4 = 0; b4 < 4; b4++) appendTpl(out, pickWeighted(tpls4, weights4), b4 * 4);
+                    } else {
+                        var tpls5 = [
+                            [[3, 0]],
+                            [[1, 0], [1, 0], [1, 0]],
+                            [[1, 0], [1, 0], [1, 1]],
+                            [[1, 1], [1, 0], [1, 0]],
+                            [[1, 0], [2, 0]],
+                            [[2, 0], [1, 0]]
+                        ];
+                        var weights5 = [0.2, 0.32, 0.12, 0.1, 0.13, 0.13];
+                        for (var b5 = 0; b5 < 4; b5++) appendTpl(out, pickWeighted(tpls5, weights5), b5 * 3);
+                    }
+                    var count = 0;
+                    out.forEach(function (e) { if (!e.rest) count++; });
+                    if (count >= 2) break;
+                    attempts++;
+                } while (attempts < 30);
+                return out;
+            }
+
+            function durLabel(d) {
+                if (spb === 3) {
+                    if (d >= 3) return '1';
+                    if (d === 2) return '⅔';
+                    return '⅓';
+                }
+                var beats = d / 4;
+                if (beats === 2) return '2';
+                if (beats === 1.5) return '1½';
+                if (beats === 1) return '1';
+                if (beats === 0.75) return '¾';
+                if (beats === 0.5) return '½';
+                if (beats === 0.25) return '¼';
+                return String(beats);
+            }
+
+            function renderPattern() {
+                spb = levelVal === 5 ? 3 : 4;
+                totalSlots = spb * 4;
+                events = genEvents(levelVal);
+                noteEvs = [];
+                noteEls = [];
+                stripEl.innerHTML = '';
+                stripEl.style.gridTemplateColumns = 'repeat(' + totalSlots + ', minmax(0, 1fr))';
+                subEl.style.gridTemplateColumns = 'repeat(' + totalSlots + ', minmax(0, 1fr))';
+                events.forEach(function (ev, idx) {
+                    var cell = document.createElement('div');
+                    cell.className = 'rt-cell ' + (ev.rest ? 'rt-rest' : 'rt-note');
+                    cell.style.gridColumn = (ev.s + 1) + ' / span ' + ev.d;
+                    cell.textContent = ev.rest ? (ev.d >= 2 ? '休' : '·') : durLabel(ev.d);
+                    stripEl.appendChild(cell);
+                    if (ev.rest) {
+                        noteEls[idx] = null;
+                    } else {
+                        ev.idx = idx;
+                        noteEvs.push(ev);
+                        noteEls[idx] = cell;
+                    }
+                });
+                subEl.innerHTML = '';
+                var subs = spb === 4 ? ['1', 'e', '&', 'a'] : ['1', '·', '·'];
+                for (var s = 0; s < totalSlots; s++) {
+                    var sp = document.createElement('span');
+                    sp.textContent = subs[s % spb];
+                    subEl.appendChild(sp);
+                }
+            }
+
+            function clearHits() {
+                events.forEach(function (ev, idx) {
+                    if (noteEls[idx]) noteEls[idx].classList.remove('is-hit');
+                });
+            }
+
+            function clearLive() {
+                events.forEach(function (ev, idx) {
+                    if (noteEls[idx]) noteEls[idx].classList.remove('is-now');
+                });
+                beatEls.forEach(function (b) { b.classList.remove('is-now'); });
+                lastActiveEv = -1;
+                lastBeat = -1;
+            }
+
+            function highlightBeat(idx) {
+                if (idx === lastBeat) return;
+                beatEls.forEach(function (b, i) { b.classList.toggle('is-now', i === idx); });
+                lastBeat = idx;
+            }
+
+            function setFeed(text, cls) {
+                feedEl.className = 'rt-feed' + (cls ? ' ' + cls : '');
+                feedEl.textContent = text;
+            }
+
+            function updateStats() {
+                var avg = stats.hit ? Math.round(stats.sumAbs / stats.hit * 1000) : 0;
+                statsEl.innerHTML = '本次：击中 <b>' + stats.hit + '</b> / 音符 <b>' + stats.notes +
+                    '</b> · 准时 <b>' + stats.good + '</b> · 平均偏差 <b>±' + avg +
+                    ' ms</b> · 空拍 <b>' + stats.extra + '</b>';
+            }
+
+            function rtClick(c, t, kind) {
+                var o = c.createOscillator();
+                var g = c.createGain();
+                o.type = kind === 'soft' ? 'sine' : 'triangle';
+                o.frequency.setValueAtTime(kind === 'accent' ? 1320 : kind === 'beat' ? 990 : 850, t);
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(kind === 'accent' ? 0.2 : kind === 'beat' ? 0.12 : 0.07, t + 0.002);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+                o.connect(g);
+                g.connect(c.destination);
+                o.start(t);
+                o.stop(t + 0.07);
+            }
+
+            function scheduleClicks() {
+                if (!playing) return;
+                var c = audioCtx();
+                var now = c.currentTime;
+                var horizon = now + 0.16;
+                while (true) {
+                    var t = startTime + nextClick * beatDur;
+                    if (t > horizon) break;
+                    if (nextClick < 0) {
+                        rtClick(c, Math.max(t, now + 0.005), nextClick === -4 ? 'accent' : 'beat');
+                    } else if (guideChk.checked) {
+                        var inBar = nextClick % 4;
+                        rtClick(c, Math.max(t, now + 0.005), inBar === 0 ? 'accent' : 'beat');
+                    }
+                    nextClick++;
+                }
+            }
+
+            function uiTick() {
+                if (!playing) return;
+                var c = audioCtx();
+                var now = c.currentTime;
+                var rel = now - startTime;
+                if (rel < 0) {
+                    var ci = Math.floor((rel + barDur) / beatDur);
+                    if (ci < 0) ci = 0;
+                    if (ci > 3) ci = 3;
+                    highlightBeat(ci);
+                    setFeed('预备拍 ' + (ci + 1) + ' / 4', '');
+                    return;
+                }
+                var bar = Math.floor(rel / barDur);
+                var local = rel - bar * barDur;
+                if (bar !== lastBar) {
+                    stats.notes += noteEvs.length;
+                    lastBar = bar;
+                    clearHits();
+                    updateStats();
+                    if (bar === 0) setFeed('开始！跟着色块的起点打', '');
+                }
+                var beatIdx = Math.floor(local / beatDur);
+                if (beatIdx > 3) beatIdx = 3;
+                highlightBeat(beatIdx);
+                var slot = local / (beatDur / spb);
+                var active = -1;
+                for (var ni = 0; ni < noteEvs.length; ni++) {
+                    var ev = noteEvs[ni];
+                    if (slot >= ev.s && slot < ev.s + ev.d) { active = ev.idx; break; }
+                }
+                if (active !== lastActiveEv) {
+                    if (lastActiveEv >= 0 && noteEls[lastActiveEv]) noteEls[lastActiveEv].classList.remove('is-now');
+                    if (active >= 0 && noteEls[active]) noteEls[active].classList.add('is-now');
+                    lastActiveEv = active;
+                }
+            }
+
+            function pulseTap() {
+                tapBtn.classList.add('is-pulse');
+                if (tapPulseTimer) clearTimeout(tapPulseTimer);
+                tapPulseTimer = setTimeout(function () {
+                    tapBtn.classList.remove('is-pulse');
+                    tapPulseTimer = null;
+                }, 95);
+            }
+
+            function tap() {
+                if (!playing) {
+                    setFeed('先点「开始」进入预备拍', '');
+                    return;
+                }
+                var c = audioCtx();
+                var now = c.currentTime;
+                var rel = now - startTime;
+                if (rel < -0.05) {
+                    setFeed('预备拍，先听稳再开始', '');
+                    return;
+                }
+                var bar = Math.floor(rel / barDur);
+                if (bar < 0) bar = 0;
+                var local = rel - bar * barDur;
+                var slotDur = beatDur / spb;
+                var tol = Math.max(0.045, Math.min(0.17, beatDur * 0.38, slotDur));
+                var perfect = Math.max(0.03, Math.min(0.06, beatDur * 0.1, slotDur * 0.35));
+                var best = null;
+                for (var pass = 0; pass < 2; pass++) {
+                    var b = bar + pass;
+                    for (var ni = 0; ni < noteEvs.length; ni++) {
+                        var ev = noteEvs[ni];
+                        var tRel = (b - bar) * barDur + ev.s * slotDur;
+                        var delta = local - tRel;
+                        if (!best || Math.abs(delta) < Math.abs(best.delta)) {
+                            best = { b: b, ev: ev, delta: delta };
+                        }
+                    }
+                }
+                if (best && Math.abs(best.delta) <= tol) {
+                    var key = best.b + ':' + best.ev.s;
+                    if (hitKeys[key]) {
+                        pulseTap();
+                        setFeed('这一拍已经打过了', 'is-warn');
+                        return;
+                    }
+                    hitKeys[key] = true;
+                    stats.hit++;
+                    var ms = Math.round(best.delta * 1000);
+                    var absd = Math.abs(best.delta);
+                    stats.sumAbs += absd;
+                    if (absd <= perfect) {
+                        stats.good++;
+                        setFeed('准 · ' + (ms >= 0 ? '+' : '') + ms + ' ms', 'is-right');
+                    } else {
+                        setFeed((best.delta < 0 ? '偏早 ' : '偏晚 +') + ms + ' ms', 'is-warn');
+                    }
+                    var el = noteEls[best.ev.idx];
+                    if (el) el.classList.add('is-hit');
+                    pulseTap();
+                    updateStats();
+                } else {
+                    stats.extra++;
+                    pulseTap();
+                    setFeed('空拍：这里没有音符', 'is-wrong');
+                    updateStats();
+                }
+            }
+
+            function start() {
+                if (playing) return;
+                if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
+                if (uiTimer) { clearInterval(uiTimer); uiTimer = null; }
+                var c = audioCtx();
+                bpmVal = clampInt(bpmInput.value, 40, 200, bpmVal);
+                bpmInput.value = String(bpmVal);
+                beatDur = 60 / bpmVal;
+                barDur = beatDur * 4;
+                startTime = c.currentTime + 0.45 + barDur;
+                stats = blankStats();
+                hitKeys = {};
+                lastBar = -1;
+                clearHits();
+                clearLive();
+                updateStats();
+                playing = true;
+                playBtn.textContent = '■ 停止';
+                playBtn.classList.add('is-playing');
+                tapBtn.classList.remove('is-idle');
+                nextClick = -4;
+                scheduleClicks();
+                schedTimer = setInterval(scheduleClicks, 25);
+                uiTimer = setInterval(uiTick, 30);
+                uiTick();
+            }
+
+            function stop() {
+                if (!playing) return;
+                playing = false;
+                if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
+                if (uiTimer) { clearInterval(uiTimer); uiTimer = null; }
+                playBtn.textContent = '▶ 开始';
+                playBtn.classList.remove('is-playing');
+                tapBtn.classList.add('is-idle');
+                clearLive();
+                clearHits();
+                setFeed('已停止', '');
+            }
+
+            function newPattern() {
+                stop();
+                renderPattern();
+                clearLive();
+                updateStats();
+                setFeed('换了一条，点「开始」', '');
+            }
+
+            playBtn.addEventListener('click', function () {
+                if (playing) stop(); else start();
+                playBtn.blur();
+            });
+            newBtn.addEventListener('click', function () {
+                newPattern();
+                newBtn.blur();
+            });
+            levelSel.addEventListener('change', function () {
+                stop();
+                levelVal = clampInt(levelSel.value, 1, 5, 1);
+                saveRhythm();
+                renderPattern();
+                clearLive();
+                updateStats();
+                setFeed('难度已切换，点「开始」', '');
+            });
+            bpmInput.addEventListener('input', function () {
+                var v = parseInt(bpmInput.value, 10);
+                if (isNaN(v)) return;
+                if (playing) stop();
+                bpmVal = Math.max(40, Math.min(200, v));
+                saveRhythm();
+                setFeed('BPM 改为 ' + bpmVal + '，点「开始」', '');
+            });
+            bpmInput.addEventListener('change', function () {
+                bpmVal = clampInt(bpmInput.value, 40, 200, bpmVal);
+                bpmInput.value = String(bpmVal);
+                if (playing) stop();
+                saveRhythm();
+            });
+            guideChk.addEventListener('change', function () {
+                saveRhythm();
+            });
+            tapBtn.addEventListener('pointerdown', function (e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                tap();
+            });
+            tapBtn.addEventListener('click', function (e) {
+                if (e.detail === 0) tap();
+            });
+
+            bpmInput.value = String(bpmVal);
+            levelSel.value = String(levelVal);
+            guideChk.checked = guideVal;
+            renderPattern();
+            updateStats();
+
+            return {
+                stop: stop,
+                isPlaying: function () { return playing; },
+                tap: tap
+            };
+        })();
+
+// ===================================================================
+        // 十一、音阶指板
+        // ===================================================================
+        var scaleApi = (function initScale() {
+            var MODES = [
+                { id: 'major',      label: '大调',       ivs: [0, 2, 4, 5, 7, 9, 11],     degs: ['1', '2', '3', '4', '5', '6', '7'] },
+                { id: 'minor',      label: '自然小调',   ivs: [0, 2, 3, 5, 7, 8, 10],     degs: ['1', '2', '♭3', '4', '5', '♭6', '♭7'] },
+                { id: 'pentaMaj',   label: '大调五声',   ivs: [0, 2, 4, 7, 9],            degs: ['1', '2', '3', '5', '6'] },
+                { id: 'pentaMin',   label: '小调五声',   ivs: [0, 3, 5, 7, 10],           degs: ['1', '♭3', '4', '5', '♭7'] },
+                { id: 'blues',      label: '布鲁斯',     ivs: [0, 3, 5, 6, 7, 10],        degs: ['1', '♭3', '4', '♭5', '5', '♭7'] },
+                { id: 'dorian',     label: '多利亚',     ivs: [0, 2, 3, 5, 7, 9, 10],     degs: ['1', '2', '♭3', '4', '5', '6', '♭7'] },
+                { id: 'phrygian',   label: '弗里吉亚',   ivs: [0, 1, 3, 5, 7, 8, 10],     degs: ['1', '♭2', '♭3', '4', '5', '♭6', '♭7'] },
+                { id: 'lydian',     label: '利底亚',     ivs: [0, 2, 4, 6, 7, 9, 11],     degs: ['1', '2', '3', '♯4', '5', '6', '7'] },
+                { id: 'mixolydian', label: '混合利底亚', ivs: [0, 2, 4, 5, 7, 9, 10],     degs: ['1', '2', '3', '4', '5', '6', '♭7'] },
+                { id: 'locrian',    label: '洛克里亚',   ivs: [0, 1, 3, 5, 6, 8, 10],     degs: ['1', '♭2', '♭3', '4', '♭5', '♭6', '♭7'] },
+                { id: 'harmonic',   label: '和声小调',   ivs: [0, 2, 3, 5, 7, 8, 11],     degs: ['1', '2', '♭3', '4', '5', '♭6', '7'] }
+            ];
+            var OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+            var FLAT_ROOTS = { 1: true, 3: true, 5: true, 6: true, 8: true, 10: true };
+
+            var rootSel = document.getElementById('scRoot');
+            var modeSel = document.getElementById('scMode');
+            var rangeSel = document.getElementById('scRange');
+            var labelSel = document.getElementById('scLabel');
+            var ascBtn = document.getElementById('scAsc');
+            var descBtn = document.getElementById('scDesc');
+            var readoutEl = document.getElementById('scReadout');
+            var nowEl = document.getElementById('scNow');
+            var svg = document.getElementById('scSvg');
+
+            var NFRET = 12;
+            var SX = 13;
+            var X0 = 32 + SX;
+            var DX = 24;
+            var Y0 = 22;
+            var DY = 28;
+            var OPEN_X = 12 + SX;
+            var dotEls = [];
+            var labEls = [];
+
+            function cxOf(f) { return f === 0 ? OPEN_X : X0 + (f - 0.5) * DX; }
+            function cyOf(s) { return Y0 + s * DY; }
+            function pcAt(s, f) { return (CHORD.STR_PC[s] + f) % 12; }
+
+            function buildBoard() {
+                var rightEdge = X0 + NFRET * DX;
+                var bottom = Y0 + 5 * DY;
+                var parts = [];
+                var i, s, f;
+                for (i = 0; i <= NFRET; i++) {
+                    var x = X0 + i * DX;
+                    parts.push('<line class="' + (i === 0 ? 'fb-nut' : 'fb-line') +
+                        '" x1="' + x + '" y1="' + Y0 + '" x2="' + x + '" y2="' + bottom + '" />');
+                }
+                for (s = 0; s < 6; s++) {
+                    parts.push('<line class="fb-line" x1="' + OPEN_X + '" y1="' + cyOf(s) +
+                        '" x2="' + rightEdge + '" y2="' + cyOf(s) + '" />');
+                    parts.push('<text class="fb-str" x="' + (SX / 2 + 1) + '" y="' + cyOf(s) + '">' + (s + 1) + '</text>');
+                }
+                for (f = 1; f <= NFRET; f++) {
+                    parts.push('<text class="fb-num" x="' + (X0 + (f - 0.5) * DX) +
+                        '" y="' + (bottom + 14) + '">' + f + '</text>');
+                }
+                dotEls = [];
+                labEls = [];
+                for (s = 0; s < 6; s++) {
+                    for (f = 0; f <= NFRET; f++) {
+                        var key = s + '-' + f;
+                        parts.push('<circle class="sc-dot" data-s="' + s + '" data-f="' + f +
+                            '" data-k="' + key + '" cx="' + cxOf(f) + '" cy="' + cyOf(s) + '" r="8.3" />');
+                        parts.push('<text class="sc-lab" data-lab="' + key + '" x="' + cxOf(f) +
+                            '" y="' + cyOf(s) + '"></text>');
+                    }
+                }
+                svg.innerHTML = parts.join('');
+                svg.setAttribute('viewBox', '0 0 ' + (rightEdge + 22) + ' ' + (bottom + 24));
+                dotEls = Array.prototype.slice.call(svg.querySelectorAll('.sc-dot'));
+                labEls = Array.prototype.slice.call(svg.querySelectorAll('.sc-lab'));
+            }
+
+            var saved = WState.get('scale') || {};
+            var rootPc = parseInt(saved.root, 10);
+            if (isNaN(rootPc) || rootPc < 0 || rootPc > 11) rootPc = 0;
+            var modeId = saved.mode || 'major';
+            if (!MODES.some(function (m) { return m.id === modeId; })) modeId = 'major';
+            var labelVal = saved.label === 'note' ? 'note' : 'deg';
+            var rangeVal = saved.range || '0-5';
+            if (!Array.prototype.some.call(rangeSel.options, function (o) { return o.value === rangeVal; })) rangeVal = '0-5';
+
+            function getMode() {
+                for (var i = 0; i < MODES.length; i++) if (MODES[i].id === modeId) return MODES[i];
+                return MODES[0];
+            }
+
+            function noteNamePc(pc) {
+                return FLAT_ROOTS[rootPc] ? CHORD.FLAT_NAMES[pc] : CHORD.ROOT_NAMES[pc];
+            }
+
+            function scaleInfo(pc) {
+                var mode = getMode();
+                var iv = (pc - rootPc + 12) % 12;
+                for (var i = 0; i < mode.ivs.length; i++) {
+                    if (mode.ivs[i] === iv) {
+                        return { inScale: true, root: iv === 0, deg: mode.degs[i], index: i };
+                    }
+                }
+                return { inScale: false, root: false, deg: '', index: -1 };
+            }
+
+            function activeRange() {
+                var parts = String(rangeSel.value || '0-5').split('-');
+                return { lo: parseInt(parts[0], 10) || 0, hi: parseInt(parts[1], 10) || 12 };
+            }
+
+            function renderReadout() {
+                var mode = getMode();
+                var names = mode.ivs.map(function (iv) {
+                    return noteNamePc((rootPc + iv) % 12);
+                });
+                readoutEl.innerHTML = '<b>' + noteNamePc(rootPc) + ' ' + mode.label + '</b>' +
+                    '<span>级数：' + mode.degs.join(' ') + '</span>' +
+                    '<span>音名：' + names.join(' ') + '</span>';
+            }
+
+            function paint() {
+                var rng = activeRange();
+                var useNote = labelSel.value === 'note';
+                dotEls.forEach(function (d, i) {
+                    var s = parseInt(d.getAttribute('data-s'), 10);
+                    var f = parseInt(d.getAttribute('data-f'), 10);
+                    var inRange = f >= rng.lo && f <= rng.hi;
+                    var pc = pcAt(s, f);
+                    var info = scaleInfo(pc);
+                    d.classList.toggle('is-in', !!(inRange && info.inScale));
+                    d.classList.toggle('is-root', !!(inRange && info.inScale && info.root));
+                    d.classList.toggle('is-out', !inRange);
+                    var lab = labEls[i];
+                    if (!inRange || !info.inScale) {
+                        lab.textContent = '';
+                    } else {
+                        lab.textContent = useNote ? noteNamePc(pc) : info.deg;
+                    }
+                });
+            }
+
+            function render() {
+                renderReadout();
+                paint();
+            }
+
+            var seqDir = null;
+            var seqTimers = [];
+            var seqNowTimer = null;
+
+            function clearNowDots() {
+                dotEls.forEach(function (d) { d.classList.remove('is-now'); });
+            }
+
+            function stopSeq(silent) {
+                seqTimers.forEach(function (t) { clearTimeout(t); });
+                seqTimers = [];
+                if (seqNowTimer) { clearTimeout(seqNowTimer); seqNowTimer = null; }
+                seqDir = null;
+                ascBtn.classList.remove('is-playing');
+                descBtn.classList.remove('is-playing');
+                clearNowDots();
+                if (!silent) nowEl.textContent = '已停止';
+            }
+
+            function stop() {
+                stopSeq(true);
+            }
+
+            function playSeq(dir) {
+                var prev = seqDir;
+                stopSeq(true);
+                if (prev === dir) {
+                    nowEl.textContent = '已停止';
+                    return;
+                }
+                seqDir = dir;
+                (dir === 'asc' ? ascBtn : descBtn).classList.add('is-playing');
+                var mode = getMode();
+                var rootMidi = 48 + rootPc;
+                var midis = [];
+                var degs = [];
+                mode.ivs.forEach(function (iv, i) {
+                    midis.push(rootMidi + iv);
+                    degs.push(mode.degs[i]);
+                });
+                midis.push(rootMidi + 12);
+                degs.push('1');
+                if (dir === 'desc') {
+                    midis.reverse();
+                    degs.reverse();
+                }
+                var idx = 0;
+                function step() {
+                    if (!seqDir) return;
+                    var c = audioCtx();
+                    var midi = midis[idx];
+                    var pc = midi % 12;
+                    pluck(c, midi, c.currentTime + 0.02, 0.13);
+                    clearNowDots();
+                    dotEls.forEach(function (d) {
+                        if (pcAt(parseInt(d.getAttribute('data-s'), 10), parseInt(d.getAttribute('data-f'), 10)) === pc) {
+                            d.classList.add('is-now');
+                        }
+                    });
+                    var info = scaleInfo(pc);
+                    nowEl.textContent = '播放：' + noteNamePc(pc) + ' · ' + (info.deg || '') + ' 级';
+                    idx++;
+                    if (idx < midis.length) {
+                        seqTimers.push(setTimeout(step, 340));
+                    } else {
+                        seqTimers.push(setTimeout(function () {
+                            if (seqNowTimer) { clearTimeout(seqNowTimer); seqNowTimer = null; }
+                            seqNowTimer = setTimeout(function () {
+                                if (!seqDir) return;
+                                stopSeq(true);
+                                nowEl.textContent = '播放结束';
+                            }, 420);
+                        }, 340));
+                    }
+                }
+                step();
+            }
+
+            svg.addEventListener('click', function (e) {
+                var t = e.target;
+                if (!t || !t.classList || !t.classList.contains('sc-dot')) return;
+                var s = parseInt(t.getAttribute('data-s'), 10);
+                var f = parseInt(t.getAttribute('data-f'), 10);
+                var rng = activeRange();
+                if (f < rng.lo || f > rng.hi) return;
+                var pc = pcAt(s, f);
+                var midi = OPEN_MIDI[s] + f;
+                var c = audioCtx();
+                pluck(c, midi, c.currentTime + 0.02, 0.16);
+                var info = scaleInfo(pc);
+                var where = (s + 1) + ' 弦 · ' + (f === 0 ? '空弦' : f + ' 品');
+                nowEl.textContent = where + ' · ' + noteNamePc(pc) + (info.inScale ? ' · ' + info.deg + ' 级' : ' · 不在 ' + noteNamePc(rootPc) + ' ' + getMode().label + '里');
+            });
+
+            // 填充调式选项
+            MODES.forEach(function (m) {
+                var op = document.createElement('option');
+                op.value = m.id;
+                op.textContent = m.label;
+                modeSel.appendChild(op);
+            });
+            rootSel.value = String(rootPc);
+            modeSel.value = modeId;
+            rangeSel.value = rangeVal;
+            labelSel.value = labelVal;
+
+            rootSel.addEventListener('change', function () {
+                rootSel.blur();
+                stopSeq(true);
+                rootPc = parseInt(rootSel.value, 10) || 0;
+                render();
+                saveScale();
+                nowEl.textContent = '点任意位置试听；上行 / 下行按一个八度播放';
+            });
+            modeSel.addEventListener('change', function () {
+                modeSel.blur();
+                stopSeq(true);
+                modeId = modeSel.value;
+                render();
+                saveScale();
+                nowEl.textContent = '点任意位置试听；上行 / 下行按一个八度播放';
+            });
+            rangeSel.addEventListener('change', function () {
+                stopSeq(true);
+                render();
+                saveScale();
+            });
+            labelSel.addEventListener('change', function () {
+                paint();
+                saveScale();
+            });
+            ascBtn.addEventListener('click', function () { playSeq('asc'); ascBtn.blur(); });
+            descBtn.addEventListener('click', function () { playSeq('desc'); descBtn.blur(); });
+
+            function saveScale() {
+                WState.set('scale', { root: rootPc, mode: modeId, range: rangeSel.value, label: labelSel.value });
+            }
+
+            buildBoard();
+            render();
+
+            return { stop: stop };
+        })();
+
+// ===================================================================
+        // 十二、五线谱认音
+        // ===================================================================
+        var staffApi = (function initStaff() {
+            var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+            var SEMI = [0, 2, 4, 5, 7, 9, 11];
+            var CLEFS = {
+                treble: {
+                    label: '高音谱号',
+                    glyph: '𝄞',
+                    baseDia: 4 * 7 + 2, // 最下面一条线 E4
+                    basicLo: 4 * 7 + 2, // E4
+                    basicHi: 5 * 7 + 3, // F5
+                    ledgerLo: 4 * 7 + 0, // C4
+                    ledgerHi: 6 * 7 + 0 // C6
+                },
+                bass: {
+                    label: '低音谱号',
+                    glyph: '𝄢',
+                    baseDia: 2 * 7 + 4, // 最下面一条线 G2
+                    basicLo: 2 * 7 + 4, // G2
+                    basicHi: 3 * 7 + 5, // A3
+                    ledgerLo: 2 * 7 + 2, // E2
+                    ledgerHi: 4 * 7 + 0 // C4
+                }
+            };
+            var ACC_CHOICES = { 0: [0, 1], 1: [-1, 1], 2: [-1], 3: [1], 4: [-1, 1], 5: [-1, 1], 6: [-1] };
+            var KEY12 = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B'];
+            var LINE_NAMES = ['第一线', '第一间', '第二线', '第二间', '第三线', '第三间', '第四线', '第四间', '第五线'];
+
+            var clefSel = document.getElementById('stClef');
+            var levelSel = document.getElementById('stLevel');
+            var listenBtn = document.getElementById('stListen');
+            var nextBtn = document.getElementById('stNext');
+            var statEl = document.getElementById('stStat');
+            var svg = document.getElementById('stSvg');
+            var keysEl = document.getElementById('stKeys');
+            var feedEl = document.getElementById('stFeed');
+
+            var q = null;
+            var answered = false;
+            var right = 0, total = 0, streak = 0;
+            var nextTimer = null;
+
+            var saved = WState.get('staff') || {};
+            if (saved.clef === 'bass' || saved.clef === 'treble') clefSel.value = saved.clef;
+            if (saved.level === 'basic' || saved.level === 'ledger' || saved.level === 'acc') levelSel.value = saved.level;
+
+            function noteLabel(t) {
+                return LETTERS[t.step] + (t.alter === 1 ? '♯' : t.alter === -1 ? '♭' : '');
+            }
+
+            function positionText(y) {
+                var step = Math.round((134 - y) / 8);
+                if (step >= 0 && step <= 8) return LINE_NAMES[step];
+                if (step > 8) {
+                    var k = Math.round(step / 2) - 4;
+                    var cn = k === 1 ? '一' : k === 2 ? '二' : k === 3 ? '三' : String(k);
+                    return '上加' + cn + (step % 2 === 0 ? '线' : '间');
+                }
+                var k2 = Math.round(-step / 2);
+                var cn2 = k2 === 1 ? '一' : k2 === 2 ? '二' : k2 === 3 ? '三' : String(k2);
+                return '下加' + cn2 + (step % 2 === 0 ? '线' : '间');
+            }
+
+            function makeTarget() {
+                var clefKey = clefSel.value === 'bass' ? 'bass' : 'treble';
+                var clef = CLEFS[clefKey];
+                var level = levelSel.value;
+                var lo = level === 'basic' ? clef.basicLo : clef.ledgerLo;
+                var hi = level === 'basic' ? clef.basicHi : clef.ledgerHi;
+                var pool = [];
+                for (var oct = 1; oct <= 7; oct++) {
+                    for (var step = 0; step < 7; step++) {
+                        var dia = oct * 7 + step;
+                        if (dia >= lo && dia <= hi) pool.push({ step: step, oct: oct, dia: dia });
+                    }
+                }
+                var nat = pool[Math.floor(Math.random() * pool.length)];
+                var alter = 0;
+                if (level === 'acc' && Math.random() < 0.72) {
+                    var choices = ACC_CHOICES[nat.step];
+                    alter = choices[Math.floor(Math.random() * choices.length)];
+                    if (alter === 0) {
+                        // 选到 0 时尽量换成该字母可用的变音，让“含升降号”名副其实
+                        var nz = choices.filter(function (v) { return v !== 0; });
+                        if (nz.length) alter = nz[Math.floor(Math.random() * nz.length)];
+                    }
+                }
+                var pc = (SEMI[nat.step] + alter + 12) % 12;
+                var midi = (nat.oct + 1) * 12 + SEMI[nat.step] + alter;
+                var y = 134 - (nat.dia - clef.baseDia) * 8;
+                return {
+                    clefKey: clefKey, step: nat.step, oct: nat.oct, alter: alter,
+                    pc: pc, midi: midi, y: y, dia: nat.dia
+                };
+            }
+
+            function renderStaff(t) {
+                var clef = CLEFS[t.clefKey];
+                var x = 178;
+                var y = t.y;
+                var parts = [];
+                var i;
+                parts.push('<text class="st-clef-label" x="28" y="18">' + clef.label + '</text>');
+                parts.push('<text class="st-clef" x="' + (t.clefKey === 'treble' ? 18 : 22) + '" y="' +
+                    (t.clefKey === 'treble' ? 104 : 92) + '">' + clef.glyph + '</text>');
+                var ys = [70, 86, 102, 118, 134];
+                ys.forEach(function (ly) {
+                    parts.push('<line class="st-line" x1="56" y1="' + ly + '" x2="292" y2="' + ly + '" />');
+                });
+                if (y < 70) {
+                    for (var ly2 = 54; ly2 >= y; ly2 -= 16) {
+                        parts.push('<line class="st-ledger" x1="' + (x - 16) + '" y1="' + ly2 + '" x2="' + (x + 16) + '" y2="' + ly2 + '" />');
+                    }
+                } else if (y > 134) {
+                    for (var ly3 = 150; ly3 <= y; ly3 += 16) {
+                        parts.push('<line class="st-ledger" x1="' + (x - 16) + '" y1="' + ly3 + '" x2="' + (x + 16) + '" y2="' + ly3 + '" />');
+                    }
+                }
+                if (t.alter !== 0) {
+                    parts.push('<text class="st-acc" x="' + (x - 26) + '" y="' + (y + 6) + '">' +
+                        (t.alter === 1 ? '♯' : '♭') + '</text>');
+                }
+                parts.push('<ellipse class="st-note" cx="' + x + '" cy="' + y +
+                    '" rx="7.2" ry="5.2" transform="rotate(-20 ' + x + ' ' + y + ')" />');
+                if (y >= 102) {
+                    parts.push('<line class="st-stem" x1="' + (x + 6.8) + '" y1="' + (y - 1) +
+                        '" x2="' + (x + 6.8) + '" y2="' + (y - 34) + '" />');
+                } else {
+                    parts.push('<line class="st-stem" x1="' + (x - 6.8) + '" y1="' + (y + 1) +
+                        '" x2="' + (x - 6.8) + '" y2="' + (y + 34) + '" />');
+                }
+                svg.innerHTML = parts.join('');
+            }
+
+            function renderKeys() {
+                var level = levelSel.value;
+                var acc = level === 'acc';
+                keysEl.className = 'st-keys' + (acc ? ' is-12' : '');
+                keysEl.innerHTML = '';
+                if (acc) {
+                    for (var pc = 0; pc < 12; pc++) {
+                        (function (p) {
+                            var b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'fb-key st-key';
+                            b.textContent = KEY12[p];
+                            b.addEventListener('click', function () { answer(p, b); });
+                            keysEl.appendChild(b);
+                        })(pc);
+                    }
+                } else {
+                    LETTERS.forEach(function (nm, i) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'fb-key st-key';
+                        b.textContent = nm;
+                        b.addEventListener('click', function () { answer(SEMI[i], b); });
+                        keysEl.appendChild(b);
+                    });
+                }
+            }
+
+            function updateStat() {
+                statEl.textContent = '正确 ' + right + '/' + total + ' · 连对 ' + streak;
+            }
+
+            function playMidi(midi) {
+                var c = audioCtx();
+                blip(c, [midi], c.currentTime + 0.03, 0.8, 0, 0.17);
+            }
+
+            function nextQuestion() {
+                if (nextTimer) { clearTimeout(nextTimer); nextTimer = null; }
+                q = makeTarget();
+                answered = false;
+                renderStaff(q);
+                renderKeys();
+                feedEl.className = 'st-feed';
+                feedEl.textContent = '看上面的音符，选出它的音名';
+            }
+
+            function answer(pc, btn) {
+                if (!q || answered) return;
+                if (pc === q.pc) {
+                    answered = true;
+                    if (!q.tried) {
+                        total++;
+                        right++;
+                        streak++;
+                    } else {
+                        right++;
+                    }
+                    q.tried = true;
+                    btn.classList.remove('is-wrong');
+                    btn.classList.add('is-right');
+                    playMidi(q.midi);
+                    feedEl.className = 'st-feed is-right';
+                    feedEl.textContent = '对了：' + noteLabel(q) + '（' + positionText(q.y) + '）';
+                    updateStat();
+                    nextTimer = setTimeout(function () {
+                        nextTimer = null;
+                        if (document.getElementById('staffCard').hidden) return;
+                        nextQuestion();
+                    }, 950);
+                } else {
+                    if (!q.tried) {
+                        q.tried = true;
+                        total++;
+                        streak = 0;
+                        updateStat();
+                    }
+                    btn.classList.add('is-wrong');
+                    feedEl.className = 'st-feed is-wrong';
+                    feedEl.textContent = '不对，再看看它在线上还是间里' + (q.alter !== 0 ? '，注意前面的升降号' : '');
+                }
+            }
+
+            function stop() {
+                if (nextTimer) { clearTimeout(nextTimer); nextTimer = null; }
+            }
+
+            function resetStats() {
+                right = 0; total = 0; streak = 0;
+                updateStat();
+            }
+
+            clefSel.addEventListener('change', function () {
+                clefSel.blur();
+                stop();
+                resetStats();
+                save();
+                nextQuestion();
+            });
+            levelSel.addEventListener('change', function () {
+                levelSel.blur();
+                stop();
+                resetStats();
+                save();
+                nextQuestion();
+            });
+            listenBtn.addEventListener('click', function () {
+                if (q) playMidi(q.midi);
+                listenBtn.blur();
+            });
+            nextBtn.addEventListener('click', function () {
+                nextQuestion();
+                nextBtn.blur();
+            });
+
+            function save() {
+                WState.set('staff', { clef: clefSel.value, level: levelSel.value });
+            }
+
+            updateStat();
+            nextQuestion();
+
+            return { stop: stop };
+        })();
+
+// ===================================================================
+        // 十三、时值换算
+        // ===================================================================
+        (function initTimes() {
+            var NOTES = [
+                { name: '全音符', beats: 4 },
+                { name: '附点二分', beats: 3 },
+                { name: '二分', beats: 2 },
+                { name: '附点四分', beats: 1.5 },
+                { name: '四分', beats: 1 },
+                { name: '附点八分', beats: 0.75 },
+                { name: '八分', beats: 0.5 },
+                { name: '八分三连音', beats: 1 / 3 },
+                { name: '十六分', beats: 0.25 },
+                { name: '十六分三连音', beats: 1 / 6 }
+            ];
+            var DELAYS = [
+                { label: '1/4 · 四分', beats: 1, note: '延迟 1 拍' },
+                { label: '1/8 · 八分', beats: 0.5, note: '延迟半拍' },
+                { label: '1/8 附点', beats: 0.75, note: '延迟 3/4 拍' },
+                { label: '1/8 三连音', beats: 1 / 3, note: '延迟 1/3 拍' }
+            ];
+
+            var bpmInput = document.getElementById('tmBpm');
+            var rangeInput = document.getElementById('tmRange');
+            var tapBtn = document.getElementById('tmTap');
+            var tapInfo = document.getElementById('tmTapInfo');
+            var summaryEl = document.getElementById('tmSummary');
+            var delayEl = document.getElementById('tmDelay');
+            var rowsEl = document.getElementById('tmRows');
+
+            var saved = WState.get('times') || {};
+            var bpmVal = parseInt(saved.bpm, 10);
+            if (isNaN(bpmVal)) bpmVal = 90;
+            bpmVal = Math.max(30, Math.min(300, bpmVal));
+
+            function fmt(ms) {
+                var v = Math.round(ms * 10) / 10;
+                if (Math.abs(v - Math.round(v)) < 0.05) return String(Math.round(v));
+                return v.toFixed(1);
+            }
+
+            function render() {
+                var beatMs = 60000 / bpmVal;
+                summaryEl.innerHTML = '<span class="tm-seg"><b>' + bpmVal + '</b> BPM</span>' +
+                    '<span class="tm-seg">1 拍 = <b>' + fmt(beatMs) + '</b> ms</span>' +
+                    '<span class="tm-seg">4/4 一小节 = <b>' + fmt(beatMs * 4) + '</b> ms</span>';
+                delayEl.innerHTML = DELAYS.map(function (d) {
+                    return '<div class="tm-card"><small>' + d.label + '</small><b>' +
+                        fmt(beatMs * d.beats) + ' ms</b><span>' + d.note + '</span></div>';
+                }).join('');
+                rowsEl.innerHTML = NOTES.map(function (n) {
+                    var beatsText = n.beats === 1 / 3 ? '1/3' : n.beats === 1 / 6 ? '1/6' : String(n.beats);
+                    return '<tr><td>' + n.name + '</td><td class="num">' + beatsText +
+                        ' 拍</td><td class="num">' + fmt(beatMs * n.beats) + ' ms</td></tr>';
+                }).join('');
+            }
+
+            function save() {
+                WState.set('times', { bpm: bpmVal });
+            }
+
+            function setBpm(v, syncInput) {
+                v = parseInt(v, 10);
+                if (isNaN(v)) return;
+                bpmVal = Math.max(30, Math.min(300, v));
+                rangeInput.value = String(bpmVal);
+                if (syncInput) bpmInput.value = String(bpmVal);
+                render();
+                save();
+            }
+
+            var taps = [];
+            function clearTapInfo() {
+                taps = [];
+                tapInfo.textContent = 'Tap 几下…';
+            }
+            bpmInput.addEventListener('input', function () {
+                var v = parseInt(bpmInput.value, 10);
+                if (isNaN(v)) return;
+                clearTapInfo();
+                bpmVal = Math.max(30, Math.min(300, v));
+                rangeInput.value = String(bpmVal);
+                render();
+                save();
+            });
+            bpmInput.addEventListener('change', function () {
+                clearTapInfo();
+                setBpm(bpmInput.value, true);
+            });
+            rangeInput.addEventListener('input', function () {
+                clearTapInfo();
+                setBpm(rangeInput.value, true);
+            });
+            tapBtn.addEventListener('click', function () {
+                var now = performance.now() / 1000;
+                if (taps.length && now - taps[taps.length - 1] > 2.5) taps = [];
+                taps.push(now);
+                if (taps.length > 6) taps.shift();
+                if (taps.length === 1) {
+                    tapInfo.textContent = '再点一下算出速度';
+                    return;
+                }
+                var sum = 0;
+                for (var i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
+                var avg = sum / (taps.length - 1);
+                var v = Math.round(60 / avg);
+                setBpm(v, true);
+                tapInfo.textContent = '已测 ' + bpmVal + ' BPM（' + taps.length + ' 下）';
+            });
+
+            bpmInput.value = String(bpmVal);
+            rangeInput.value = String(bpmVal);
+            render();
+        })();
+
+
         // ===================================================================
         // 左侧工具导航：切换右侧面板（默认鼓机）
         // ===================================================================
@@ -5139,13 +6994,17 @@ function startOverlay() {
         var PANELS = {
             drums: 'drumCard',
             metro: 'metroCard',
+            rhythm: 'rhythmCard',
             prog: 'progCard',
             fret: 'fretCard',
             ear: 'earCard',
+            staff: 'staffCard',
             interval: 'intervalCard',
             circle: 'circleCard',
             chord: 'chordCard',
-            tuner: 'tunerCard'
+            scale: 'scaleCard',
+            tuner: 'tunerCard',
+            times: 'timeCard'
         };
         var currentPanel = 'drums';
 
@@ -5169,6 +7028,11 @@ function startOverlay() {
             if (name !== 'metro') metroApi.stop();
             if (name !== 'prog') progApi.stop();
             if (name !== 'tuner') tunerApi.stop();
+            if (name !== 'rhythm') rhythmApi.stop();
+            if (name !== 'scale') scaleApi.stop();
+            if (name !== 'fret') fretApi.stop();
+            if (name !== 'staff') staffApi.stop();
+            if (name === 'fret' && !silent) fretApi.enter();
 
             if (!silent) {
                 history.replaceState(null, '', '#' + name);
@@ -5189,12 +7053,18 @@ function startOverlay() {
             if (PANELS[h] && h !== currentPanel) showPanel(h, true);
         });
 
-        // 空格键：播放/停止当前面板里的鼓机、节拍器或和弦进行
+        // 空格键：播放/停止当前面板；节奏视奏播放中改为拍击
         document.addEventListener('keydown', function (e) {
             if (e.code !== 'Space' && e.key !== ' ') return;
-            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
             var t = e.target;
             if (t && t.closest && t.closest('input, textarea, select, button, a, summary, [contenteditable="true"], [role="button"]')) return;
+            if (currentPanel === 'rhythm') {
+                e.preventDefault();
+                if (rhythmApi.isPlaying()) rhythmApi.tap();
+                else document.getElementById('rtPlay').click();
+                return;
+            }
             var btn = null;
             if (currentPanel === 'drums') btn = document.getElementById('drumPlay');
             else if (currentPanel === 'metro') btn = document.getElementById('metroPlay');

@@ -852,9 +852,6 @@
       color: var(--pico-color);
       font-weight: 600;
     }
-    .prog-meta.is-capo b {
-      color: var(--pico-primary);
-    }
     .strum-slot {
       min-width: 2.15rem;
       padding: 0.22rem 0.15rem 0.18rem;
@@ -1081,45 +1078,6 @@
       font-weight: 600;
     }
 
-    /* ===== 变调夹 ===== */
-    .capo-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-      gap: 0.45rem;
-    }
-    .capo-item {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.3rem;
-      padding: 0.4rem 0.65rem;
-      border: 1px solid var(--pico-muted-border-color);
-      border-radius: 8px;
-      font-size: 0.86rem;
-    }
-    .capo-item b {
-      font-weight: 600;
-    }
-    .capo-item span {
-      font-size: 0.8rem;
-      color: var(--pico-muted-color);
-    }
-    .capo-item.is-up b {
-      color: var(--iv-accent);
-    }
-    .capo-item.is-same span {
-      opacity: 0.5;
-    }
-    .capo-tip {
-      font-size: 0.86rem;
-      color: var(--pico-muted-color);
-      margin-bottom: 0.8rem;
-    }
-    .capo-tip b {
-      color: var(--iv-accent);
-      font-size: 1.05rem;
-    }
-
     @media (max-width: 640px) {
       .widget-shell {
         grid-template-columns: minmax(0, 1fr);
@@ -1188,8 +1146,6 @@
       .fb-key { padding: 0.38rem 0.05rem; font-size: 0.75rem; }
       .ear-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
       .ear-opt { padding: 0.6rem 0.3rem; font-size: 0.83rem; }
-      .capo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem; }
-      .capo-item { padding: 0.35rem 0.5rem; font-size: 0.8rem; }
     }
     </style>
 </head>
@@ -1244,7 +1200,6 @@
                     <button type="button" class="rail-item" data-panel="chord" aria-pressed="false">和弦速查</button>
                     <span class="rail-group">辅助</span>
                     <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
-                    <button type="button" class="rail-item" data-panel="capo" aria-pressed="false">变调夹</button>
                 </nav>
                 <div class="widget-stage">
 
@@ -1522,9 +1477,6 @@
                 </label>
                 <button type="button" id="progDown" class="w-btn" title="整串和弦降半音，后缀保留">♭ 降半音</button>
                 <button type="button" id="progUp" class="w-btn" title="整串和弦升半音，后缀保留">♯ 升半音</button>
-                <label class="w-field">变调夹
-                    <select id="progCapo" aria-label="变调夹品位"></select>
-                </label>
             </div>
 
             <div class="prog-meta" id="progMeta"></div>
@@ -1533,7 +1485,7 @@
             <div class="prog-strum" id="progStrum"></div>
 
             <p class="widget-hint">
-                空格、逗号、竖线都算分隔，写成 C, G, Am, F 一样认。每个格子停留几拍由上面「每和弦」决定，格子第二行是它的组成音，认不出和弦名时整格标红跳过。扫弦型按八分音符排，箭头朝下是下扫、朝上是上扫，空心格不弹——右手跟着亮起来的格子走就行。上面的和弦按「原调」实际发声写；选好原调和变调夹品位后，格子会自动换成对应的指型和弦名（小字标出实际发声），试听仍按原调音高。勾「叠加鼓机伴奏」后会按同一 BPM 一起启动鼓机，用你在鼓机里排好的节奏型。焦点不在输入框或按钮上时，按空格键播放/停止；设置会自动记在本机。
+                空格、逗号、竖线都算分隔，写成 C, G, Am, F 一样认。每个格子停留几拍由上面「每和弦」决定，格子第二行是它的组成音，认不出和弦名时整格标红跳过。扫弦型按八分音符排，箭头朝下是下扫、朝上是上扫，空心格不弹——右手跟着亮起来的格子走就行。上面的和弦按「原调」实际发声写，试听也按这个音高；要换调整串和弦一起升、降半音即可。勾「叠加鼓机伴奏」后会按同一 BPM 一起启动鼓机，用你在鼓机里排好的节奏型。焦点不在输入框或按钮上时，按空格键播放/停止；设置会自动记在本机。
             </p>
         </section>
 
@@ -1613,34 +1565,6 @@
             </p>
         </section>
 
-        <!-- ===== 变调夹 ===== -->
-        <section class="widget-card" id="capoCard" hidden>
-            <div class="widget-head">
-                <h3>变调夹</h3>
-                <p>夹几品、手上的指型实际响成什么</p>
-            </div>
-
-            <div class="w-bar">
-                <label class="w-field">夹在第
-                    <select id="capoFret" aria-label="变调夹品位"></select>
-                    <span>品</span>
-                </label>
-                <label class="w-field">歌是
-                    <select id="capoSong" aria-label="歌曲原调"></select>
-                </label>
-                <label class="w-field">我用
-                    <select id="capoTarget" aria-label="使用的指型调"></select>
-                    <span>调指型</span>
-                </label>
-            </div>
-
-            <div class="capo-tip" id="capoTip"></div>
-            <div class="capo-grid" id="capoGrid"></div>
-
-            <p class="widget-hint">
-                变调夹把整把琴升调：同一个指型，夹 N 品就整体高 N 个半音，指法一点不改。上面那张表是常用的十二个指型，右列是夹上之后实际响出来的和弦。下面两行的情况反过来用：歌是 G 调、我只会 C 调指型，就夹第 7 品。夹得太高音色会发薄，超过 5 品一般建议改成换调弦或者换一套指型。
-            </p>
-        </section>
                 </div>
             </div>
         </section>
@@ -3427,7 +3351,7 @@
         // 六、和弦速查
         // ===================================================================
         // ===================================================================
-        // 和弦公共数据：和弦速查 / 进行练习 / 指板识别 / 变调夹共用
+        // 和弦公共数据：和弦速查 / 进行练习 / 指板识别共用
         // ===================================================================
         var CHORD = (function () {
             var NAT = [0, 2, 4, 5, 7, 9, 11];
@@ -4064,7 +3988,6 @@
             var loopChk = document.getElementById('progLoop');
             var drumsChk = document.getElementById('progDrums');
             var keySel = document.getElementById('progKey');
-            var capoSel = document.getElementById('progCapo');
             var upBtn = document.getElementById('progUp');
             var downBtn = document.getElementById('progDown');
             var metaEl = document.getElementById('progMeta');
@@ -4103,10 +4026,6 @@ var pending = [];
                 return parseInt(keySel.value, 10) || 0;
             }
 
-            function curCapo() {
-                return parseInt(capoSel.value, 10) || 0;
-            }
-
             function esc(s) {
                 return String(s).replace(/[&<>"]/g, function (ch) {
                     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
@@ -4139,8 +4058,7 @@ var pending = [];
                     loop: loopChk.checked,
                     text: textIn.value,
                     drums: drumsChk.checked,
-                    key: curKeyPc(),
-                    capo: curCapo()
+                    key: curKeyPc()
                 });
             }
 
@@ -4185,19 +4103,9 @@ var pending = [];
 
             function renderMeta() {
                 var keyPc = curKeyPc();
-                var capo = curCapo();
                 var keyName = CHORD.FLAT_NAMES[keyPc];
-                if (capo > 0) {
-                    var shapeKeyPc = ((keyPc - capo) % 12 + 12) % 12;
-                    var shapeNames = namesForKey(shapeKeyPc);
-                    metaEl.className = 'prog-meta is-capo';
-                    metaEl.innerHTML = '原调 <b>' + keyName + '</b> · 夹第 <b>' + capo + '</b> 品 → 用 <b>' +
-                        shapeNames[shapeKeyPc] + '</b> 调指型（试听与实际发声仍是 <b>' + keyName + '</b> 调）' +
-                        transpositionNote();
-                } else {
-                    metaEl.className = 'prog-meta';
-                    metaEl.innerHTML = '原调 <b>' + keyName + '</b> · 不夹变调夹' + transpositionNote();
-                }
+                metaEl.className = 'prog-meta';
+                metaEl.innerHTML = '原调 <b>' + keyName + '</b>' + transpositionNote();
             }
 
             function renderStrip() {
@@ -4211,10 +4119,6 @@ var pending = [];
                     return;
                 }
 
-                var capo = curCapo();
-                var shapeKeyPc = ((curKeyPc() - capo) % 12 + 12) % 12;
-                var shapeNames = namesForKey(shapeKeyPc);
-
                 chords.forEach(function (ch) {
                     var d = document.createElement('div');
                     if (ch.bad) {
@@ -4223,16 +4127,8 @@ var pending = [];
                     } else {
                         var info = CHORD.tonesOf(ch.pc, ch.type, ch);
                         var tones = info.tones.map(function (t) { return t.name; }).join(' ');
-                        if (capo > 0) {
-                            var shapePc = ((ch.semi - capo) % 12 + 12) % 12;
-                            var shapeLabel = shapeNames[shapePc] + ch.type.suffix;
-                            d.className = 'prog-cell';
-                            d.title = '指型 ' + shapeLabel + ' → 实际发声 ' + ch.label + '（' + tones + '）';
-                            d.innerHTML = '<b>' + shapeLabel + '</b><i>实 ' + ch.label + '</i>';
-                        } else {
-                            d.className = 'prog-cell';
-                            d.innerHTML = '<b>' + ch.label + '</b><i>' + tones + '</i>';
-                        }
+                        d.className = 'prog-cell';
+                        d.innerHTML = '<b>' + ch.label + '</b><i>' + tones + '</i>';
                     }
                     stripEl.appendChild(d);
                 });
@@ -4377,13 +4273,6 @@ function startOverlay() {
                 ko.textContent = nm;
                 keySel.appendChild(ko);
             });
-            for (var cf = 0; cf <= 11; cf++) {
-                var co = document.createElement('option');
-                co.value = String(cf);
-                co.textContent = cf === 0 ? '不夹' : cf + ' 品';
-                capoSel.appendChild(co);
-            }
-
             // 恢复本机保存的设置
             var savedProg = WState.get('prog') || {};
             if (savedProg.text != null) textIn.value = savedProg.text;
@@ -4399,9 +4288,6 @@ function startOverlay() {
             if (typeof savedProg.drums === 'boolean') drumsChk.checked = savedProg.drums;
             if (typeof savedProg.key === 'number' && savedProg.key >= 0 && savedProg.key < 12) {
                 keySel.value = String(savedProg.key);
-            }
-            if (typeof savedProg.capo === 'number' && savedProg.capo >= 0 && savedProg.capo <= 11) {
-                capoSel.value = String(savedProg.capo);
             }
 
             var lastKeyPc = curKeyPc();
@@ -4475,10 +4361,6 @@ function startOverlay() {
             });
             downBtn.addEventListener('click', function () {
                 writeKey(lastKeyPc - 1, -1);
-            });
-            capoSel.addEventListener('change', function () {
-                renderStrip();
-                saveProg();
             });
 
             renderStrip();
@@ -5127,109 +5009,6 @@ function startOverlay() {
         })();
 
         // ===================================================================
-        // 十、变调夹
-        // ===================================================================
-        (function initCapo() {
-            var fretSel = document.getElementById('capoFret');
-            var songSel = document.getElementById('capoSong');
-            var targetSel = document.getElementById('capoTarget');
-            var tipEl = document.getElementById('capoTip');
-            var gridEl = document.getElementById('capoGrid');
-
-            var SHAPES = [
-                { label: 'C',  pc: 0,  min: false },
-                { label: 'G',  pc: 7,  min: false },
-                { label: 'D',  pc: 2,  min: false },
-                { label: 'A',  pc: 9,  min: false },
-                { label: 'E',  pc: 4,  min: false },
-                { label: 'F',  pc: 5,  min: false },
-                { label: 'B',  pc: 11, min: false },
-                { label: 'B♭', pc: 10, min: false },
-                { label: 'Am', pc: 9,  min: true },
-                { label: 'Em', pc: 4,  min: true },
-                { label: 'Dm', pc: 2,  min: true },
-                { label: 'Bm', pc: 11, min: true }
-            ];
-
-            function nameOf(pc, min) {
-                return CHORD.FLAT_NAMES[((pc % 12) + 12) % 12] + (min ? 'm' : '');
-            }
-
-            function render() {
-                var fret = parseInt(fretSel.value, 10) || 0;
-
-                gridEl.innerHTML = '';
-                SHAPES.forEach(function (s) {
-                    var d = document.createElement('div');
-                    d.className = 'capo-item' + (fret ? ' is-up' : ' is-same');
-                    d.innerHTML = '<b>' + s.label + '</b><span>→ ' + nameOf(s.pc + fret, s.min) + '</span>';
-                    gridEl.appendChild(d);
-                });
-
-                var song = parseInt(songSel.value, 10);
-                var playKey = parseInt(targetSel.value, 10);
-                var need = ((song - playKey) % 12 + 12) % 12;
-                var songName = CHORD.FLAT_NAMES[song];
-                var playName = CHORD.FLAT_NAMES[playKey];
-
-                if (need === 0) {
-                    tipEl.innerHTML = '歌是 <b>' + songName + '</b>，用 ' + playName + ' 调指型正好不用夹。';
-                } else {
-                    tipEl.innerHTML = '歌是 <b>' + songName + '</b>，用 ' + playName +
-                        ' 调指型，夹第 <b>' + need + '</b> 品。';
-                }
-            }
-
-            var f, o;
-            for (f = 0; f <= 11; f++) {
-                o = document.createElement('option');
-                o.value = String(f);
-                o.textContent = (f === 0 ? '不夹' : f + ' 品');
-                fretSel.appendChild(o);
-            }
-
-            CHORD.FLAT_NAMES.forEach(function (nm, pc) {
-                var a = document.createElement('option');
-                a.value = String(pc);
-                a.textContent = nm;
-                songSel.appendChild(a);
-
-                var b = document.createElement('option');
-                b.value = String(pc);
-                b.textContent = nm;
-                targetSel.appendChild(b);
-            });
-
-            songSel.value = '7';
-            targetSel.value = '0';
-
-            var savedCapo = WState.get('capo') || {};
-            if (savedCapo.fret != null && Array.prototype.some.call(fretSel.options, function (o) { return o.value === String(savedCapo.fret); })) {
-                fretSel.value = String(savedCapo.fret);
-            }
-            if (savedCapo.song != null && Array.prototype.some.call(songSel.options, function (o) { return o.value === String(savedCapo.song); })) {
-                songSel.value = String(savedCapo.song);
-            }
-            if (savedCapo.target != null && Array.prototype.some.call(targetSel.options, function (o) { return o.value === String(savedCapo.target); })) {
-                targetSel.value = String(savedCapo.target);
-            }
-
-            function saveCapo() {
-                WState.set('capo', {
-                    fret: parseInt(fretSel.value, 10) || 0,
-                    song: parseInt(songSel.value, 10),
-                    target: parseInt(targetSel.value, 10)
-                });
-            }
-
-            fretSel.addEventListener('change', function () { render(); saveCapo(); });
-            songSel.addEventListener('change', function () { render(); saveCapo(); });
-            targetSel.addEventListener('change', function () { render(); saveCapo(); });
-
-            render();
-        })();
-
-        // ===================================================================
         // 左侧工具导航：切换右侧面板（默认鼓机）
         // ===================================================================
         var railItems = document.querySelectorAll('.widget-rail .rail-item');
@@ -5242,8 +5021,7 @@ function startOverlay() {
             interval: 'intervalCard',
             circle: 'circleCard',
             chord: 'chordCard',
-            tuner: 'tunerCard',
-            capo: 'capoCard'
+            tuner: 'tunerCard'
         };
         var currentPanel = 'drums';
 

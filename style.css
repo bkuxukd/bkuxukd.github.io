@@ -522,7 +522,7 @@ header nav li {
   overflow-y: auto;
   white-space: normal;
   word-break: break-word;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem * var(--note-scale));
   line-height: 1.75;
   color: var(--pico-color);
   padding-right: 0.15rem;
@@ -564,6 +564,10 @@ header nav li {
 .note-copy-all.ok {
   border-color: var(--pico-primary);
   color: var(--pico-primary);
+}
+/* 字号调节组：靠右，与复制/分享同一行 */
+.note-modal-tools .note-modal-font {
+  margin-left: auto;
 }
 /* 朗读条放进工具行后，不再自己画分隔线 */
 .note-modal-tools .tts-bar {

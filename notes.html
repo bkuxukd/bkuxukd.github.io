@@ -1089,7 +1089,18 @@
         localStorage.setItem(FONT_KEY, FONT_SCALES[fontIndex]);
         fontMinus.disabled = fontIndex === 0;
         fontPlus.disabled = fontIndex === FONT_SCALES.length - 1;
+        // 通知浮层（js/note-modal.js），让浮层里的字号按钮状态跟上
+        document.dispatchEvent(new CustomEvent('note-font-scale', { detail: FONT_SCALES[fontIndex] }));
     }
+
+    // 浮层里改了字号，这边同步档位与按钮状态（不重复写存储）
+    document.addEventListener('note-font-scale', function (e) {
+        var idx = FONT_SCALES.indexOf(parseFloat(e.detail));
+        if (idx < 0) return;
+        fontIndex = idx;
+        fontMinus.disabled = fontIndex === 0;
+        fontPlus.disabled = fontIndex === FONT_SCALES.length - 1;
+    });
 
     fontMinus.addEventListener('click', function () {
         if (fontIndex > 0) { fontIndex--; applyFontScale(); }

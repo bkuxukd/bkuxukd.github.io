@@ -21,6 +21,10 @@
     var hits = [];         // 正文里被标出的关键词节点
     var hitIndex = -1;
 
+    // 正文字号：与 Notes 页工具栏共用同一档位与同一个本地记忆键
+    var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
+    var FONT_KEY = 'noteFontScale';
+
     var TEMPLATE = [
         '<div class="heat-modal-card" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">',
         '  <div class="heat-modal-top">',
@@ -31,6 +35,11 @@
         '  <div class="note-modal-tools">',
         '    <button type="button" class="note-copy-all" data-el="copy" data-label="复制全文">复制全文</button>',
         '    <button type="button" class="note-copy-all" data-el="link" data-label="分享链接" hidden>分享链接</button>',
+        '    <div class="note-tools note-modal-font" data-el="fonts" aria-label="调整正文字号">',
+        '      <span class="note-tools-label">字号</span>',
+        '      <button type="button" class="font-btn" data-el="fontminus" aria-label="缩小文字">A−</button>',
+        '      <button type="button" class="font-btn" data-el="fontplus" aria-label="放大文字">A＋</button>',
+        '    </div>',
         '    <div class="kw-nav" data-el="kwnav" hidden>',
         '      <span class="kw-count" data-el="kwcount"></span>',
         '      <button type="button" class="kw-next" data-el="kwnext">下一处</button>',
@@ -80,6 +89,8 @@
             title: root.querySelector('[data-el="title"]'),
             copy: root.querySelector('[data-el="copy"]'),
             link: root.querySelector('[data-el="link"]'),
+            fontMinus: root.querySelector('[data-el="fontminus"]'),
+            fontPlus: root.querySelector('[data-el="fontplus"]'),
             kwnav: root.querySelector('[data-el="kwnav"]'),
             kwcount: root.querySelector('[data-el="kwcount"]'),
             kwnext: root.querySelector('[data-el="kwnext"]'),
@@ -107,6 +118,21 @@
         dom.link.addEventListener('click', shareLink);
         dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
 
+        dom.fontMinus.addEventListener('click', function () {
+            var idx = readFontIndex();
+            if (idx > 0) applyFontIndex(idx - 1);
+        });
+        dom.fontPlus.addEventListener('click', function () {
+            var idx = readFontIndex();
+            if (idx < FONT_SCALES.length - 1) applyFontIndex(idx + 1);
+        });
+        // Notes 页工具栏改了字号，这边同步禁用状态
+        document.addEventListener('note-font-scale', function (e) {
+            var idx = FONT_SCALES.indexOf(parseFloat(e.detail));
+            if (idx < 0) return;
+            syncFontButtons(idx);
+        });
+
         dom.play.addEventListener('click', function () {
             if (!canSpeak()) return;
             if (playing) { stop(); return; }
@@ -127,6 +153,38 @@
         if (synth) {
             try { synth.onvoiceschanged = function () {}; } catch (e) {}
         }
+    }
+
+    // ---------- 正文字号 ----------
+    // 改的是页面根上的 --note-scale，与 Notes 页列表共用；记在同一个 localStorage 键里
+
+    function readFontIndex() {
+        var saved;
+        try { saved = parseFloat(localStorage.getItem(FONT_KEY)); } catch (e) { saved = NaN; }
+        var idx = FONT_SCALES.indexOf(saved);
+        return idx >= 0 ? idx : 1;
+    }
+
+    function syncFontButtons(idx) {
+        if (!dom) return;
+        if (typeof idx !== 'number') idx = readFontIndex();
+        dom.fontMinus.disabled = idx === 0;
+        dom.fontPlus.disabled = idx === FONT_SCALES.length - 1;
+    }
+
+    function applyFontIndex(idx) {
+        var v = FONT_SCALES[idx];
+        document.documentElement.style.setProperty('--note-scale', v);
+        try { localStorage.setItem(FONT_KEY, v); } catch (e) {}
+        syncFontButtons(idx);
+        document.dispatchEvent(new CustomEvent('note-font-scale', { detail: v }));
+    }
+
+    // 打开浮层时把已存的档位套到页面上（首页没有字号按钮，靠这一步生效）
+    function syncFontFromStore() {
+        var idx = readFontIndex();
+        document.documentElement.style.setProperty('--note-scale', FONT_SCALES[idx]);
+        syncFontButtons(idx);
     }
 
     // ---------- 复制全文 ----------
@@ -211,6 +269,7 @@
         linkUrl = (opts && opts.linkUrl) || '';
         closeCb = (opts && opts.onClose) || null;
         d.link.hidden = !linkUrl;
+        syncFontFromStore();
 
         d.meta.textContent = current.meta || '';
         d.title.textContent = current.title || '无标题';

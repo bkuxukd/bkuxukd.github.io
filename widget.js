@@ -4608,22 +4608,297 @@ function startOverlay() {
         })();
 
         // ===================================================================
+        // 扫弦节奏库
+        // ===================================================================
+        var strumApi = (function initStrum() {
+            var playBtn = document.getElementById('spPlay');
+            var bpmIn = document.getElementById('spBpm');
+            var toneSel = document.getElementById('spTone');
+            var clickChk = document.getElementById('spClick');
+            var titleEl = document.getElementById('spTitle');
+            var metaEl = document.getElementById('spMeta');
+            var stripEl = document.getElementById('spStrip');
+            var libEl = document.getElementById('spLib');
+
+            // 每格一个八分音符：D 下扫、U 上扫、X 闷音、'' 空拍
+            // sub=2：一拍两格（x/4）；sub=3：一拍三格（6/8，按附点四分音符计拍）
+            var PATTERNS = [
+                { group: '4/4', meter: '4/4', sub: 2, name: '四分基础', slots: ['D', '', 'D', '', 'D', '', 'D', ''] },
+                { group: '4/4', meter: '4/4', sub: 2, name: '八分交替', slots: ['D', 'U', 'D', 'U', 'D', 'U', 'D', 'U'] },
+                { group: '4/4', meter: '4/4', sub: 2, name: '民谣经典', slots: ['D', '', 'D', 'U', '', 'U', 'D', 'U'] },
+                { group: '4/4', meter: '4/4', sub: 2, name: '流行常用', slots: ['D', '', 'D', 'U', 'D', '', 'D', 'U'] },
+                { group: '4/4', meter: '4/4', sub: 2, name: '切音律动', slots: ['D', '', 'D', 'U', 'X', 'U', 'D', 'U'] },
+                { group: '3/4', meter: '3/4', sub: 2, name: '三拍基础', slots: ['D', '', 'D', '', 'D', ''] },
+                { group: '3/4', meter: '3/4', sub: 2, name: '华尔兹', slots: ['D', '', 'D', 'U', 'D', 'U'] },
+                { group: '3/4', meter: '3/4', sub: 2, name: '慢三', slots: ['D', '', '', 'U', 'D', 'U'] },
+                { group: '2/4', meter: '2/4', sub: 2, name: '二拍基础', slots: ['D', '', 'D', ''] },
+                { group: '2/4', meter: '2/4', sub: 2, name: '二拍常用', slots: ['D', '', 'D', 'U'] },
+                { group: '6/8', meter: '6/8', sub: 3, name: '六八基本', slots: ['D', '', '', 'D', '', ''] },
+                { group: '6/8', meter: '6/8', sub: 3, name: '六八交替', slots: ['D', '', 'U', 'D', '', 'U'] }
+            ];
+            var GROUPS = ['4/4', '3/4', '2/4', '6/8'];
+
+            var patIdx = 2;
+            var cur = PATTERNS[patIdx];
+            var slots = [];
+            var playing = false;
+            var timer = null;
+            var rafId = 0;
+            var audioAt = 0;
+            var nextStep = 0;
+            var pending = [];
+            var C_DOWN = [48, 52, 55, 60, 64];
+            var C_UP = [64, 60, 55];
+
+            function arrowOf(tok) {
+                return tok === 'D' ? '↓' : tok === 'U' ? '↑' : tok === 'X' ? '×' : '·';
+            }
+            function patternText(p) {
+                return p.slots.map(arrowOf).join(' ');
+            }
+            function beatLabel(p, i) {
+                if (i % p.sub === 0) return String(i / p.sub + 1);
+                return p.sub === 2 ? '&' : '·';
+            }
+            function bpm() {
+                var v = parseInt(bpmIn.value, 10);
+                if (isNaN(v)) v = 80;
+                return Math.max(40, Math.min(200, v));
+            }
+            function stepSec() {
+                return 60 / bpm() / cur.sub;
+            }
+            function saveStrum() {
+                WState.set('strum', {
+                    idx: patIdx,
+                    bpm: bpm(),
+                    tone: toneSel.value,
+                    click: clickChk.checked
+                });
+            }
+
+            function buildLibrary() {
+                libEl.innerHTML = '';
+                GROUPS.forEach(function (g) {
+                    var wrap = document.createElement('div');
+                    wrap.className = 'sp-group';
+                    var label = document.createElement('span');
+                    label.className = 'sp-group-label';
+                    label.textContent = g + ' 拍';
+                    var box = document.createElement('div');
+                    box.className = 'sp-pats';
+                    PATTERNS.forEach(function (p, idx) {
+                        if (p.group !== g) return;
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'sp-pat';
+                        b.setAttribute('data-idx', String(idx));
+                        b.setAttribute('aria-pressed', 'false');
+                        b.innerHTML = '<b>' + p.name + '</b><span>' + patternText(p) + '</span>';
+                        b.addEventListener('click', function () {
+                            selectPattern(idx);
+                            b.blur();
+                        });
+                        box.appendChild(b);
+                    });
+                    wrap.appendChild(label);
+                    wrap.appendChild(box);
+                    libEl.appendChild(wrap);
+                });
+            }
+
+            function paintSelected() {
+                Array.prototype.forEach.call(libEl.querySelectorAll('.sp-pat'), function (b) {
+                    var on = parseInt(b.getAttribute('data-idx'), 10) === patIdx;
+                    b.classList.toggle('is-active', on);
+                    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+            }
+
+            function renderPattern() {
+                cur = PATTERNS[patIdx];
+                titleEl.textContent = cur.name;
+                metaEl.textContent = cur.meter + ' 拍 · ' + (cur.sub === 3 ? '每拍三等分' : '八分音符细分');
+                stripEl.innerHTML = '';
+                slots = [];
+                cur.slots.forEach(function (tok, i) {
+                    var d = document.createElement('div');
+                    d.className = 'sp-slot' + (tok ? ' is-hit' : '') +
+                        (tok === 'D' ? ' is-down' : tok === 'U' ? ' is-up' : tok === 'X' ? ' is-chuck' : '');
+                    d.innerHTML = '<span class="arrow">' + arrowOf(tok) + '</span><span class="beat">' + beatLabel(cur, i) + '</span>';
+                    stripEl.appendChild(d);
+                    slots.push(d);
+                });
+                paintSelected();
+            }
+
+            function selectPattern(idx) {
+                if (idx < 0 || idx >= PATTERNS.length) return;
+                var was = playing;
+                if (was) stop();
+                patIdx = idx;
+                renderPattern();
+                saveStrum();
+                if (was) start();
+            }
+
+            function clickAt(c, t, accent) {
+                var o = c.createOscillator();
+                var g = c.createGain();
+                o.type = 'square';
+                o.frequency.setValueAtTime(accent ? 1500 : 1050, t);
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(accent ? 0.07 : 0.038, t + 0.002);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+                o.connect(g);
+                g.connect(masterOut(c));
+                o.start(t);
+                o.stop(t + 0.06);
+            }
+
+            function muteStrum(c, t, up, chuck) {
+                var src = noiseSource(c);
+                var f = c.createBiquadFilter();
+                f.type = 'bandpass';
+                f.frequency.setValueAtTime(chuck ? 2600 : (up ? 1500 : 850), t);
+                f.Q.setValueAtTime(chuck ? 1.6 : 0.85, t);
+                var g = c.createGain();
+                var amp = chuck ? 0.13 : (up ? 0.10 : 0.18);
+                var dur = chuck ? 0.045 : (up ? 0.085 : 0.12);
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(amp, t + 0.003);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                src.connect(f);
+                f.connect(g);
+                g.connect(masterOut(c));
+                src.start(t, Math.random() * 1.5);
+                src.stop(t + dur + 0.03);
+            }
+
+            function playToken(tok, t) {
+                var c = audioCtx();
+                if (tok === 'D' || tok === 'U') {
+                    if (toneSel.value === 'chord') {
+                        var up = tok === 'U';
+                        var notes = up ? C_UP : C_DOWN;
+                        notes.forEach(function (m, i) {
+                            pluck(c, m, t + i * (up ? 0.008 : 0.011), up ? 0.06 : 0.075);
+                        });
+                    } else {
+                        muteStrum(c, t, tok === 'U', false);
+                    }
+                } else if (tok === 'X') {
+                    muteStrum(c, t, false, true);
+                }
+            }
+
+            function schedule(t, step, c) {
+                var tok = cur.slots[step];
+                if (tok) playToken(tok, t);
+                if (clickChk.checked && step % cur.sub === 0) clickAt(c, t, step === 0);
+                pending.push({ t: t, step: step });
+            }
+
+            function paintNow(ev) {
+                for (var i = 0; i < slots.length; i++) {
+                    slots[i].classList.toggle('is-now', i === ev.step);
+                }
+            }
+
+            function uiLoop() {
+                if (!playing) return;
+                var now = audioCtx().currentTime;
+                while (pending.length && pending[0].t <= now) {
+                    paintNow(pending.shift());
+                }
+                rafId = requestAnimationFrame(uiLoop);
+            }
+
+            function scheduler() {
+                if (!playing) return;
+                var c = audioCtx();
+                var horizon = c.currentTime + 0.14;
+                while (audioAt < horizon) {
+                    schedule(audioAt, nextStep, c);
+                    audioAt += stepSec();
+                    nextStep = (nextStep + 1) % cur.slots.length;
+                }
+            }
+
+            function start() {
+                playing = true;
+                playBtn.textContent = '■ 停止';
+                playBtn.classList.add('is-playing');
+                audioAt = audioCtx().currentTime + 0.08;
+                nextStep = 0;
+                pending = [];
+                timer = setInterval(scheduler, 25);
+                scheduler();
+                rafId = requestAnimationFrame(uiLoop);
+            }
+
+            function stop() {
+                playing = false;
+                if (timer) { clearInterval(timer); timer = null; }
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                pending = [];
+                playBtn.textContent = '▶ 播放';
+                playBtn.classList.remove('is-playing');
+                slots.forEach(function (el) { el.classList.remove('is-now'); });
+            }
+
+            var saved = WState.get('strum') || {};
+            if (typeof saved.idx === 'number' && saved.idx >= 0 && saved.idx < PATTERNS.length) patIdx = saved.idx;
+            if (saved.bpm) bpmIn.value = Math.min(200, Math.max(40, parseInt(saved.bpm, 10) || 80));
+            if (saved.tone === 'chord' || saved.tone === 'mute') toneSel.value = saved.tone;
+            if (typeof saved.click === 'boolean') clickChk.checked = saved.click;
+
+            buildLibrary();
+            renderPattern();
+
+            playBtn.addEventListener('click', function () {
+                if (playing) stop(); else start();
+                playBtn.blur();
+            });
+            bpmIn.addEventListener('input', function () {
+                if (bpmIn.value === '') return;
+                saveStrum();
+            });
+            bpmIn.addEventListener('change', function () {
+                bpmIn.value = String(bpm());
+                saveStrum();
+            });
+            toneSel.addEventListener('change', function () {
+                toneSel.blur();
+                saveStrum();
+            });
+            clickChk.addEventListener('change', saveStrum);
+
+            return { stop: stop };
+        })();
+
+        // ===================================================================
+        // 音阶调式共用表（音阶指板 / 音阶跟练）
+        // ===================================================================
+        var SCALE_MODES = [
+            { id: 'major',      label: '大调',       ivs: [0, 2, 4, 5, 7, 9, 11],     degs: ['1', '2', '3', '4', '5', '6', '7'] },
+            { id: 'minor',      label: '自然小调',   ivs: [0, 2, 3, 5, 7, 8, 10],     degs: ['1', '2', '♭3', '4', '5', '♭6', '♭7'] },
+            { id: 'pentaMaj',   label: '大调五声',   ivs: [0, 2, 4, 7, 9],            degs: ['1', '2', '3', '5', '6'] },
+            { id: 'pentaMin',   label: '小调五声',   ivs: [0, 3, 5, 7, 10],           degs: ['1', '♭3', '4', '5', '♭7'] },
+            { id: 'blues',      label: '布鲁斯',     ivs: [0, 3, 5, 6, 7, 10],        degs: ['1', '♭3', '4', '♭5', '5', '♭7'] },
+            { id: 'dorian',     label: '多利亚',     ivs: [0, 2, 3, 5, 7, 9, 10],     degs: ['1', '2', '♭3', '4', '5', '6', '♭7'] },
+            { id: 'phrygian',   label: '弗里吉亚',   ivs: [0, 1, 3, 5, 7, 8, 10],     degs: ['1', '♭2', '♭3', '4', '5', '♭6', '♭7'] },
+            { id: 'lydian',     label: '利底亚',     ivs: [0, 2, 4, 6, 7, 9, 11],     degs: ['1', '2', '3', '♯4', '5', '6', '7'] },
+            { id: 'mixolydian', label: '混合利底亚', ivs: [0, 2, 4, 5, 7, 9, 10],     degs: ['1', '2', '3', '4', '5', '6', '♭7'] },
+            { id: 'locrian',    label: '洛克里亚',   ivs: [0, 1, 3, 5, 6, 8, 10],     degs: ['1', '♭2', '♭3', '4', '♭5', '♭6', '♭7'] },
+            { id: 'harmonic',   label: '和声小调',   ivs: [0, 2, 3, 5, 7, 8, 11],     degs: ['1', '2', '♭3', '4', '5', '♭6', '7'] }
+        ];
+
+        // ===================================================================
         // 十一、音阶指板
         // ===================================================================
         var scaleApi = (function initScale() {
-            var MODES = [
-                { id: 'major',      label: '大调',       ivs: [0, 2, 4, 5, 7, 9, 11],     degs: ['1', '2', '3', '4', '5', '6', '7'] },
-                { id: 'minor',      label: '自然小调',   ivs: [0, 2, 3, 5, 7, 8, 10],     degs: ['1', '2', '♭3', '4', '5', '♭6', '♭7'] },
-                { id: 'pentaMaj',   label: '大调五声',   ivs: [0, 2, 4, 7, 9],            degs: ['1', '2', '3', '5', '6'] },
-                { id: 'pentaMin',   label: '小调五声',   ivs: [0, 3, 5, 7, 10],           degs: ['1', '♭3', '4', '5', '♭7'] },
-                { id: 'blues',      label: '布鲁斯',     ivs: [0, 3, 5, 6, 7, 10],        degs: ['1', '♭3', '4', '♭5', '5', '♭7'] },
-                { id: 'dorian',     label: '多利亚',     ivs: [0, 2, 3, 5, 7, 9, 10],     degs: ['1', '2', '♭3', '4', '5', '6', '♭7'] },
-                { id: 'phrygian',   label: '弗里吉亚',   ivs: [0, 1, 3, 5, 7, 8, 10],     degs: ['1', '♭2', '♭3', '4', '5', '♭6', '♭7'] },
-                { id: 'lydian',     label: '利底亚',     ivs: [0, 2, 4, 6, 7, 9, 11],     degs: ['1', '2', '3', '♯4', '5', '6', '7'] },
-                { id: 'mixolydian', label: '混合利底亚', ivs: [0, 2, 4, 5, 7, 9, 10],     degs: ['1', '2', '3', '4', '5', '6', '♭7'] },
-                { id: 'locrian',    label: '洛克里亚',   ivs: [0, 1, 3, 5, 6, 8, 10],     degs: ['1', '♭2', '♭3', '4', '♭5', '♭6', '♭7'] },
-                { id: 'harmonic',   label: '和声小调',   ivs: [0, 2, 3, 5, 7, 8, 11],     degs: ['1', '2', '♭3', '4', '5', '♭6', '7'] }
-            ];
+            var MODES = SCALE_MODES;
             var OPEN_MIDI = [64, 59, 55, 50, 45, 40];
             var FLAT_ROOTS = { 1: true, 3: true, 5: true, 6: true, 8: true, 10: true };
 
@@ -4920,6 +5195,394 @@ function startOverlay() {
             render();
 
             return { stop: stop };
+        })();
+
+        // ===================================================================
+        // 音阶跟练
+        // ===================================================================
+        var scaleTrainApi = (function initScaleTrain() {
+            var rootSel = document.getElementById('sgRoot');
+            var modeSel = document.getElementById('sgMode');
+            var rangeSel = document.getElementById('sgRange');
+            var octSel = document.getElementById('sgOct');
+            var dirSel = document.getElementById('sgDir');
+            var bpmIn = document.getElementById('sgBpm');
+            var playBtn = document.getElementById('sgPlay');
+            var loopChk = document.getElementById('sgLoop');
+            var soundChk = document.getElementById('sgSound');
+            var readoutEl = document.getElementById('sgReadout');
+            var nowEl = document.getElementById('sgNow');
+            var svg = document.getElementById('sgSvg');
+
+            var OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+            var FLAT_ROOTS = { 1: true, 3: true, 5: true, 6: true, 8: true, 10: true };
+            var NFRET = 12;
+            var SX = 13;
+            var X0 = 32 + SX;
+            var DX = 24;
+            var Y0 = 22;
+            var DY = 28;
+            var OPEN_X = 12 + SX;
+            var dotEls = [];
+            var labEls = [];
+
+            function cxOf(f) { return f === 0 ? OPEN_X : X0 + (f - 0.5) * DX; }
+            function cyOf(s) { return Y0 + s * DY; }
+            function pcAt(s, f) { return (OPEN_MIDI[s] + f) % 12; }
+
+            function buildBoard() {
+                var rightEdge = X0 + NFRET * DX;
+                var bottom = Y0 + 5 * DY;
+                var parts = [];
+                var i, s, f;
+                for (i = 0; i <= NFRET; i++) {
+                    var x = X0 + i * DX;
+                    parts.push('<line class="' + (i === 0 ? 'fb-nut' : 'fb-line') +
+                        '" x1="' + x + '" y1="' + Y0 + '" x2="' + x + '" y2="' + bottom + '" />');
+                }
+                for (s = 0; s < 6; s++) {
+                    parts.push('<line class="fb-line" x1="' + OPEN_X + '" y1="' + cyOf(s) +
+                        '" x2="' + rightEdge + '" y2="' + cyOf(s) + '" />');
+                    parts.push('<text class="fb-str" x="' + (SX / 2 + 1) + '" y="' + cyOf(s) + '">' + (s + 1) + '</text>');
+                }
+                for (f = 1; f <= NFRET; f++) {
+                    parts.push('<text class="fb-num" x="' + (X0 + (f - 0.5) * DX) +
+                        '" y="' + (bottom + 14) + '">' + f + '</text>');
+                }
+                dotEls = [];
+                labEls = [];
+                for (s = 0; s < 6; s++) {
+                    for (f = 0; f <= NFRET; f++) {
+                        var key = s + '-' + f;
+                        parts.push('<circle class="sc-dot" data-s="' + s + '" data-f="' + f +
+                            '" data-midi="' + (OPEN_MIDI[s] + f) + '" data-k="' + key +
+                            '" cx="' + cxOf(f) + '" cy="' + cyOf(s) + '" r="9.2" />');
+                        parts.push('<text class="sc-lab" data-lab="' + key + '" x="' + cxOf(f) +
+                            '" y="' + cyOf(s) + '"></text>');
+                    }
+                }
+                svg.innerHTML = parts.join('');
+                svg.setAttribute('viewBox', '0 0 ' + (rightEdge + 22) + ' ' + (bottom + 24));
+                dotEls = Array.prototype.slice.call(svg.querySelectorAll('.sc-dot'));
+                labEls = Array.prototype.slice.call(svg.querySelectorAll('.sc-lab'));
+            }
+
+            var saved = WState.get('scaleTrain') || {};
+            var rootPc = parseInt(saved.root, 10);
+            if (isNaN(rootPc) || rootPc < 0 || rootPc > 11) rootPc = 0;
+            var modeId = saved.mode || 'major';
+            if (!SCALE_MODES.some(function (m) { return m.id === modeId; })) modeId = 'major';
+            var rangeVal = saved.range || '0-5';
+            if (!Array.prototype.some.call(rangeSel.options, function (o) { return o.value === rangeVal; })) rangeVal = '0-5';
+            var octVal = parseInt(saved.oct, 10) === 2 ? 2 : 1;
+            var dirVal = saved.dir === 'up' || saved.dir === 'down' || saved.dir === 'updown' ? saved.dir : 'updown';
+            var loopVal = saved.loop !== false;
+            var soundVal = saved.sound !== false;
+
+            var seq = [];
+            var playing = false;
+            var timer = null;
+            var rafId = 0;
+            var audioAt = 0;
+            var nextStep = 0;
+            var pending = [];
+
+            function getMode() {
+                for (var i = 0; i < SCALE_MODES.length; i++) if (SCALE_MODES[i].id === modeId) return SCALE_MODES[i];
+                return SCALE_MODES[0];
+            }
+            function noteNamePc(pc) {
+                return FLAT_ROOTS[rootPc] ? CHORD.FLAT_NAMES[pc] : CHORD.ROOT_NAMES[pc];
+            }
+            function scaleInfo(pc) {
+                var mode = getMode();
+                var iv = (pc - rootPc + 12) % 12;
+                for (var i = 0; i < mode.ivs.length; i++) {
+                    if (mode.ivs[i] === iv) return { inScale: true, root: iv === 0, deg: mode.degs[i], index: i };
+                }
+                return { inScale: false, root: false, deg: '', index: -1 };
+            }
+            function activeRange() {
+                var parts = String(rangeSel.value || '0-5').split('-');
+                return { lo: parseInt(parts[0], 10) || 0, hi: parseInt(parts[1], 10) || 12 };
+            }
+            function bpm() {
+                var v = parseInt(bpmIn.value, 10);
+                if (isNaN(v)) v = 70;
+                return Math.max(30, Math.min(200, v));
+            }
+            function saveScaleTrain() {
+                WState.set('scaleTrain', {
+                    root: rootPc,
+                    mode: modeId,
+                    range: rangeSel.value,
+                    oct: octVal,
+                    dir: dirVal,
+                    bpm: bpm(),
+                    loop: loopChk.checked,
+                    sound: soundChk.checked
+                });
+            }
+
+            function renderReadout() {
+                var mode = getMode();
+                var names = mode.ivs.map(function (iv) { return noteNamePc((rootPc + iv) % 12); });
+                readoutEl.innerHTML = '<b>' + noteNamePc(rootPc) + ' ' + mode.label + '</b>' +
+                    '<span>级数：' + mode.degs.join(' ') + '</span>' +
+                    '<span>音名：' + names.join(' ') + '</span>';
+            }
+
+            function paintBoard() {
+                var rng = activeRange();
+                dotEls.forEach(function (d, i) {
+                    var s = parseInt(d.getAttribute('data-s'), 10);
+                    var f = parseInt(d.getAttribute('data-f'), 10);
+                    var inRange = f >= rng.lo && f <= rng.hi;
+                    var info = scaleInfo(pcAt(s, f));
+                    d.classList.toggle('is-in', !!(inRange && info.inScale));
+                    d.classList.toggle('is-root', !!(inRange && info.inScale && info.root));
+                    d.classList.toggle('is-out', !inRange);
+                    labEls[i].textContent = (inRange && info.inScale) ? info.deg : '';
+                });
+            }
+
+            function clearNow() {
+                dotEls.forEach(function (d) { d.classList.remove('is-now'); });
+            }
+
+            function buildSeq() {
+                var rng = activeRange();
+                var mode = getMode();
+                var posByMidi = {};
+                var lowestRoot = null;
+                for (var s = 0; s < 6; s++) {
+                    for (var f = rng.lo; f <= rng.hi; f++) {
+                        var midi = OPEN_MIDI[s] + f;
+                        if (!posByMidi[midi]) posByMidi[midi] = [];
+                        posByMidi[midi].push({ s: s, f: f });
+                        if (midi % 12 === rootPc && (lowestRoot === null || midi < lowestRoot)) {
+                            lowestRoot = midi;
+                        }
+                    }
+                }
+                if (lowestRoot === null) return [];
+                var maxMidi = lowestRoot + 12 * octVal;
+                var out = [];
+                for (var m = lowestRoot; m <= maxMidi; m++) {
+                    var iv = (m - rootPc + 12) % 12;
+                    var degIdx = mode.ivs.indexOf(iv);
+                    if (degIdx < 0) continue;
+                    if (!posByMidi[m]) break;
+                    out.push({
+                        midi: m,
+                        pc: m % 12,
+                        deg: mode.degs[degIdx],
+                        pos: posByMidi[m]
+                    });
+                }
+                return out;
+            }
+
+            function applyDir(base) {
+                if (!base.length) return [];
+                if (dirVal === 'down') return base.slice().reverse();
+                if (dirVal === 'updown') {
+                    var out = base.slice();
+                    for (var i = base.length - 2; i >= 0; i--) out.push(base[i]);
+                    return out;
+                }
+                return base.slice();
+            }
+
+            function refreshSeq() {
+                seq = applyDir(buildSeq());
+                if (playing) return;
+                clearNow();
+                if (!seq.length) {
+                    nowEl.textContent = '当前把位里排不出这个音阶，换个把位试试';
+                    return;
+                }
+                var dirName = dirVal === 'up' ? '上行' : dirVal === 'down' ? '下行' : '上下行';
+                nowEl.textContent = '共 ' + seq.length + ' 个音（' + dirName + '）· 点「开始」跟着高亮弹';
+            }
+
+            function clickAt(c, t, accent) {
+                var o = c.createOscillator();
+                var g = c.createGain();
+                o.type = 'square';
+                o.frequency.setValueAtTime(accent ? 1500 : 1000, t);
+                g.gain.setValueAtTime(0, t);
+                g.gain.linearRampToValueAtTime(accent ? 0.065 : 0.042, t + 0.002);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+                o.connect(g);
+                g.connect(masterOut(c));
+                o.start(t);
+                o.stop(t + 0.06);
+            }
+
+            function schedule(t, n, c) {
+                var item = seq[n % seq.length];
+                if (soundChk.checked) pluck(c, item.midi, t, 0.13);
+                else clickAt(c, t, n % 4 === 0);
+                pending.push({ t: t, n: n, item: item });
+            }
+
+            function markNow(item, n) {
+                clearNow();
+                var posSet = {};
+                item.pos.forEach(function (p) { posSet[p.s + '-' + p.f] = true; });
+                dotEls.forEach(function (d) {
+                    var k = d.getAttribute('data-s') + '-' + d.getAttribute('data-f');
+                    if (posSet[k]) d.classList.add('is-now');
+                });
+                var disp = (n % seq.length) + 1;
+                var oct = Math.floor(item.midi / 12) - 1;
+                var pos = item.pos.map(function (p) {
+                    return (p.s + 1) + ' 弦 ' + (p.f === 0 ? '空弦' : p.f + ' 品');
+                }).join(' / ');
+                nowEl.textContent = '第 ' + disp + '/' + seq.length + ' 音 · ' +
+                    noteNamePc(item.pc) + oct + ' · ' + item.deg + ' 级 · ' + pos;
+            }
+
+            function scheduler() {
+                if (!playing) return;
+                var c = audioCtx();
+                var horizon = c.currentTime + 0.12;
+                while (audioAt < horizon) {
+                    if (!loopChk.checked && nextStep >= seq.length) return;
+                    schedule(audioAt, nextStep, c);
+                    audioAt += 60 / bpm();
+                    nextStep++;
+                }
+            }
+
+            function uiLoop() {
+                if (!playing) return;
+                var now = audioCtx().currentTime;
+                while (pending.length && pending[0].t <= now) {
+                    var ev = pending.shift();
+                    markNow(ev.item, ev.n);
+                }
+                if (!loopChk.checked && nextStep >= seq.length && !pending.length) {
+                    stop(true);
+                    nowEl.textContent = '完成一遍 · 共 ' + seq.length + ' 个音';
+                    return;
+                }
+                rafId = requestAnimationFrame(uiLoop);
+            }
+
+            function start() {
+                if (!seq.length) refreshSeq();
+                if (!seq.length) return;
+                playing = true;
+                playBtn.textContent = '■ 停止';
+                playBtn.classList.add('is-playing');
+                audioAt = audioCtx().currentTime + 0.08;
+                nextStep = 0;
+                pending = [];
+                timer = setInterval(scheduler, 25);
+                scheduler();
+                rafId = requestAnimationFrame(uiLoop);
+            }
+
+            function stop(silent) {
+                playing = false;
+                if (timer) { clearInterval(timer); timer = null; }
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                pending = [];
+                clearNow();
+                playBtn.textContent = '▶ 开始';
+                playBtn.classList.remove('is-playing');
+                if (!silent && seq.length) nowEl.textContent = '已停止 · 共 ' + seq.length + ' 个音';
+            }
+
+            function rebuild(save) {
+                if (playing) stop(true);
+                paintBoard();
+                refreshSeq();
+                if (save) saveScaleTrain();
+            }
+
+            SCALE_MODES.forEach(function (m) {
+                var op = document.createElement('option');
+                op.value = m.id;
+                op.textContent = m.label;
+                modeSel.appendChild(op);
+            });
+            rootSel.value = String(rootPc);
+            modeSel.value = modeId;
+            rangeSel.value = rangeVal;
+            octSel.value = String(octVal);
+            dirSel.value = dirVal;
+            var savedBpm = parseInt(saved.bpm, 10);
+            if (!isNaN(savedBpm)) bpmIn.value = String(Math.max(30, Math.min(200, savedBpm)));
+            bpmIn.value = String(bpm());
+            loopChk.checked = loopVal;
+            soundChk.checked = soundVal;
+
+            rootSel.addEventListener('change', function () {
+                rootSel.blur();
+                rootPc = parseInt(rootSel.value, 10) || 0;
+                renderReadout();
+                rebuild(true);
+            });
+            modeSel.addEventListener('change', function () {
+                modeSel.blur();
+                modeId = modeSel.value;
+                renderReadout();
+                rebuild(true);
+            });
+            rangeSel.addEventListener('change', function () {
+                rebuild(true);
+            });
+            octSel.addEventListener('change', function () {
+                octVal = parseInt(octSel.value, 10) === 2 ? 2 : 1;
+                rebuild(true);
+            });
+            dirSel.addEventListener('change', function () {
+                dirVal = dirSel.value;
+                rebuild(true);
+            });
+            bpmIn.addEventListener('input', function () {
+                if (bpmIn.value === '') return;
+                saveScaleTrain();
+            });
+            bpmIn.addEventListener('change', function () {
+                bpmIn.value = String(bpm());
+                saveScaleTrain();
+            });
+            loopChk.addEventListener('change', saveScaleTrain);
+            soundChk.addEventListener('change', saveScaleTrain);
+            playBtn.addEventListener('click', function () {
+                if (playing) stop(false); else start();
+                playBtn.blur();
+            });
+            svg.addEventListener('click', function (e) {
+                if (playing) return;
+                var t = e.target;
+                if (!t || !t.classList || !t.classList.contains('sc-dot')) return;
+                var s = parseInt(t.getAttribute('data-s'), 10);
+                var f = parseInt(t.getAttribute('data-f'), 10);
+                var rng = activeRange();
+                if (f < rng.lo || f > rng.hi) return;
+                var midi = OPEN_MIDI[s] + f;
+                var pc = midi % 12;
+                var info = scaleInfo(pc);
+                pluck(audioCtx(), midi, audioCtx().currentTime + 0.02, 0.16);
+                var oct = Math.floor(midi / 12) - 1;
+                nowEl.textContent = (s + 1) + ' 弦 · ' + (f === 0 ? '空弦' : f + ' 品') +
+                    ' · ' + noteNamePc(pc) + oct +
+                    (info.inScale ? ' · ' + info.deg + ' 级' : ' · 不在当前音阶');
+            });
+
+            buildBoard();
+            renderReadout();
+            paintBoard();
+            refreshSeq();
+
+            return {
+                stop: function () { stop(true); }
+            };
         })();
 
 // ===================================================================
@@ -5734,6 +6397,8 @@ function startOverlay() {
             drums: 'drumCard',
             metro: 'metroCard',
             rhythm: 'rhythmCard',
+            strum: 'strumCard',
+            scaleTrain: 'scaleTrainCard',
             staff: 'staffCard',
             fret: 'fretCard',
             ear: 'earCard',
@@ -5749,6 +6414,8 @@ function startOverlay() {
             drums: 'practice',
             metro: 'practice',
             rhythm: 'practice',
+            strum: 'practice',
+            scaleTrain: 'practice',
             staff: 'practice',
             fret: 'practice',
             ear: 'practice',
@@ -5819,6 +6486,8 @@ function startOverlay() {
             if (name !== 'prog') progApi.stop();
             if (name !== 'tuner') tunerApi.stop();
             if (name !== 'rhythm') rhythmApi.stop();
+            if (name !== 'strum') strumApi.stop();
+            if (name !== 'scaleTrain') scaleTrainApi.stop();
             if (name !== 'scale') scaleApi.stop();
             if (name !== 'fret') fretApi.stop();
             if (name !== 'staff') staffApi.stop();
@@ -5868,6 +6537,8 @@ function startOverlay() {
             var btn = null;
             if (currentPanel === 'drums') btn = document.getElementById('drumPlay');
             else if (currentPanel === 'metro') btn = document.getElementById('metroPlay');
+            else if (currentPanel === 'strum') btn = document.getElementById('spPlay');
+            else if (currentPanel === 'scaleTrain') btn = document.getElementById('sgPlay');
             else if (currentPanel === 'prog') btn = document.getElementById('progPlay');
             if (!btn) return;
             e.preventDefault();

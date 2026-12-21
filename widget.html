@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等练习工具。">
+    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、扫弦节奏库、音阶跟练、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等练习工具。">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="bxd.info">
     <meta property="og:title" content="Widget · bxd.info">
-    <meta property="og:description" content="鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等音乐练习工具。">
+    <meta property="og:description" content="鼓机、节拍器、节奏视奏、扫弦节奏库、音阶跟练、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等音乐练习工具。">
     <meta name="theme-color" content="#ffffff">
     <title>Widget · bxd.info</title>
     <link rel="icon" href="favicon.ico" sizes="any">
@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="stylesheet" href="pico.min.css">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="widget.css?v=20261221-5">
+    <link rel="stylesheet" href="widget.css?v=20261221-6">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -82,6 +82,8 @@
                             <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
                             <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
                             <button type="button" class="rail-item" data-panel="rhythm" aria-pressed="false">节奏视奏</button>
+                            <button type="button" class="rail-item" data-panel="strum" aria-pressed="false">扫弦节奏库</button>
+                            <button type="button" class="rail-item" data-panel="scaleTrain" aria-pressed="false">音阶跟练</button>
                             <button type="button" class="rail-item" data-panel="staff" aria-pressed="false">五线谱认音</button>
                             <button type="button" class="rail-item" data-panel="fret" aria-pressed="false">指板速认</button>
                             <button type="button" class="rail-item" data-panel="ear" aria-pressed="false">练耳</button>
@@ -246,6 +248,42 @@
 
             <p class="widget-hint">
                 一小节可选 2/4、3/4 或 4/4 拍。五线谱用高音谱号，音高统一写在第三线 B4，只练时值；点「开始」后先空数一小节预备拍，然后按五线谱上音符的起点拍下去，休止符位置不拍。判定会显示偏早、偏晚或空拍，并记下平均偏差；绿色表示这一拍已经打中。难度 1 只有四分音符和整拍休止，2 放入八分，3 是附点与切分，4 到十六分，5 每拍三等分；换拍号、难度或「换一条」会重新生成谱子并停止播放。停止后会给出本轮击中率、平均偏差和最长连击，最佳击中率与最佳连击记在本机。不勾「每拍提示音」时只保留预备拍。焦点不在输入框或按钮上时，按空格键开始/停止，播放中用空格拍击。设置会自动记在本机。
+            </p>
+        </section>
+
+        <!-- ===== 扫弦节奏库 ===== -->
+        <section class="widget-card" id="strumCard" hidden>
+            <div class="widget-head">
+                <h3>扫弦节奏库</h3>
+                <p>挑一个节奏型 · 跟着箭头和节拍练右手 · 可听闷弦或 C 和弦</p>
+            </div>
+
+            <div class="w-bar">
+                <button type="button" id="spPlay" class="w-btn">▶ 播放</button>
+                <label class="w-field">BPM
+                    <input type="number" id="spBpm" value="80" min="40" max="200" step="1" aria-label="扫弦练习每分钟拍数">
+                </label>
+                <label class="w-field">音色
+                    <select id="spTone" aria-label="扫弦音色">
+                        <option value="mute" selected>闷弦扫</option>
+                        <option value="chord">C 和弦</option>
+                    </select>
+                </label>
+                <label class="w-field"><input type="checkbox" id="spClick" checked> 每拍节拍声</label>
+            </div>
+
+            <div class="sp-stage">
+                <div class="sp-head">
+                    <b id="spTitle">民谣经典</b>
+                    <span id="spMeta">4/4 拍 · 八分音符细分</span>
+                </div>
+                <div class="sp-strip" id="spStrip" aria-label="当前扫弦型"></div>
+            </div>
+
+            <div class="sp-lib" id="spLib" aria-label="扫弦节奏型列表"></div>
+
+            <p class="widget-hint">
+                每个格子是八分音符，向下箭头是下扫、向上箭头是上扫、× 是闷音（右手掌根轻压琴弦后扫出的短促“嚓”声），点号是空拍不扫。4/4 里 8 格是一小节，3/4 是 6 格，2/4 是 4 格；6/8 按两大拍、每拍三等分排 6 格。点上面的节奏型会立刻切换；播放时当前落点会高亮，节拍声每拍一响、每小节第一拍加重。音色可选闷弦扫（只听节奏）或 C 和弦（带音高，便于跟着手型走）。BPM 是每分钟拍数，6/8 按附点四分音符计拍。焦点不在输入框或按钮上时，按空格键播放/停止。设置会自动记在本机。
             </p>
         </section>
 
@@ -440,6 +478,73 @@
 
             <p class="widget-hint">
                 左边数字是弦号（1 弦最细，画在最上面），最左列是空弦。绿色底是根音，紫色是音阶里的其它音，颜色淡下去的是范围外或不在音阶里的位置；标记可选级数或音名，范围管 0–5 品、5–12 品或全把位。点单个位置会响一声并在下方说明弦号、品位和级数；「上行 / 下行」按根音所在八度把一个八度内的音阶依次弹出来，弹奏时同音高的位置会一起亮。播放中再点另一个方向会从头改播。
+            </p>
+        </section>
+        <!-- ===== 音阶跟练 ===== -->
+        <section class="widget-card" id="scaleTrainCard" hidden>
+            <div class="widget-head">
+                <h3>音阶跟练</h3>
+                <p>选根音、调式和把位 · 按速度逐音点亮，跟着指板弹</p>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field">根音
+                    <select id="sgRoot" aria-label="音阶跟练根音">
+                        <option value="0" selected>C</option>
+                        <option value="1">C♯ / D♭</option>
+                        <option value="2">D</option>
+                        <option value="3">D♯ / E♭</option>
+                        <option value="4">E</option>
+                        <option value="5">F</option>
+                        <option value="6">F♯ / G♭</option>
+                        <option value="7">G</option>
+                        <option value="8">G♯ / A♭</option>
+                        <option value="9">A</option>
+                        <option value="10">A♯ / B♭</option>
+                        <option value="11">B</option>
+                    </select>
+                </label>
+                <label class="w-field">调式
+                    <select id="sgMode" aria-label="音阶跟练调式"></select>
+                </label>
+                <label class="w-field">把位
+                    <select id="sgRange" aria-label="音阶跟练把位">
+                        <option value="0-5" selected>0–5 品</option>
+                        <option value="5-12">5–12 品</option>
+                        <option value="0-12">全把位 0–12 品</option>
+                    </select>
+                </label>
+                <label class="w-field">八度
+                    <select id="sgOct" aria-label="音阶跟练八度范围">
+                        <option value="1" selected>1 个八度</option>
+                        <option value="2">2 个八度</option>
+                    </select>
+                </label>
+            </div>
+            <div class="w-bar">
+                <label class="w-field">方向
+                    <select id="sgDir" aria-label="音阶跟练方向">
+                        <option value="up">上行</option>
+                        <option value="down">下行</option>
+                        <option value="updown" selected>上下行</option>
+                    </select>
+                </label>
+                <label class="w-field">BPM
+                    <input type="number" id="sgBpm" value="70" min="30" max="200" step="1" aria-label="音阶跟练每分钟拍数">
+                </label>
+                <button type="button" id="sgPlay" class="w-btn">▶ 开始</button>
+                <label class="w-field"><input type="checkbox" id="sgLoop" checked> 循环</label>
+                <label class="w-field"><input type="checkbox" id="sgSound" checked> 播放音高</label>
+            </div>
+
+            <div class="sc-readout" id="sgReadout"></div>
+            <div class="sc-wrap">
+                <svg class="fb-svg sc-svg sg-svg" id="sgSvg" viewBox="0 0 355 186" role="img" aria-label="音阶跟练指板"></svg>
+            </div>
+            <div class="sc-now" id="sgNow" aria-live="polite">点「开始」后按节拍逐音点亮；也可以直接点指板上的位置试听。</div>
+
+            <p class="widget-hint">
+                先从当前把位里最低的根音起，按选定的调式和八度向上排音，再把同一音高在指板上的位置一起点亮；选「下行」会倒过来从高往低走，「上下行」是先上行再原路下行（最高音只弹一次）。每个音占一拍，BPM 就是每分钟弹几个音；不勾「播放音高」时只响节拍，适合看着高亮自己找位置弹。勾「循环」会一遍遍重复，取消勾选则走完一遍自动停。换根音、调式、把位、八度或方向会重新排音并停止播放；指板范围外的位置会淡下去。设置会自动记在本机。
             </p>
         </section>
         <!-- ===== 和弦进行练习 ===== -->
@@ -695,6 +800,6 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="widget.js?v=20261221-3"></script>
+    <script src="widget.js?v=20261221-4"></script>
 </body>
 </html>

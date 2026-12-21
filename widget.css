@@ -1901,3 +1901,135 @@
       .at-stage { border-radius: 9px; }
       .at-lib-list { grid-template-columns: minmax(0, 1fr); }
     }
+
+    /* ===== 扫弦节奏库 ===== */
+    .sp-stage {
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      padding: 0.8rem 0.9rem 0.85rem;
+      margin-bottom: 0.85rem;
+    }
+    .sp-head {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.7rem;
+      margin-bottom: 0.6rem;
+    }
+    .sp-head b { font-size: 1rem; font-weight: 600; }
+    .sp-head span { font-size: 0.76rem; color: var(--pico-muted-color); }
+    .sp-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 0.35rem;
+    }
+    .sp-slot {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0.42rem 0.1rem 0.3rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      text-align: center;
+      color: var(--pico-muted-color);
+      transition: background 0.08s ease, border-color 0.08s ease, color 0.08s ease, transform 0.08s ease;
+    }
+    .sp-slot .arrow {
+      display: block;
+      font-size: 1.2rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .sp-slot .beat {
+      display: block;
+      margin-top: 0.08rem;
+      font-size: 0.62rem;
+      line-height: 1.3;
+      opacity: 0.8;
+    }
+    .sp-slot.is-hit { color: var(--pico-color); }
+    .sp-slot.is-chuck .arrow { color: var(--metro-on); }
+    .sp-slot.is-now {
+      background: var(--iv-accent);
+      border-color: var(--iv-accent);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .sp-slot.is-now .arrow { color: #fff; }
+    .sp-slot.is-now .beat { color: rgba(255, 255, 255, 0.85); opacity: 1; }
+    .sp-lib {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .sp-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+    }
+    .sp-group-label {
+      flex: 0 0 3.4rem;
+      padding-top: 0.42rem;
+      font-size: 0.72rem;
+      line-height: 1.4;
+      color: var(--pico-muted-color);
+      white-space: nowrap;
+    }
+    .sp-pats {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+      gap: 0.35rem;
+    }
+    .sp-pat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.1rem;
+      width: 100%;
+      margin: 0;
+      padding: 0.38rem 0.6rem 0.34rem;
+      text-align: left;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      box-shadow: none;
+      line-height: 1.35;
+    }
+    .sp-pat:hover { border-color: var(--iv-accent); }
+    .sp-pat b { font-size: 0.82rem; font-weight: 600; }
+    .sp-pat span {
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      color: var(--pico-muted-color);
+    }
+    .sp-pat.is-active {
+      border-color: var(--iv-accent);
+      background: rgba(91, 63, 191, 0.09);
+    }
+    [data-theme="dark"] .sp-pat.is-active { background: rgba(157, 139, 232, 0.16); }
+    .sp-pat.is-active span { color: var(--iv-accent); }
+
+    /* ===== 音阶跟练 ===== */
+    .sg-svg .sc-dot { cursor: default; }
+    .sg-svg .sc-dot.is-now {
+      fill: var(--iv-accent);
+      stroke: var(--metro-on);
+      stroke-width: 3.4;
+      stroke-opacity: 1;
+      opacity: 1;
+    }
+
+    @media (max-width: 640px) {
+      .sp-stage { padding: 0.65rem 0.55rem 0.7rem; }
+      .sp-strip { gap: 0.22rem; }
+      .sp-slot { padding: 0.34rem 0.05rem 0.26rem; border-radius: 6px; }
+      .sp-slot .arrow { font-size: 1.02rem; }
+      .sp-slot .beat { font-size: 0.56rem; }
+      .sp-group { flex-direction: column; gap: 0.25rem; }
+      .sp-group-label { flex: none; padding-top: 0; }
+      .sp-pats { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem; }
+      .sp-pat { padding: 0.34rem 0.45rem 0.3rem; }
+      .sp-pat b { font-size: 0.78rem; }
+      .sp-pat span { font-size: 0.66rem; letter-spacing: 0.02em; }
+    }

@@ -722,14 +722,16 @@
     }
     [data-theme="dark"] .ch-pc.is-on { background: rgba(157, 139, 232, 0.22); }
     .ch-shapes {
-      display: flex;
-      gap: 1.35rem;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr));
+      gap: 1.1rem 0.6rem;
+      justify-items: center;
       margin: 0.9rem 0 0;
     }
     .ch-shape {
       margin: 0;
       text-align: center;
+      max-width: 100%;
     }
     .ch-shape svg {
       display: block;
@@ -740,6 +742,7 @@
       font-size: 0.72rem;
       color: var(--pico-muted-color);
       margin-top: 0.15rem;
+      white-space: nowrap;
     }
     .ch-shape svg .str {
       stroke: var(--pico-muted-border-color);
@@ -1168,7 +1171,9 @@
       .c5-svg { max-width: 100%; flex: 1 1 100%; min-width: 0; }
       .c5-side { min-width: 0; flex: 1 1 100%; }
       .ch-pc { width: 2.15rem; font-size: 0.7rem; }
-      .ch-shape svg { width: 5.8rem; }
+      .ch-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem 0.4rem; }
+      .ch-shape svg { width: 5.4rem; }
+      .ch-shape figcaption { font-size: 0.64rem; }
       .widget-rail .rail-group { display: none; }
       .prog-strip { gap: 0.35rem; }
       .prog-cell { min-width: 3rem; padding: 0.25rem 0.4rem 0.3rem; }
@@ -1457,7 +1462,7 @@
             <div class="ch-shapes" id="chShapes"></div>
 
             <p class="widget-hint">
-                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。指型优先给你常用的开放把位，没有开放型的用 E 型、A 型横按推出来，第几品写在图的左上角；× 是不弹的弦，○ 是空弦。手上常用的指型有时会省掉一个音（比如 C7 只按 C E B♭，不弹五音 G），上面列的是完整和弦音。
+                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。每个类型和根音都会给出最多 6 个不同把位的正位指型（开放把位、E/A 型横按，再到高把位），都是根音在最低音的弹法，起始品写在图的左上角；× 是不弹的弦，○ 是空弦。七、九、六、加九和弦的指型常省掉五音，保留根、三、七、九等特征音，上面列的是完整和弦音。
             </p>
         </section>
 
@@ -3400,13 +3405,23 @@
                 '11:min': [-1, 2, 4, 4, 3, 2]
             };
 
-            // 可平移的横按指型，f 为根音所在品
+            // 可平移的横按指型：e 为六弦根音 E 型，a 为五弦根音 A 型（六弦到一弦的相对品位，-1 不弹）
             var BARRE = {
-                maj:  { e: [0, 2, 2, 1, 0, 0], a: [-1, 0, 2, 2, 2, 0] },
-                min:  { e: [0, 2, 2, 0, 0, 0], a: [-1, 0, 2, 2, 1, 0] },
-                '7':  { e: [0, 2, 0, 1, 0, 0], a: [-1, 0, 2, 0, 2, 0] },
-                maj7: { e: [0, 2, 1, 1, 0, 0], a: [-1, 0, 2, 1, 2, 0] },
-                m7:   { e: [0, 2, 0, 0, 0, 0], a: [-1, 0, 2, 0, 1, 0] }
+                maj:   { e: [0, 2, 2, 1, 0, 0],  a: [-1, 0, 2, 2, 2, 0] },
+                min:   { e: [0, 2, 2, 0, 0, 0],  a: [-1, 0, 2, 2, 1, 0] },
+                '7':   { e: [0, 2, 0, 1, 0, 0],  a: [-1, 0, 2, 0, 2, 0] },
+                maj7:  { e: [0, 2, 1, 1, 0, 0],  a: [-1, 0, 2, 1, 2, 0] },
+                m7:    { e: [0, 2, 0, 0, 0, 0],  a: [-1, 0, 2, 0, 1, 0] },
+                m7b5:  { e: [0, 1, 0, 0, 3, 0],  a: [-1, 0, 1, 0, 1, -1] },
+                dim:   { e: [0, 1, 2, 0, -1, -1], a: [-1, 0, 1, 2, 1, -1] },
+                dim7:  { e: [0, 1, 2, 0, 2, 0],  a: [-1, 0, 1, 2, 1, 2] },
+                aug:   { e: [0, 3, 2, 1, 1, 0],  a: [-1, 0, 3, 2, 2, 1] },
+                sus2:  { a: [-1, 0, 2, 2, 0, 0] },
+                sus4:  { e: [0, 2, 2, 2, 0, 0],  a: [-1, 0, 2, 2, 3, 0] },
+                '6':   { e: [0, 2, 2, 1, 2, 0],  a: [-1, 0, 2, 2, 2, 2] },
+                m6:    { e: [0, 2, 2, 0, 2, 0],  a: [-1, 0, 2, 2, 1, 2] },
+                add9:  { e: [0, 2, 2, 1, 0, 2] },
+                '9':   { e: [0, 2, 0, 1, 0, 2] }
             };
 
             var BY_ID = {};
@@ -3461,29 +3476,220 @@
                 };
             }
 
+            // 指型从六弦到一弦排列，空弦音级按六弦到一弦写；最多列 6 个不同把位
+            var SHAPE_STR = [4, 9, 2, 7, 11, 4];
+            var SHAPE_MAX = 6;
+            var SHAPE_TOP = 15;
+            var shapeCache = {};
+
             function shift(shape, f) {
                 return shape.map(function (v) { return v < 0 ? -1 : v + f; });
             }
 
-            function shapes(pc, type) {
-                var out = [];
-                var open = OPEN_SHAPES[pc + ':' + type.id];
-                if (open) out.push({ frets: open.slice(), label: '开放把位' });
+            // 和弦音的必需/可用音级：四个音以上的和弦允许省掉纯五度，其余特征音必须齐全
+            function shapeSpec(pc, type) {
+                var four = type.degs.length >= 4;
+                var req = [], all = [];
+                type.ivs.forEach(function (iv, i) {
+                    var off = ((iv % 12) + 12) % 12;
+                    var p = (pc + off) % 12;
+                    if (all.indexOf(p) < 0) all.push(p);
+                    if (!(four && type.degs[i] === 5 && off === 7) && req.indexOf(p) < 0) req.push(p);
+                });
+                return { pc: pc, req: req, all: all };
+            }
 
-                var b = BARRE[type.id];
-                if (b) {
-                    var f6 = ((pc - 4) % 12 + 12) % 12;
-                    var f5 = ((pc - 9) % 12 + 12) % 12;
-                    if (f6 >= 1 && f6 <= 9) {
-                        out.push({ frets: shift(b.e, f6), label: 'E 型 · 第 ' + f6 + ' 品' });
+            // 估算左手指法数：相邻同品可合用一根手指，最低品可横按；超过 4 指的不算可弹指型
+            function fingerGroups(arr, cf, ct, barreF) {
+                var n = 0, prev = -1;
+                for (var s = 0; s < 6; s++) {
+                    var f = arr[s];
+                    if (f <= 0) { prev = -1; continue; }
+                    if (s >= cf && s <= ct && f === barreF) { prev = -1; continue; }
+                    if (prev !== f) n++;
+                    prev = f;
+                }
+                return n;
+            }
+
+            function shapeFingers(arr) {
+                var best = fingerGroups(arr, -1, -1, -1);
+                var minF = 0;
+                for (var i = 0; i < 6; i++) if (arr[i] > 0 && (!minF || arr[i] < minF)) minF = arr[i];
+                if (!minF) return 0;
+                var s = 0;
+                while (s < 6) {
+                    if (arr[s] >= minF) {
+                        var a = s;
+                        while (s < 6 && arr[s] >= minF) s++;
+                        var b = s - 1, eqs = 0;
+                        for (var k = a; k <= b; k++) if (arr[k] === minF) eqs++;
+                        if (eqs >= 2 && b > a) {
+                            var n = 1 + fingerGroups(arr, a, b, minF);
+                            if (n < best) best = n;
+                        }
+                    } else s++;
+                }
+                return best;
+            }
+
+            function shapeStats(arr, spec) {
+                var sounding = 0, first = -1, seen = [];
+                for (var s = 0; s < 6; s++) {
+                    if (arr[s] < 0) continue;
+                    sounding++;
+                    if (first < 0) first = s;
+                    var p = (SHAPE_STR[s] + arr[s]) % 12;
+                    if (seen.indexOf(p) < 0) seen.push(p);
+                }
+                if (sounding < 4 || first < 0 || first > 3) return null;
+                if ((SHAPE_STR[first] + arr[first]) % 12 !== spec.pc) return null;
+                for (var i = 0; i < spec.all.length; i++) if (seen.indexOf(spec.all[i]) < 0) return null;
+                for (var j = 0; j < spec.req.length; j++) if (seen.indexOf(spec.req[j]) < 0) return null;
+                var minF = 99, maxF = 0, hasOpen = false;
+                for (var t = 0; t < 6; t++) {
+                    if (arr[t] === 0) hasOpen = true;
+                    if (arr[t] > 0) {
+                        if (arr[t] < minF) minF = arr[t];
+                        if (arr[t] > maxF) maxF = arr[t];
                     }
-                    if (f5 >= 1 && f5 <= 9 && out.length < 2) {
-                        out.push({ frets: shift(b.a, f5), label: 'A 型 · 第 ' + f5 + ' 品' });
+                }
+                if (minF === 99) { minF = 0; maxF = 0; }
+                if (hasOpen && maxF > 4) return null;
+                var span = maxF ? maxF - minF : 0;
+                var barreMin = false;
+                if (minF > 0) {
+                    var q = 0;
+                    while (q < 6) {
+                        if (arr[q] >= minF) {
+                            var qa = q;
+                            while (q < 6 && arr[q] >= minF) q++;
+                            var qb = q - 1, eqs = 0;
+                            for (var k2 = qa; k2 <= qb; k2++) if (arr[k2] === minF) eqs++;
+                            if (eqs >= 2) barreMin = true;
+                        } else q++;
+                    }
+                }
+                if (span > (barreMin ? 4 : 3)) return null;
+                var fingers = shapeFingers(arr);
+                if (fingers > 4) return null;
+                return { sounding: sounding, first: first, minF: minF, maxF: maxF, hasOpen: hasOpen, span: span, fingers: fingers };
+            }
+
+            // 每个 根音 × 类型 都先放常用开放把位和可平移的 E/A 型横按，再枚举不同把位的正位指型补到 6 个
+            function shapes(pc, type) {
+                var key = pc + ':' + type.id;
+                if (shapeCache[key]) return shapeCache[key];
+                var spec = shapeSpec(pc, type);
+                var reqIdx = {};
+                spec.req.forEach(function (p, i) { reqIdx[p] = i; });
+                var full = (1 << spec.req.length) - 1;
+                var opts = [], suffix = [0, 0, 0, 0, 0, 0, 0];
+                for (var s = 0; s < 6; s++) {
+                    var list0 = [-1];
+                    for (var f0 = 0; f0 <= SHAPE_TOP; f0++) {
+                        if (spec.all.indexOf((SHAPE_STR[s] + f0) % 12) >= 0) list0.push(f0);
+                    }
+                    opts.push(list0);
+                }
+                for (var s2 = 5; s2 >= 0; s2--) {
+                    var m = suffix[s2 + 1];
+                    for (var oi = 0; oi < opts[s2].length; oi++) {
+                        var of = opts[s2][oi];
+                        if (of >= 0) {
+                            var op = (SHAPE_STR[s2] + of) % 12;
+                            if (reqIdx[op] !== undefined) m |= 1 << reqIdx[op];
+                        }
+                    }
+                    suffix[s2] = m;
+                }
+
+                var cands = [], arr = [0, 0, 0, 0, 0, 0];
+                function dfs(s, mask, started, muted) {
+                    if ((mask | suffix[s]) !== full) return;
+                    if (s === 6) {
+                        if (mask !== full) return;
+                        var st = shapeStats(arr, spec);
+                        if (st) cands.push({ frets: arr.slice(), st: st });
+                        return;
+                    }
+                    var list = opts[s];
+                    for (var i = 0; i < list.length; i++) {
+                        var f = list[i];
+                        arr[s] = f;
+                        if (f < 0) {
+                            dfs(s + 1, mask, started, started ? true : muted);
+                        } else {
+                            if (muted) continue;
+                            var p = (SHAPE_STR[s] + f) % 12;
+                            var ni = reqIdx[p];
+                            dfs(s + 1, ni !== undefined ? (mask | (1 << ni)) : mask, true, false);
+                        }
+                    }
+                }
+                dfs(0, 0, false, false);
+
+                var out = [], seen = {}, used = {};
+                function add(frets, label, bk) {
+                    var k = frets.join(',');
+                    if (seen[k]) return false;
+                    var st = shapeStats(frets, spec);
+                    if (!st || st.fingers > 4) return false;
+                    seen[k] = 1;
+                    out.push({ frets: frets.slice(), label: label, st: st, baseKey: bk });
+                    if (bk) used[bk] = 1;
+                    return true;
+                }
+                var curated = OPEN_SHAPES[key];
+                if (curated) {
+                    var cMin = 99;
+                    curated.forEach(function (v) { if (v > 0 && v < cMin) cMin = v; });
+                    add(curated, curated.indexOf(0) >= 0 ? '开放把位' : '常用把位', curated.indexOf(0) >= 0 ? 'open' : 'p' + cMin);
+                }
+                var tpl = BARRE[type.id] || {};
+                var f5 = ((pc - 9) % 12 + 12) % 12;
+                var f6 = ((pc - 4) % 12 + 12) % 12;
+                if (tpl.a) {
+                    var fa = shift(tpl.a, f5);
+                    if (Math.max.apply(null, fa) <= SHAPE_TOP) {
+                        add(fa, f5 === 0 ? '开放把位' : 'A 型 · 第 ' + f5 + ' 品', fa.indexOf(0) >= 0 ? 'open' : 'p' + f5);
+                    }
+                }
+                if (tpl.e) {
+                    var fe = shift(tpl.e, f6);
+                    if (Math.max.apply(null, fe) <= SHAPE_TOP) {
+                        add(fe, f6 === 0 ? '开放把位' : 'E 型 · 第 ' + f6 + ' 品', fe.indexOf(0) >= 0 ? 'open' : 'p' + f6);
                     }
                 }
 
-                // 开放把位和横按推出同一个指型时只留一个
-                if (out.length === 2 && out[0].frets.join() === out[1].frets.join()) out.pop();
+                var scored = [];
+                cands.forEach(function (c) {
+                    var k = c.frets.join(',');
+                    if (seen[k]) return;
+                    var st = c.st;
+                    var bk = st.hasOpen ? 'open' : 'p' + st.minF;
+                    if (used[bk]) return;
+                    var tr = 0;
+                    for (var i = 5; i >= 0; i--) { if (c.frets[i] >= 0) break; tr++; }
+                    var score = st.fingers * 12 + st.span * 3 + (st.hasOpen ? 0 : st.minF * 0.8) +
+                        (st.first === 0 ? 0 : st.first === 1 ? 0.5 : 2.5) - st.sounding * 1.5 + tr * 0.6;
+                    scored.push({ frets: c.frets, st: st, bk: bk, score: score });
+                });
+                scored.sort(function (x, y) {
+                    return x.st.minF - y.st.minF || x.score - y.score || y.st.sounding - x.st.sounding;
+                });
+                for (var si = 0; si < scored.length && out.length < SHAPE_MAX; si++) {
+                    var sc = scored[si];
+                    if (used[sc.bk]) continue;
+                    var lbl = sc.st.hasOpen ? '开放把位' : '第 ' + sc.st.minF + ' 品';
+                    if (add(sc.frets, lbl, sc.bk)) used[sc.bk] = 1;
+                }
+                out.sort(function (x, y) {
+                    var xv = x.baseKey === 'open' ? 0 : x.st.minF;
+                    var yv = y.baseKey === 'open' ? 0 : y.st.minF;
+                    return xv - yv;
+                });
+                shapeCache[key] = out;
                 return out;
             }
 
@@ -3526,7 +3732,7 @@
                     }
                 });
                 if (start > 1) {
-                    parts.push('<text class="fret-no" x="8" y="' + (y0 + 0.5 * sy) + '">' + start + 'fr</text>');
+                    parts.push('<text class="fret-no" x="10" y="' + (y0 + 0.5 * sy) + '">' + start + 'fr</text>');
                 }
                 return '<svg viewBox="0 0 116 148" role="img">' + parts.join('') + '</svg>';
             }

@@ -2067,6 +2067,7 @@
                         <option value="basic" selected>基础（谱内音）</option>
                         <option value="ledger">含加线</option>
                         <option value="acc">含升降号</option>
+                        <option value="accLedger">含加线和升降号</option>
                     </select>
                 </label>
                 <button type="button" id="stListen" class="w-btn">▶ 听音</button>
@@ -2082,7 +2083,7 @@
             <div class="st-feed" id="stFeed" aria-live="polite">看上面的音符，选出它的音名</div>
 
             <p class="widget-hint">
-                高音谱号最下面一条线是 E4，低音谱号最下面一条线是 G2；基础范围只出五线谱内的音，含加线会把上下加线的音也放进来，含升降号则在含加线的范围里随机带 ♯ 或 ♭。选对会响一声并自动换下一题，选错可以继续认，认清再选；「听音」只播放当前音符，不显示答案。「换一题」可以直接跳过。统计只记本次打开页面后的正确率与连对。
+                高音谱号最下面一条线是 E4，低音谱号最下面一条线是 G2；基础范围只出五线谱内的音，不带升降号；含加线会把上下加线的音也放进来，但仍是自然音；含升降号在谱内音里随机带 ♯ 或 ♭；含加线和升降号则把上下加线与升降号一起用上。选对会响一声并自动换下一题，选错可以继续认，认清再选；「听音」只播放当前音符，不显示答案。「换一题」可以直接跳过。统计只记本次打开页面后的正确率与连对。
             </p>
         </section>
         <!-- ===== 练耳 ===== -->
@@ -6764,7 +6765,7 @@ function startOverlay() {
 
             var saved = WState.get('staff') || {};
             if (saved.clef === 'bass' || saved.clef === 'treble') clefSel.value = saved.clef;
-            if (saved.level === 'basic' || saved.level === 'ledger' || saved.level === 'acc') levelSel.value = saved.level;
+            if (saved.level === 'basic' || saved.level === 'ledger' || saved.level === 'acc' || saved.level === 'accLedger') levelSel.value = saved.level;
 
             function noteLabel(t) {
                 return LETTERS[t.step] + (t.alter === 1 ? '♯' : t.alter === -1 ? '♭' : '');
@@ -6787,8 +6788,10 @@ function startOverlay() {
                 var clefKey = clefSel.value === 'bass' ? 'bass' : 'treble';
                 var clef = CLEFS[clefKey];
                 var level = levelSel.value;
-                var lo = level === 'basic' ? clef.basicLo : clef.ledgerLo;
-                var hi = level === 'basic' ? clef.basicHi : clef.ledgerHi;
+                var withLedger = level === 'ledger' || level === 'accLedger';
+                var withAcc = level === 'acc' || level === 'accLedger';
+                var lo = withLedger ? clef.ledgerLo : clef.basicLo;
+                var hi = withLedger ? clef.ledgerHi : clef.basicHi;
                 var pool = [];
                 for (var oct = 1; oct <= 7; oct++) {
                     for (var step = 0; step < 7; step++) {
@@ -6798,7 +6801,7 @@ function startOverlay() {
                 }
                 var nat = pool[Math.floor(Math.random() * pool.length)];
                 var alter = 0;
-                if (level === 'acc' && Math.random() < 0.72) {
+                if (withAcc && Math.random() < 0.72) {
                     var choices = ACC_CHOICES[nat.step];
                     alter = choices[Math.floor(Math.random() * choices.length)];
                     if (alter === 0) {
@@ -6856,7 +6859,7 @@ function startOverlay() {
 
             function renderKeys() {
                 var level = levelSel.value;
-                var acc = level === 'acc';
+                var acc = level === 'acc' || level === 'accLedger';
                 keysEl.className = 'st-keys' + (acc ? ' is-12' : '');
                 keysEl.innerHTML = '';
                 if (acc) {

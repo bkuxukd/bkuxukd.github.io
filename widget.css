@@ -979,6 +979,7 @@
     .fb-wrap {
       flex: 1 1 20rem;
       min-width: 0;
+      max-width: 40rem;
       overflow-x: auto;
       border: 1px solid var(--pico-muted-border-color);
       border-radius: 12px;
@@ -987,7 +988,10 @@
     .fb-svg {
       display: block;
       width: 100%;
+      max-width: 40rem;
       height: auto;
+      margin-left: auto;
+      margin-right: auto;
     }
     .fb-svg .fb-line {
       stroke: var(--pico-muted-border-color);
@@ -1361,10 +1365,11 @@
 
     /* ===== 音阶指板 ===== */
     .sc-wrap {
+      max-width: 40rem;
+      margin: 0 auto 0.8rem;
       border: 1px solid var(--pico-muted-border-color);
       border-radius: 12px;
       padding: 0.55rem 0.6rem;
-      margin-bottom: 0.8rem;
       overflow-x: auto;
     }
     .sc-dot {
@@ -1619,8 +1624,8 @@
       .strum-slot { min-width: 0; flex: 1 1 0; font-size: 0.8rem; }
       .prog-strum { flex-wrap: nowrap; gap: 0.2rem; }
       .fb-panel { gap: 0.65rem; }
-      .fb-wrap { flex: 1 1 100%; padding: 0.4rem 0.45rem; }
-      .fb-svg { min-width: 300px; }
+      .fb-wrap { flex: 1 1 100%; max-width: none; padding: 0.4rem 0.45rem; }
+      .fb-svg { min-width: 300px; max-width: none; }
       .fb-side { flex: 1 1 100%; }
       .fb-keys { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.25rem; }
       .fb-key { padding: 0.38rem 0.05rem; font-size: 0.75rem; }
@@ -1631,8 +1636,8 @@
       .rt-sub { font-size: 0.58rem; }
       .rt-tap { min-height: 4.6rem; }
       .rt-feed { flex-basis: 100%; text-align: center; }
-      .sc-wrap { padding: 0.4rem 0.45rem; }
-      .sc-svg { min-width: 300px; }
+      .sc-wrap { max-width: none; margin-left: 0; margin-right: 0; padding: 0.4rem 0.45rem; }
+      .sc-svg { min-width: 300px; max-width: none; }
       .st-wrap { padding: 0.35rem 0.45rem; }
       .st-keys { gap: 0.25rem; }
       .st-key { padding: 0.42rem 0.05rem; font-size: 0.78rem; }

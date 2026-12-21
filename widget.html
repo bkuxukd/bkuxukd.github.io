@@ -282,6 +282,33 @@
       margin: 0;
       accent-color: var(--drum-on);
     }
+    .drum-mix-strip { display: none; }
+    .drum-mix-item {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    .drum-mix-name {
+      flex: 0 0 2.4rem;
+      font-size: 0.68rem;
+      color: var(--pico-muted-color);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drum-mix-item .drum-mute {
+      width: 1.15rem;
+      height: 1.15rem;
+      flex: 0 0 1.15rem;
+      font-size: 0.55rem;
+    }
+    .drum-mix-item .drum-vol {
+      width: auto;
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: none;
+    }
 
     /* ===== 节拍器 ===== */
     .metro-stage {
@@ -1104,6 +1131,7 @@
         background: var(--pico-primary);
         color: var(--pico-primary-inverse, #fff);
       }
+      .drum-panel { padding: 0.7rem 0.6rem 0.8rem; overflow-x: visible; }
       .drum-grid {
         gap: 3px;
         justify-content: start;
@@ -1112,11 +1140,44 @@
         --pad-min: 1.25rem;
         --pad-max: 1.5rem;
       }
-      .drum-rowlabel { font-size: 0.7rem; }
-      .drum-mix { gap: 2px; padding-left: 2px; }
+      .drum-grid.is-mobile {
+        justify-content: stretch;
+        --step-label: 1.75rem;
+      }
+      .drum-grid.is-mobile .drum-header {
+        font-size: 0.62rem;
+        line-height: 1.2;
+        padding: 0;
+        white-space: nowrap;
+      }
+      .drum-grid.is-mobile .drum-corner { color: var(--pico-muted-color); }
+      .drum-grid.is-mobile .drum-track-head {
+        font-size: 0.6rem;
+        padding-bottom: 0.3rem;
+        overflow: hidden;
+      }
+      .drum-grid.is-mobile .drum-step-head {
+        font-size: 0.64rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--pico-muted-color);
+      }
+      .drum-grid.is-mobile .drum-step-head.is-beat {
+        color: var(--pico-color);
+        font-weight: 600;
+      }
+      .drum-grid.is-mobile .drum-pad { border-radius: 6px; }
+      .drum-grid.is-mobile .drum-beat-gap { margin-top: 5px; }
+      .drum-mix-strip.is-on {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.4rem 0.65rem;
+        margin-top: 0.75rem;
+        padding-top: 0.65rem;
+        border-top: 1px solid var(--pico-muted-border-color);
+      }
+      .drum-mix.drum-mix-item { gap: 0.3rem; padding-left: 0; }
       .drum-mute { width: 1.2rem; height: 1.2rem; flex-basis: 1.2rem; font-size: 0.58rem; }
       .drum-vol { width: 2rem; flex-basis: 2rem; max-width: 2rem; }
-      .drum-panel { padding: 0.7rem 0.6rem 0.8rem; }
       .widget-card { padding: 0.9rem 0.85rem 1rem; border-radius: 12px; }
       .piano { height: 5rem; }
       .piano .pk { font-size: 0.6rem; }
@@ -1235,10 +1296,11 @@
 
             <div class="drum-panel">
                 <div class="drum-grid" id="drumGrid"></div>
+                <div class="drum-mix-strip" id="drumMixStrip"></div>
             </div>
 
             <p class="widget-hint">
-                点格子或按住横竖拖过多格批量涂画；每小节循环。拍号决定一小节几格：4/4 是 16 格，3/4 是 12 格，6/8 按八分音符数 12 格。换拍号时已点亮的格子只要还在范围内就保留。每行末尾的 M 是静音、滑块是音量；格子获得焦点时可用方向键挪动。焦点不在输入框或按钮上时，按空格键播放/停止。设置会自动记在本机。
+                点格子或按住横竖拖过多格批量涂画；每小节循环。拍号决定一小节几格：4/4 是 16 格，3/4 是 12 格，6/8 按八分音符数 12 格。换拍号时已点亮的格子只要还在范围内就保留。手机端把时间轴竖过来：每行一格、每列一件乐器，混音区在格子下方。M 是静音、滑块是音量；格子获得焦点时可用方向键挪动。焦点不在输入框或按钮上时，按空格键播放/停止。设置会自动记在本机。
             </p>
         </section>
 
@@ -1692,13 +1754,13 @@
         // ===================================================================
         var drumsApi = (function initDrums() {
             var TRACKS = [
-                { id: 'pedal',  label: '踩镲（带踏板）' },
-                { id: 'midtom', label: '中鼓' },
-                { id: 'floor',  label: '落地鼓' },
-                { id: 'ride',   label: '节奏镲' },
-                { id: 'hat',    label: '高帽镲' },
-                { id: 'snare',  label: '军鼓' },
-                { id: 'kick',   label: '底鼓' }
+                { id: 'pedal',  label: '踩镲（带踏板）', short: '踩镲' },
+                { id: 'midtom', label: '中鼓', short: '中鼓' },
+                { id: 'floor',  label: '落地鼓', short: '落地鼓' },
+                { id: 'ride',   label: '节奏镲', short: '节奏镲' },
+                { id: 'hat',    label: '高帽镲', short: '高帽镲' },
+                { id: 'snare',  label: '军鼓', short: '军鼓' },
+                { id: 'kick',   label: '底鼓', short: '底鼓' }
             ];
 
             var sig = { num: 4, den: 4 };
@@ -1706,12 +1768,18 @@
             var PER_BEAT = 4;
 
             var grid = document.getElementById('drumGrid');
+            var mixStrip = document.getElementById('drumMixStrip');
+            var drumMq = window.matchMedia ? window.matchMedia('(max-width: 640px)') : { matches: false };
             var playBtn = document.getElementById('drumPlay');
             var bpmInput = document.getElementById('drumBpm');
             var sigSelect = document.getElementById('drumSig');
             var presetSelect = document.getElementById('drumPreset');
             var clearBtn = document.getElementById('drumClear');
             var meterInfo = document.getElementById('drumMeter');
+
+            function isNarrowGrid() {
+                return !!drumMq.matches;
+            }
 
             var pattern = {};
             TRACKS.forEach(function (t) { pattern[t.id] = {}; });
@@ -1804,77 +1872,63 @@
             };
 
             function buildGrid() {
+                var mobile = isNarrowGrid();
                 grid.innerHTML = '';
-                grid.style.gridTemplateColumns = 'var(--track-label) repeat(' + STEPS +
-                    ', minmax(var(--pad-min), var(--pad-max))) var(--track-mix)';
+                mixStrip.innerHTML = '';
+                mixStrip.classList.toggle('is-on', mobile);
+                grid.classList.toggle('is-mobile', mobile);
                 headEls = [];
                 padEls = {};
                 muteEls = {};
                 volEls = {};
+                TRACKS.forEach(function (t) { padEls[t.id] = []; });
 
-                var corner = document.createElement('div');
-                corner.className = 'drum-rowlabel';
-                grid.appendChild(corner);
-
-                for (var s = 0; s < STEPS; s++) {
-                    var head = document.createElement('div');
-                    head.className = 'drum-header' + (s % PER_BEAT === 0 ? ' is-beat' : '');
-                    head.textContent = s % PER_BEAT === 0 ? String(s / PER_BEAT + 1) : '';
-                    grid.appendChild(head);
-                    headEls.push(head);
+                function makePad(t, tIdx, s) {
+                    var beatStart = s % PER_BEAT === 0;
+                    var pad = document.createElement('button');
+                    pad.type = 'button';
+                    pad.className = 'drum-pad' + (beatStart ? ' is-beat' : '') + (beatStart && s > 0 ? ' drum-beat-gap' : '');
+                    pad.setAttribute('aria-label', t.label + ' 第 ' + (s + 1) + ' 格');
+                    pad.setAttribute('aria-pressed', pattern[t.id][s] ? 'true' : 'false');
+                    pad.dataset.track = t.id;
+                    pad.dataset.step = String(s);
+                    pad.addEventListener('click', function (e) {
+                        // 鼠标/触摸已在 pointerdown 处理，这里只接键盘或辅助技术触发的 click
+                        if (e.detail !== 0) return;
+                        var on = toggle(t.id, s);
+                        if (on && !playing) hit(t.id, audioCtx().currentTime + 0.01);
+                    });
+                    pad.addEventListener('keydown', function (e) {
+                        var narrow = isNarrowGrid();
+                        var ds = 0, dt = 0;
+                        if (e.key === 'ArrowLeft') { if (narrow) dt = -1; else ds = -1; }
+                        else if (e.key === 'ArrowRight') { if (narrow) dt = 1; else ds = 1; }
+                        else if (e.key === 'ArrowUp') { if (narrow) ds = -1; else dt = -1; }
+                        else if (e.key === 'ArrowDown') { if (narrow) ds = 1; else dt = 1; }
+                        else return;
+                        e.preventDefault();
+                        var ns = s + ds;
+                        var nt = tIdx + dt;
+                        if (ns < 0) ns = 0;
+                        if (ns >= STEPS) ns = STEPS - 1;
+                        if (nt < 0) nt = 0;
+                        if (nt >= TRACKS.length) nt = TRACKS.length - 1;
+                        var nextId = TRACKS[nt].id;
+                        if (padEls[nextId] && padEls[nextId][ns]) padEls[nextId][ns].focus();
+                    });
+                    padEls[t.id][s] = pad;
+                    return pad;
                 }
-                var mixHead = document.createElement('div');
-                mixHead.className = 'drum-header';
-                mixHead.textContent = '混音';
-                grid.appendChild(mixHead);
 
-                TRACKS.forEach(function (t, tIdx) {
-                    var label = document.createElement('div');
-                    label.className = 'drum-rowlabel';
-                    label.textContent = t.label;
-                    label.title = t.label;
-                    grid.appendChild(label);
-
-                    padEls[t.id] = [];
-                    for (var s2 = 0; s2 < STEPS; s2++) {
-                        var pad = document.createElement('button');
-                        pad.type = 'button';
-                        pad.className = 'drum-pad' + (s2 % PER_BEAT === 0 ? ' is-beat' : '');
-                        pad.setAttribute('aria-label', t.label + ' 第 ' + (s2 + 1) + ' 格');
-                        pad.setAttribute('aria-pressed', pattern[t.id][s2] ? 'true' : 'false');
-                        pad.dataset.track = t.id;
-                        pad.dataset.step = String(s2);
-                        (function (trackId, step, el) {
-                            el.addEventListener('click', function (e) {
-                                // 鼠标/触摸已在 pointerdown 处理，这里只接键盘或辅助技术触发的 click
-                                if (e.detail !== 0) return;
-                                var on = toggle(trackId, step);
-                                if (on && !playing) hit(trackId, audioCtx().currentTime + 0.01);
-                            });
-                            el.addEventListener('keydown', function (e) {
-                                var ds = 0, dt = 0;
-                                if (e.key === 'ArrowLeft') ds = -1;
-                                else if (e.key === 'ArrowRight') ds = 1;
-                                else if (e.key === 'ArrowUp') dt = -1;
-                                else if (e.key === 'ArrowDown') dt = 1;
-                                else return;
-                                e.preventDefault();
-                                var ns = step + ds;
-                                var nt = tIdx + dt;
-                                if (ns < 0) ns = 0;
-                                if (ns >= STEPS) ns = STEPS - 1;
-                                if (nt < 0) nt = 0;
-                                if (nt >= TRACKS.length) nt = TRACKS.length - 1;
-                                var nextId = TRACKS[nt].id;
-                                if (padEls[nextId] && padEls[nextId][ns]) padEls[nextId][ns].focus();
-                            });
-                        })(t.id, s2, pad);
-                        grid.appendChild(pad);
-                        padEls[t.id].push(pad);
+                function makeMix(t) {
+                    var box = document.createElement('div');
+                    box.className = 'drum-mix' + (mobile ? ' drum-mix-item' : '');
+                    if (mobile) {
+                        var nm = document.createElement('span');
+                        nm.className = 'drum-mix-name';
+                        nm.textContent = t.short || t.label;
+                        box.appendChild(nm);
                     }
-
-                    var mixBox = document.createElement('div');
-                    mixBox.className = 'drum-mix';
                     var mBtn = document.createElement('button');
                     mBtn.type = 'button';
                     mBtn.className = 'drum-mute';
@@ -1882,13 +1936,11 @@
                     mBtn.title = '静音 ' + t.label;
                     mBtn.setAttribute('aria-label', t.label + ' 静音');
                     mBtn.setAttribute('aria-pressed', mix[t.id].mute ? 'true' : 'false');
-                    (function (trackId) {
-                        mBtn.addEventListener('click', function () {
-                            mix[trackId].mute = !mix[trackId].mute;
-                            syncMix(trackId);
-                            saveDrums();
-                        });
-                    })(t.id);
+                    mBtn.addEventListener('click', function () {
+                        mix[t.id].mute = !mix[t.id].mute;
+                        syncMix(t.id);
+                        saveDrums();
+                    });
                     var vol = document.createElement('input');
                     vol.type = 'range';
                     vol.className = 'drum-vol';
@@ -1897,19 +1949,77 @@
                     vol.step = '1';
                     vol.value = String(Math.round(mix[t.id].vol * 100));
                     vol.setAttribute('aria-label', t.label + ' 音量');
-                    (function (trackId) {
-                        vol.addEventListener('input', function () {
-                            mix[trackId].vol = parseInt(vol.value, 10) / 100;
-                            saveDrums();
-                        });
-                    })(t.id);
-                    mixBox.appendChild(mBtn);
-                    mixBox.appendChild(vol);
-                    grid.appendChild(mixBox);
+                    vol.addEventListener('input', function () {
+                        mix[t.id].vol = parseInt(vol.value, 10) / 100;
+                        saveDrums();
+                    });
+                    box.appendChild(mBtn);
+                    box.appendChild(vol);
                     muteEls[t.id] = mBtn;
                     volEls[t.id] = vol;
                     syncMix(t.id);
-                });
+                    return box;
+                }
+
+                if (mobile) {
+                    // 竖排：行为时间步，列为音轨；混音区移到格子下方
+                    grid.style.gridTemplateColumns = 'var(--step-label) repeat(' + TRACKS.length + ', minmax(0, 1fr))';
+                    var corner = document.createElement('div');
+                    corner.className = 'drum-header drum-corner';
+                    corner.textContent = '拍';
+                    grid.appendChild(corner);
+                    TRACKS.forEach(function (t) {
+                        var th = document.createElement('div');
+                        th.className = 'drum-header drum-track-head';
+                        th.textContent = t.short || t.label;
+                        th.title = t.label;
+                        grid.appendChild(th);
+                    });
+                    for (var s = 0; s < STEPS; s++) {
+                        var beatStartM = s % PER_BEAT === 0;
+                        var stepHead = document.createElement('div');
+                        stepHead.className = 'drum-header drum-step-head' + (beatStartM ? ' is-beat' : '') + (beatStartM && s > 0 ? ' drum-beat-gap' : '');
+                        if (beatStartM) stepHead.textContent = String(s / PER_BEAT + 1);
+                        else if (PER_BEAT >= 4 && s % PER_BEAT === PER_BEAT / 2) stepHead.textContent = '&';
+                        else stepHead.textContent = '·';
+                        grid.appendChild(stepHead);
+                        headEls.push(stepHead);
+                        TRACKS.forEach(function (t, tIdx) {
+                            grid.appendChild(makePad(t, tIdx, s));
+                        });
+                    }
+                    TRACKS.forEach(function (t) { mixStrip.appendChild(makeMix(t)); });
+                } else {
+                    grid.style.gridTemplateColumns = 'var(--track-label) repeat(' + STEPS +
+                        ', minmax(var(--pad-min), var(--pad-max))) var(--track-mix)';
+                    var cornerD = document.createElement('div');
+                    cornerD.className = 'drum-rowlabel';
+                    grid.appendChild(cornerD);
+
+                    for (var s2 = 0; s2 < STEPS; s2++) {
+                        var head = document.createElement('div');
+                        head.className = 'drum-header' + (s2 % PER_BEAT === 0 ? ' is-beat' : '');
+                        head.textContent = s2 % PER_BEAT === 0 ? String(s2 / PER_BEAT + 1) : '';
+                        grid.appendChild(head);
+                        headEls.push(head);
+                    }
+                    var mixHead = document.createElement('div');
+                    mixHead.className = 'drum-header';
+                    mixHead.textContent = '混音';
+                    grid.appendChild(mixHead);
+
+                    TRACKS.forEach(function (t, tIdx) {
+                        var label = document.createElement('div');
+                        label.className = 'drum-rowlabel';
+                        label.textContent = t.label;
+                        label.title = t.label;
+                        grid.appendChild(label);
+                        for (var s3 = 0; s3 < STEPS; s3++) {
+                            grid.appendChild(makePad(t, tIdx, s3));
+                        }
+                        grid.appendChild(makeMix(t));
+                    });
+                }
 
                 repaint();
             }
@@ -2238,6 +2348,20 @@
             } else {
                 applyPreset(presetSelect.value || 'rock', true);
             }
+
+            // 手机横竖屏或窗口跨过断点时，按新布局重建网格，节奏数据不变
+            var lastNarrow = isNarrowGrid();
+            function onDrumLayoutChange() {
+                var nowNarrow = isNarrowGrid();
+                if (nowNarrow === lastNarrow) return;
+                lastNarrow = nowNarrow;
+                var was = playing;
+                if (was) stop();
+                buildGrid();
+                if (was) start();
+            }
+            if (drumMq.addEventListener) drumMq.addEventListener('change', onDrumLayoutChange);
+            else if (drumMq.addListener) drumMq.addListener(onDrumLayoutChange);
 
             return {
                 stop: stop,

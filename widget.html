@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、和弦与指板速认等练习工具。">
+    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等练习工具。">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="bxd.info">
     <meta property="og:title" content="Widget · bxd.info">
-    <meta property="og:description" content="鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、和弦与指板速认等音乐练习工具。">
+    <meta property="og:description" content="鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等音乐练习工具。">
     <meta name="theme-color" content="#ffffff">
     <title>Widget · bxd.info</title>
     <link rel="icon" href="favicon.ico" sizes="any">
@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="stylesheet" href="pico.min.css">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="widget.css?v=20261221-2">
+    <link rel="stylesheet" href="widget.css?v=20261221-3">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -40,7 +40,6 @@
                 <li><a href="index.html">Home</a></li>
                 <li><a href="notes.html">Notes</a></li>
                 <li><a href="widget.html" aria-current="page">Widget</a></li>
-                <li><a href="tab.html">Tab</a></li>
                 <li>
                     <a href="admin-notes.html" class="nav-admin" aria-label="管理后台" title="管理后台">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -71,23 +70,37 @@
                 <button type="button" id="masterMute" class="w-btn" aria-pressed="false">静音</button>
             </div>
             <div class="widget-shell">
-                <nav class="widget-rail" id="widgetRail" aria-label="选择工具">
-                    <span class="rail-group">练习</span>
-                    <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
-                    <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
-                    <button type="button" class="rail-item" data-panel="rhythm" aria-pressed="false">节奏视奏</button>
-                    <button type="button" class="rail-item" data-panel="prog" aria-pressed="false">和弦进行</button>
-                    <button type="button" class="rail-item" data-panel="fret" aria-pressed="false">指板速认</button>
-                    <button type="button" class="rail-item" data-panel="ear" aria-pressed="false">练耳</button>
-                    <button type="button" class="rail-item" data-panel="staff" aria-pressed="false">五线谱认音</button>
-                    <span class="rail-group">乐理</span>
-                    <button type="button" class="rail-item" data-panel="interval" aria-pressed="false">音程计算器</button>
-                    <button type="button" class="rail-item" data-panel="circle" aria-pressed="false">五度圈</button>
-                    <button type="button" class="rail-item" data-panel="chord" aria-pressed="false">和弦速查</button>
-                    <button type="button" class="rail-item" data-panel="scale" aria-pressed="false">音阶指板</button>
-                    <span class="rail-group">辅助</span>
-                    <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
-                </nav>
+                <div class="widget-nav">
+                    <div class="rail-mobile-groups" id="railGroups" role="group" aria-label="切换工具分组">
+                        <button type="button" class="rail-group-chip active" data-group="practice" aria-pressed="true">练习</button>
+                        <button type="button" class="rail-group-chip" data-group="theory" aria-pressed="false">乐理</button>
+                        <button type="button" class="rail-group-chip" data-group="utility" aria-pressed="false">辅助</button>
+                    </div>
+                    <nav class="widget-rail" id="widgetRail" aria-label="选择工具">
+                        <div class="rail-group-block is-mobile-active" data-group="practice">
+                            <span class="rail-group">练习</span>
+                            <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
+                            <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
+                            <button type="button" class="rail-item" data-panel="rhythm" aria-pressed="false">节奏视奏</button>
+                            <button type="button" class="rail-item" data-panel="staff" aria-pressed="false">五线谱认音</button>
+                            <button type="button" class="rail-item" data-panel="fret" aria-pressed="false">指板速认</button>
+                            <button type="button" class="rail-item" data-panel="ear" aria-pressed="false">练耳</button>
+                        </div>
+                        <div class="rail-group-block" data-group="theory">
+                            <span class="rail-group">乐理</span>
+                            <button type="button" class="rail-item" data-panel="interval" aria-pressed="false">音程计算器</button>
+                            <button type="button" class="rail-item" data-panel="circle" aria-pressed="false">五度圈</button>
+                            <button type="button" class="rail-item" data-panel="chord" aria-pressed="false">和弦速查</button>
+                            <button type="button" class="rail-item" data-panel="scale" aria-pressed="false">音阶指板</button>
+                            <button type="button" class="rail-item" data-panel="prog" aria-pressed="false">和弦进行</button>
+                        </div>
+                        <div class="rail-group-block" data-group="utility">
+                            <span class="rail-group">辅助</span>
+                            <button type="button" class="rail-item" data-panel="tab" aria-pressed="false">六线谱</button>
+                            <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
+                        </div>
+                    </nav>
+                </div>
                 <div class="widget-stage">
 
         <!-- ===== 鼓机 ===== -->
@@ -618,6 +631,61 @@
             </p>
         </section>
 
+        <!-- ===== 六线谱 ===== -->
+        <section class="widget-card" id="tabCard" hidden>
+            <div class="widget-head">
+                <h3>六线谱</h3>
+                <p>把 Guitar Pro 谱丢进来，看谱、听一遍、调速度</p>
+            </div>
+
+            <section id="atLib" class="at-lib" hidden>
+                <div class="at-lib-head">
+                    <span class="t">谱库</span>
+                    <span class="m" id="atLibMeta"></span>
+                </div>
+                <ul id="atLibList" class="at-lib-list"></ul>
+            </section>
+
+            <div class="at-bar">
+                <label class="at-btn is-main" for="atFile">选择谱文件</label>
+                <input id="atFile" type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx,.gp7,.musicxml,.xml,.mxl,.capx,.tex">
+                <button id="atSample" type="button" class="at-btn outline">载入示例</button>
+
+                <button id="atPlay" type="button" class="at-btn" disabled>播放</button>
+                <button id="atStop" type="button" class="at-btn outline" disabled>停</button>
+
+                <label class="at-field"><span>速度</span>
+                    <select id="atSpeed" disabled>
+                        <option value="0.5">0.5×</option>
+                        <option value="0.7">0.7×</option>
+                        <option value="0.85">0.85×</option>
+                        <option value="1" selected>1.0×</option>
+                    </select>
+                </label>
+
+                <label class="at-field"><span>音轨</span>
+                    <select id="atTrack" disabled></select>
+                </label>
+
+                <label class="at-check"><input id="atLoop" type="checkbox" checked> 循环</label>
+            </div>
+
+            <div id="atStage" class="at-stage">
+                <div id="atEmpty" class="at-empty">
+                    <div class="big">把 .gp5 / .gpx / .gp 拖到这里，或者从上面的谱库挑一首</div>
+                    <div class="small">也认 Guitar Pro 3–8、MusicXML、Capella。<br>选好文件就开始排版，不用上传到任何服务器。</div>
+                    <div id="atBoot" class="small" style="opacity:.75">正在加载谱面引擎…</div>
+                </div>
+                <div id="atHost"></div>
+            </div>
+
+            <div id="atStatus" class="at-status"></div>
+
+            <p class="widget-hint">
+                渲染与播放用 alphaTab，整个库随页面一起放在站内，不连外网；只有第一次点开「六线谱」时才加载约 1.2 MB 的谱面引擎，之后走浏览器缓存。支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号，全局音量和静音同样作用于试听。谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。
+            </p>
+        </section>
+
                 </div>
             </div>
         </section>
@@ -627,6 +695,6 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="widget.js?v=20261221-1"></script>
+    <script src="widget.js?v=20261221-2"></script>
 </body>
 </html>

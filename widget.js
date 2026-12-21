@@ -16,6 +16,17 @@
             }
         } catch (e) {}
         var MASTER = null;
+        var masterListeners = [];
+
+        function onMasterChange(fn) {
+            if (typeof fn === 'function') masterListeners.push(fn);
+        }
+        function notifyMasterChange() {
+            var level = masterLevel();
+            for (var i = 0; i < masterListeners.length; i++) {
+                try { masterListeners[i](level, masterState.muted); } catch (e) {}
+            }
+        }
 
         function masterLevel() {
             return masterState.muted ? 0 : masterState.vol / 100;
@@ -62,6 +73,7 @@
                 muteEl.textContent = masterState.muted ? '取消静音' : '静音';
                 muteEl.setAttribute('aria-pressed', masterState.muted ? 'true' : 'false');
                 applyMasterGain();
+                notifyMasterChange();
             }
             volEl.addEventListener('input', function () {
                 masterState.vol = Math.min(100, Math.max(0, parseInt(volEl.value, 10) || 0));
@@ -5251,6 +5263,454 @@ function startOverlay() {
             return { stop: stop };
         })();
 
+        // ===================================================================
+        // 十三、六线谱（原 Tab 页，进入时再按需加载 alphaTab）
+        // ===================================================================
+        var tabApi = (function initTab() {
+            var fileInput = document.getElementById('atFile');
+            var sampleBtn = document.getElementById('atSample');
+            var playBtn = document.getElementById('atPlay');
+            var stopBtn = document.getElementById('atStop');
+            var speedSel = document.getElementById('atSpeed');
+            var trackSel = document.getElementById('atTrack');
+            var loopChk = document.getElementById('atLoop');
+            var stage = document.getElementById('atStage');
+            var emptyBox = document.getElementById('atEmpty');
+            var host = document.getElementById('atHost');
+            var statusEl = document.getElementById('atStatus');
+            if (!fileInput || !host || !stage || !statusEl) {
+                return { enter: function () {}, stop: function () {} };
+            }
+
+            var api = null;
+            var score = null;
+            var playing = false;
+            var pendingLoad = null;
+            var engineLoading = false;
+            var engineWaiters = [];
+            var libStarted = false;
+            var entered = false;
+            var bootTip = document.getElementById('atBoot');
+            var bootTipTimer = 0;
+
+            // 引擎没到位之前，先别让人对着白屏干等
+            function hideBootTip() {
+                if (bootTipTimer) {
+                    clearTimeout(bootTipTimer);
+                    bootTipTimer = 0;
+                }
+                if (bootTip && bootTip.parentNode) bootTip.parentNode.removeChild(bootTip);
+                bootTip = null;
+            }
+
+            function loadEngine(cb) {
+                if (typeof alphaTab !== 'undefined') {
+                    hideBootTip();
+                    if (cb) cb();
+                    return;
+                }
+                if (cb) engineWaiters.push(cb);
+                if (engineLoading) return;
+                engineLoading = true;
+
+                if (bootTip) bootTip.textContent = '正在加载谱面引擎…';
+                bootTipTimer = setTimeout(function () {
+                    if (bootTip && bootTip.parentNode) {
+                        bootTip.textContent = '引擎还没下载完。这块约 1.2 MB，网慢的时候第一次要等一会儿；进过一次之后就快了。';
+                    }
+                }, 18000);
+
+                var s = document.createElement('script');
+                s.src = 'vendor/alphatab/alphaTab.min.js';
+                s.async = true;
+                s.onload = function () {
+                    engineLoading = false;
+                    if (typeof alphaTab === 'undefined') {
+                        engineWaiters = [];
+                        if (bootTipTimer) {
+                            clearTimeout(bootTipTimer);
+                            bootTipTimer = 0;
+                        }
+                        if (bootTip) bootTip.textContent = '谱面引擎加载异常，重新进入这个工具再试。';
+                        status('谱面引擎加载异常，重新进入这个工具再试。', true);
+                        return;
+                    }
+                    hideBootTip();
+                    var ws = engineWaiters;
+                    engineWaiters = [];
+                    for (var i = 0; i < ws.length; i++) {
+                        try { ws[i](); } catch (e) {}
+                    }
+                    if (pendingLoad) {
+                        var p = pendingLoad;
+                        pendingLoad = null;
+                        loadArray(p.buf, p.name);
+                    }
+                };
+                s.onerror = function () {
+                    engineLoading = false;
+                    engineWaiters = [];
+                    if (bootTipTimer) {
+                        clearTimeout(bootTipTimer);
+                        bootTipTimer = 0;
+                    }
+                    if (bootTip) bootTip.textContent = '谱面引擎没加载出来，检查网络后重新进入这个工具。';
+                    status('谱面引擎没加载出来，检查网络后再试。', true);
+                };
+                document.head.appendChild(s);
+            }
+
+            // 手机上五线谱太挤，只给六线谱；宽屏两行都给
+            function narrow() { return window.innerWidth < 760; }
+
+            function settings() {
+                var n = narrow();
+                return {
+                    core: {
+                        useWorkers: false,
+                        fontDirectory: 'vendor/alphatab/font/'
+                    },
+                    display: {
+                        layoutMode: alphaTab.LayoutMode.Page,
+                        // 两行都画。纯六线谱时 alphaTab 会把拍号压在 T A B 字母上，看不清。
+                        staveProfile: alphaTab.StaveProfile.ScoreTab,
+                        scale: n ? 0.66 : 1.0,
+                        // 手机上每行只放一小节，字才不至于糊成一片
+                        barsPerRow: n ? 1 : 0
+                    },
+                    player: {
+                        enablePlayer: true,
+                        soundFont: 'vendor/alphatab/soundfont/sonivox.sf3',
+                        scrollMode: alphaTab.ScrollMode.Continuous
+                    }
+                };
+            }
+
+            function status(txt, isErr) {
+                statusEl.innerHTML = '';
+                var s = document.createElement('span');
+                if (isErr) s.className = 'err';
+                s.textContent = txt || '';
+                statusEl.appendChild(s);
+            }
+
+            function setEnabled(on) {
+                playBtn.disabled = !on;
+                stopBtn.disabled = !on;
+                speedSel.disabled = !on;
+                trackSel.disabled = !on || trackSel.options.length < 2;
+            }
+
+            function forceTwoStaves(s) {
+                var changed = false;
+                (s.tracks || []).forEach(function (t) {
+                    if (t.isPercussion) return;
+                    (t.staves || []).forEach(function (st) {
+                        if (st.isPercussion) return;
+                        if (st.showStandardNotation === false) { st.showStandardNotation = true; changed = true; }
+                        if (st.showTablature === false) { st.showTablature = true; changed = true; }
+                    });
+                });
+                return changed;
+            }
+
+            function boot() {
+                if (api) return true;
+                if (typeof alphaTab === 'undefined') return false;
+                api = new alphaTab.AlphaTabApi(host, settings());
+                api.isLooping = loopChk.checked;
+                api.playbackSpeed = +speedSel.value || 1;
+                api.masterVolume = masterLevel();
+
+                api.scoreLoaded.on(function (s) {
+                    score = s;
+                    // 有些 GP 文件把轨道存成"只显示六线谱"，拍号会跟 T A B 标记挤在一块。
+                    // 统一拉成五线谱 + 六线谱两行；鼓轨不动。
+                    if (forceTwoStaves(s)) {
+                        setTimeout(function () { if (api) api.render(); }, 30);
+                    }
+                    emptyBox.hidden = true;
+                    fillTracks(s);
+                    setEnabled(true);
+                    var n = s.tracks ? s.tracks.length : 0;
+                    status('已载入：' + (s.title || '未命名') + ' · ' + n + ' 轨 · ' + (s.masterBars ? s.masterBars.length : '?') + ' 小节');
+                });
+
+                api.playerStateChanged.on(function (e) {
+                    playing = e.state === alphaTab.synth.PlayerState.Playing;
+                    playBtn.textContent = playing ? '暂停' : '播放';
+                    playBtn.classList.toggle('is-main', !playing);
+                });
+
+                api.error.on(function (e) {
+                    var m = (e && e.message) ? e.message : String(e);
+                    if (/No compatible importer/i.test(m)) {
+                        m = '这不是 Guitar Pro / MusicXML / Capella 谱，或者文件已经坏了。';
+                    } else if (/Unexpected end of/i.test(m) || /corrupt/i.test(m)) {
+                        m = '文件像是没下完整，重新下一份再试。';
+                    }
+                    status('打不开：' + m, true);
+                });
+
+                api.renderFinished.on(function () {
+                    host.style.minHeight = '';
+                });
+
+                api.playerReady.on(function () { /* 音色库就绪，播放时会自动加载 */ });
+
+                hideBootTip();
+                return true;
+            }
+
+            function fillTracks(s) {
+                trackSel.innerHTML = '';
+                if (!s.tracks) return;
+                s.tracks.forEach(function (t, i) {
+                    var o = document.createElement('option');
+                    o.value = i;
+                    o.textContent = t.name || ('音轨 ' + (i + 1));
+                    trackSel.appendChild(o);
+                });
+                trackSel.disabled = s.tracks.length < 2;
+            }
+
+            function loadArray(buf, name) {
+                if (!api) {
+                    if (typeof alphaTab === 'undefined') {
+                        pendingLoad = { buf: buf, name: name };
+                        loadEngine();
+                        return;
+                    }
+                    if (!boot()) return;
+                }
+                status('正在解析 ' + name + '…');
+                try {
+                    api.load(new Uint8Array(buf));
+                } catch (e) {
+                    status('打不开这个文件：' + e.message, true);
+                }
+            }
+
+            function loadFile(f) {
+                if (!f) return;
+                var r = new FileReader();
+                r.onload = function () { loadArray(r.result, f.name); };
+                r.onerror = function () { status('读不了这个文件。', true); };
+                r.readAsArrayBuffer(f);
+            }
+
+            // 谱库：读 tabs/index.json，点一条就从站内取文件
+            var libBox = document.getElementById('atLib');
+            var libList = document.getElementById('atLibList');
+            var libMeta = document.getElementById('atLibMeta');
+
+            function fmtSize(n) {
+                if (!n) return '';
+                if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+                return Math.max(1, Math.round(n / 1024)) + ' KB';
+            }
+
+            function markCurrent(btn) {
+                var all = libList.querySelectorAll('.at-lib-item');
+                for (var i = 0; i < all.length; i++) {
+                    all[i].classList.toggle('is-current', all[i] === btn);
+                }
+            }
+
+            function openFromLib(name, btn) {
+                markCurrent(btn);
+                status('正在取 ' + name + '…');
+                fetch('tabs/' + encodeURIComponent(name))
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.arrayBuffer();
+                    })
+                    .then(function (buf) { loadArray(buf, name); })
+                    .catch(function (e) {
+                        status('取不到 ' + name + '：' + e.message, true);
+                    });
+            }
+
+            function loadLib() {
+                if (libStarted || !libBox || !libList || !libMeta) return;
+                libStarted = true;
+                fetch('tabs/index.json', { cache: 'no-store' })
+                    .then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        var items = (data && data.items) || [];
+                        libList.innerHTML = '';
+
+                        if (!items.length) {
+                            // 索引建了但里面没谱，也说一声，别让人以为这功能没做
+                            var hint = document.createElement('li');
+                            hint.className = 'at-lib-hint';
+                            hint.innerHTML = '还没有谱。把 <code>.gp5</code> / <code>.gpx</code> / <code>.gp</code> 放进 <code>tabs/</code> 目录，跑一次「更新谱库.bat」。';
+                            libList.appendChild(hint);
+                            libMeta.textContent = '0 首';
+                            libBox.hidden = false;
+                            return;
+                        }
+
+                        items.forEach(function (it) {
+                            var name = (typeof it === 'string') ? it : it.file;
+                            if (!name) return;
+
+                            var li = document.createElement('li');
+                            var b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'at-lib-item';
+                            b.title = '打开 ' + name;
+
+                            var nm = document.createElement('span');
+                            nm.className = 'nm';
+                            nm.textContent = name.replace(/\.[^.]+$/, '');
+
+                            var mt = document.createElement('span');
+                            mt.className = 'mt';
+                            var f = (it && it.format) ? String(it.format).toUpperCase() : '';
+                            var sz = (it && it.size) ? fmtSize(it.size) : '';
+                            mt.textContent = [f, sz].filter(Boolean).join(' · ');
+
+                            b.appendChild(nm);
+                            b.appendChild(mt);
+                            b.addEventListener('click', function () { openFromLib(name, b); });
+
+                            li.appendChild(b);
+                            libList.appendChild(li);
+                        });
+                        libMeta.textContent = items.length + ' 首';
+                        libBox.hidden = false;
+                    })
+                    .catch(function () { /* 没建索引就不显示这一块 */ });
+            }
+
+            var SAMPLE = [
+                '\\title "示例 · 音阶练习"',
+                '\\subtitle "bxd.info"',
+                '\\tempo 88',
+                '\\tuning e5 b4 g4 d4 a3 e3',
+                '.',
+                ':4 0.6 1.6 3.6 0.5 | 2.5 3.5 0.4 2.4 |',
+                '3.4 0.3 2.3 1.2 | 3.2 0.2 1.2 0.1 |',
+                '3.1.1'
+            ].join('\n');
+
+            function withApi(fn) {
+                if (api) { fn(); return; }
+                loadEngine(function () {
+                    if (boot()) fn();
+                });
+            }
+
+            fileInput.addEventListener('change', function () {
+                loadFile(fileInput.files && fileInput.files[0]);
+                fileInput.value = '';
+            });
+
+            sampleBtn.addEventListener('click', function () {
+                withApi(function () {
+                    status('正在排版示例…');
+                    api.tex(SAMPLE);
+                });
+            });
+
+            playBtn.addEventListener('click', function () {
+                if (!api) return;
+                api.playPause();
+            });
+
+            stopBtn.addEventListener('click', function () {
+                if (!api) return;
+                api.stop();
+            });
+
+            speedSel.addEventListener('change', function () {
+                if (!api) return;
+                api.playbackSpeed = +speedSel.value || 1;
+            });
+
+            loopChk.addEventListener('change', function () {
+                if (!api) return;
+                api.isLooping = loopChk.checked;
+            });
+
+            trackSel.addEventListener('change', function () {
+                if (!api || !score) return;
+                var t = score.tracks[+trackSel.value];
+                if (t) api.renderTracks([t]);
+            });
+
+            // 拖进来就排版
+            ['dragenter', 'dragover'].forEach(function (ev) {
+                stage.addEventListener(ev, function (e) {
+                    e.preventDefault();
+                    stage.classList.add('is-drop');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (ev) {
+                stage.addEventListener(ev, function (e) {
+                    e.preventDefault();
+                    stage.classList.remove('is-drop');
+                });
+            });
+            stage.addEventListener('drop', function (e) {
+                var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (f) loadFile(f);
+            });
+
+            // 窗口跨过断点就重排（转屏、拖窗口大小）
+            var lastNarrow = narrow();
+            function relayoutIfNarrowChanged() {
+                if (!api || !score) {
+                    lastNarrow = narrow();
+                    return;
+                }
+                if (narrow() === lastNarrow) return;
+                lastNarrow = narrow();
+                forceTwoStaves(score);
+                api.updateSettings(settings());
+                var i = +trackSel.value || 0;
+                var t = score.tracks && score.tracks[i];
+                if (t) api.renderTracks([t]); else api.render();
+            }
+            var rt = 0;
+            window.addEventListener('resize', function () {
+                clearTimeout(rt);
+                rt = setTimeout(relayoutIfNarrowChanged, 300);
+            });
+
+            // 全局音量 / 静音同步到 alphaTab 合成器
+            onMasterChange(function (level) {
+                if (!api) return;
+                try { api.masterVolume = level; } catch (e) {}
+            });
+
+            function enter() {
+                if (!entered) {
+                    entered = true;
+                    loadLib();
+                }
+                loadEngine(function () {
+                    if (!api) boot();
+                    relayoutIfNarrowChanged();
+                });
+            }
+
+            function stop() {
+                if (!api) return;
+                try { api.stop(); } catch (e) {}
+                playing = false;
+                playBtn.textContent = '播放';
+                playBtn.classList.add('is-main');
+            }
+
+            setEnabled(false);
+            return { enter: enter, stop: stop };
+        })();
+
         // 把各工具卡底部的长说明收进「说明」折叠条
         (function initHintCollapse() {
             var hints = document.querySelectorAll('.widget-card > .widget-hint');
@@ -5268,21 +5728,72 @@ function startOverlay() {
         // 左侧工具导航：切换右侧面板（默认鼓机）
         // ===================================================================
         var railItems = document.querySelectorAll('.widget-rail .rail-item');
+        var railGroupBlocks = document.querySelectorAll('.widget-rail .rail-group-block');
+        var groupChips = document.querySelectorAll('.rail-mobile-groups .rail-group-chip');
         var PANELS = {
             drums: 'drumCard',
             metro: 'metroCard',
             rhythm: 'rhythmCard',
-            prog: 'progCard',
+            staff: 'staffCard',
             fret: 'fretCard',
             ear: 'earCard',
-            staff: 'staffCard',
             interval: 'intervalCard',
             circle: 'circleCard',
             chord: 'chordCard',
             scale: 'scaleCard',
+            prog: 'progCard',
+            tab: 'tabCard',
             tuner: 'tunerCard'
         };
+        var PANEL_GROUP = {
+            drums: 'practice',
+            metro: 'practice',
+            rhythm: 'practice',
+            staff: 'practice',
+            fret: 'practice',
+            ear: 'practice',
+            interval: 'theory',
+            circle: 'theory',
+            chord: 'theory',
+            scale: 'theory',
+            prog: 'theory',
+            tab: 'utility',
+            tuner: 'utility'
+        };
         var currentPanel = 'drums';
+        var activeGroup = 'practice';
+
+        function setActiveGroup(group) {
+            activeGroup = group;
+            Array.prototype.forEach.call(groupChips, function (chip) {
+                var on = chip.dataset.group === group;
+                chip.classList.toggle('active', on);
+                chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            Array.prototype.forEach.call(railGroupBlocks, function (block) {
+                block.classList.toggle('is-mobile-active', block.dataset.group === group);
+            });
+        }
+
+        function scrollActiveRailItem(silent) {
+            if (!window.matchMedia || !window.matchMedia('(max-width: 640px)').matches) return;
+            var activeRailBtn = null;
+            Array.prototype.forEach.call(railItems, function (b) {
+                if (b.dataset.panel === currentPanel) activeRailBtn = b;
+            });
+            if (!activeRailBtn) return;
+            var scroller = activeRailBtn.closest ? activeRailBtn.closest('.rail-group-block') : null;
+            if (!scroller || !scroller.scrollTo) return;
+            var rb = activeRailBtn.getBoundingClientRect();
+            var rl = scroller.getBoundingClientRect();
+            if (!rb.width && !rb.height) return;
+            var targetLeft = scroller.scrollLeft + (rb.left - rl.left) - (scroller.clientWidth - rb.width) / 2;
+            try {
+                scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: silent ? 'auto' : 'smooth' });
+            } catch (e2) {
+                scroller.scrollLeft = Math.max(0, targetLeft);
+            }
+        }
 
         function showPanel(name, silent) {
             if (!PANELS[name]) name = 'drums';
@@ -5293,26 +5804,14 @@ function startOverlay() {
                 if (panel) panel.hidden = (k !== name);
             });
 
-            var activeRailBtn = null;
             Array.prototype.forEach.call(railItems, function (b) {
                 var on = b.dataset.panel === name;
                 b.classList.toggle('active', on);
                 b.setAttribute('aria-pressed', on ? 'true' : 'false');
-                if (on) activeRailBtn = b;
             });
-            if (activeRailBtn && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
-                var rail = document.getElementById('widgetRail');
-                if (rail && rail.scrollTo) {
-                    var rb = activeRailBtn.getBoundingClientRect();
-                    var rl = rail.getBoundingClientRect();
-                    var targetLeft = rail.scrollLeft + (rb.left - rl.left) - (rail.clientWidth - rb.width) / 2;
-                    try {
-                        rail.scrollTo({ left: Math.max(0, targetLeft), behavior: silent ? 'auto' : 'smooth' });
-                    } catch (e2) {
-                        rail.scrollLeft = Math.max(0, targetLeft);
-                    }
-                }
-            }
+
+            setActiveGroup(PANEL_GROUP[name] || 'practice');
+            scrollActiveRailItem(silent);
 
             // 切走的组件不该继续响
             if (name !== 'drums') drumsApi.stop();
@@ -5323,7 +5822,9 @@ function startOverlay() {
             if (name !== 'scale') scaleApi.stop();
             if (name !== 'fret') fretApi.stop();
             if (name !== 'staff') staffApi.stop();
+            if (name !== 'tab') tabApi.stop();
             if (name === 'fret' && !silent) fretApi.enter();
+            if (name === 'tab') tabApi.enter();
 
             if (!silent) {
                 history.replaceState(null, '', '#' + name);
@@ -5336,6 +5837,14 @@ function startOverlay() {
             b.addEventListener('click', function () {
                 if (b.dataset.panel === currentPanel) return;
                 showPanel(b.dataset.panel);
+            });
+        });
+
+        Array.prototype.forEach.call(groupChips, function (chip) {
+            chip.addEventListener('click', function () {
+                if (chip.dataset.group === activeGroup) return;
+                setActiveGroup(chip.dataset.group);
+                scrollActiveRailItem(false);
             });
         });
 

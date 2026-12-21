@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、时值换算、五度圈、调音器、和弦与指板速认等练习工具。">
+    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、和弦与指板速认等练习工具。">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="bxd.info">
     <meta property="og:title" content="Widget · bxd.info">
-    <meta property="og:description" content="鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、时值换算、五度圈、调音器、和弦与指板速认等音乐练习工具。">
+    <meta property="og:description" content="鼓机、节拍器、节奏视奏、五线谱认音、音阶指板、五度圈、调音器、和弦与指板速认等音乐练习工具。">
     <meta name="theme-color" content="#ffffff">
     <title>Widget · bxd.info</title>
     <link rel="icon" href="favicon.ico" sizes="any">
@@ -1109,78 +1109,134 @@
     .rt-stage {
       border: 1px solid var(--pico-muted-border-color);
       border-radius: 12px;
-      padding: 0.75rem 0.8rem 0.6rem;
+      padding: 0.65rem 0.75rem 0.55rem;
       margin-bottom: 0.75rem;
-      overflow-x: auto;
+      overflow: hidden;
+    }
+    .rt-score-inner {
+      max-width: 580px;
+      margin: 0 auto;
     }
     .rt-beats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 3px;
-      margin-bottom: 0.3rem;
+      gap: 0;
+      padding: 0 3.333% 0 22.857%;
+      margin-bottom: 0.1rem;
       font-size: 0.72rem;
       font-weight: 600;
       color: var(--pico-muted-color);
       font-variant-numeric: tabular-nums;
     }
     .rt-beats span {
-      padding-left: 0.2rem;
+      text-align: center;
     }
     .rt-beats span.is-now {
       color: var(--iv-accent);
     }
     .rt-strip {
-      display: grid;
-      grid-template-columns: repeat(16, minmax(0, 1fr));
-      gap: 3px;
-      min-width: 260px;
+      min-width: 0;
+    }
+    .rt-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .rt-svg .rt-st-line {
+      stroke: var(--pico-muted-color);
+      stroke-width: 1;
+      opacity: 0.72;
+    }
+    .rt-svg .rt-st-clef {
+      fill: var(--pico-color);
+      font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Music", "Noto Sans Symbols 2", serif;
+      font-size: 40px;
+    }
+    .rt-svg .rt-st-timesig {
+      fill: var(--pico-color);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+    .rt-st-note {
+      fill: var(--iv-accent);
+      stroke: var(--iv-accent);
+      stroke-width: 1;
+    }
+    .rt-st-note.is-half {
+      fill: var(--pico-card-background-color);
+      stroke-width: 1.7;
+    }
+    .rt-st-stem,
+    .rt-st-flag {
+      fill: none;
+      stroke: var(--iv-accent);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .rt-st-dot {
+      fill: var(--iv-accent);
+    }
+    .rt-st-beam {
+      fill: var(--pico-color);
+      stroke: none;
+    }
+    .rt-st-rest {
+      fill: none;
+      stroke: var(--iv-accent);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .rt-st-rest-fill {
+      fill: var(--iv-accent);
+      stroke: none;
+    }
+    .rt-st-tuplet {
+      fill: none;
+      stroke: var(--pico-muted-color);
+      stroke-width: 1.1;
+    }
+    .rt-st-tuplet-num {
+      fill: var(--pico-muted-color);
+      font-size: 10px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+    .rt-st-note-group {
+      transition: filter 0.08s ease;
+    }
+    .rt-st-note-group.is-hit .rt-st-note {
+      fill: var(--drum-on);
+      stroke: var(--drum-on);
+    }
+    .rt-st-note-group.is-hit .rt-st-stem,
+    .rt-st-note-group.is-hit .rt-st-flag {
+      stroke: var(--drum-on);
+    }
+    .rt-st-note-group.is-hit .rt-st-dot {
+      fill: var(--drum-on);
+    }
+    .rt-st-note-group.is-now {
+      filter: drop-shadow(0 0 3px var(--pico-primary));
+    }
+    .rt-st-note-group.is-now .rt-st-note {
+      stroke: var(--pico-primary);
+      stroke-width: 2.1;
     }
     .rt-sub {
       display: grid;
       grid-template-columns: repeat(16, minmax(0, 1fr));
-      gap: 3px;
-      margin-top: 0.28rem;
+      gap: 0;
+      padding: 0.15rem 3.333% 0 22.857%;
+      margin-top: 0.05rem;
       font-size: 0.62rem;
       line-height: 1.2;
       color: var(--pico-muted-color);
       text-align: center;
       font-variant-numeric: tabular-nums;
-      min-width: 260px;
-    }
-    .rt-cell {
-      grid-row: 1;
-      height: 3rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      border-radius: 7px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      user-select: none;
-      -webkit-user-select: none;
-      overflow: hidden;
-    }
-    .rt-note {
-      background: var(--iv-accent);
-      border: 1px solid var(--iv-accent);
-      color: #fff;
-      transition: background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
-    }
-    .rt-rest {
-      border: 1px dashed var(--pico-muted-border-color);
-      color: var(--pico-muted-color);
-      background: transparent;
-      font-size: 0.66rem;
-      font-weight: 400;
-    }
-    .rt-note.is-hit {
-      background: var(--drum-on);
-      border-color: var(--drum-on);
-    }
-    .rt-note.is-now {
-      box-shadow: 0 0 0 2px var(--pico-card-background-color), 0 0 0 4px var(--pico-primary);
     }
     .rt-tap-row {
       display: flex;
@@ -1373,65 +1429,6 @@
     .st-feed.is-right { color: #3a9c46; font-weight: 600; }
     .st-feed.is-wrong { color: #d9534f; }
 
-    /* ===== 时值换算 ===== */
-    .tm-summary {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 0.35rem 1.2rem;
-      padding: 0.7rem 0.9rem;
-      margin-bottom: 0.75rem;
-      border: 1px solid var(--pico-muted-border-color);
-      border-radius: 12px;
-      font-size: 0.84rem;
-      color: var(--pico-muted-color);
-    }
-    .tm-summary b {
-      font-size: 1.18rem;
-      color: var(--pico-color);
-      font-variant-numeric: tabular-nums;
-    }
-    .tm-summary .tm-seg {
-      white-space: nowrap;
-    }
-    .tm-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.5rem;
-      margin-bottom: 0.8rem;
-    }
-    .tm-card {
-      border: 1px solid var(--pico-muted-border-color);
-      border-radius: 10px;
-      padding: 0.55rem 0.65rem;
-    }
-    .tm-card small {
-      display: block;
-      margin-bottom: 0.15rem;
-      font-size: 0.7rem;
-      color: var(--pico-muted-color);
-    }
-    .tm-card b {
-      display: block;
-      font-size: 0.98rem;
-      font-variant-numeric: tabular-nums;
-      color: var(--iv-accent);
-    }
-    .tm-card span {
-      display: block;
-      margin-top: 0.1rem;
-      font-size: 0.68rem;
-      color: var(--pico-muted-color);
-    }
-    .tm-table th:nth-child(1),
-    .tm-table td:nth-child(1) { width: 42%; }
-    .tm-table th:nth-child(2),
-    .tm-table td:nth-child(2) { width: 22%; }
-    .tm-table th:nth-child(3),
-    .tm-table td:nth-child(3) { width: 36%; }
-    .tm-table tbody tr { cursor: default; }
-    .tm-table td.num { text-align: left; }
-
     .fb-dot.is-wrong {
       fill: #d9534f;
       stroke: #d9534f;
@@ -1452,7 +1449,6 @@
       stroke-opacity: 0.2;
     }
 
-    
     @media (max-width: 640px) {
       .widget-shell {
         grid-template-columns: minmax(0, 1fr);
@@ -1555,10 +1551,9 @@
       .fb-key { padding: 0.38rem 0.05rem; font-size: 0.75rem; }
       .ear-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
       .ear-opt { padding: 0.6rem 0.3rem; font-size: 0.83rem; }
-.rt-stage { padding: 0.6rem 0.45rem 0.5rem; }
-      .rt-strip, .rt-sub { min-width: 0; gap: 2px; }
-      .rt-cell { height: 2.75rem; font-size: 0.72rem; border-radius: 6px; }
-      .rt-rest { font-size: 0.6rem; }
+      .rt-stage { padding: 0.55rem 0.45rem 0.5rem; }
+      .rt-beats { font-size: 0.68rem; }
+      .rt-sub { font-size: 0.58rem; }
       .rt-tap { min-height: 4.6rem; }
       .rt-feed { flex-basis: 100%; text-align: center; }
       .sc-wrap { padding: 0.4rem 0.45rem; }
@@ -1566,8 +1561,6 @@
       .st-wrap { padding: 0.35rem 0.45rem; }
       .st-keys { gap: 0.25rem; }
       .st-key { padding: 0.42rem 0.05rem; font-size: 0.78rem; }
-      .tm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .tm-summary { padding: 0.6rem 0.7rem; }
     }
     </style>
 </head>
@@ -1625,7 +1618,6 @@
                     <button type="button" class="rail-item" data-panel="scale" aria-pressed="false">音阶指板</button>
                     <span class="rail-group">辅助</span>
                     <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
-                    <button type="button" class="rail-item" data-panel="times" aria-pressed="false">时值换算</button>
                 </nav>
                 <div class="widget-stage">
 
@@ -1720,7 +1712,7 @@
         <section class="widget-card" id="rhythmCard" hidden>
             <div class="widget-head">
                 <h3>节奏视奏</h3>
-                <p>看谱拍击 · 随机一小节节奏，听预备拍后跟着打</p>
+                <p>看五线谱拍击 · 随机一小节节奏，听预备拍后跟着打</p>
             </div>
 
             <div class="w-bar">
@@ -1742,11 +1734,15 @@
             </div>
 
             <div class="rt-stage">
-                <div class="rt-beats" id="rtBeats" aria-hidden="true">
-                    <span>1</span><span>2</span><span>3</span><span>4</span>
+                <div class="rt-score-inner">
+                    <div class="rt-beats" id="rtBeats" aria-hidden="true">
+                        <span>1</span><span>2</span><span>3</span><span>4</span>
+                    </div>
+                    <div class="rt-strip" id="rtStrip" aria-label="一小节节奏五线谱">
+                        <svg class="rt-svg" id="rtStaff" viewBox="0 0 420 96" role="img" aria-label="一小节节奏五线谱"></svg>
+                    </div>
+                    <div class="rt-sub" id="rtSub" aria-hidden="true"></div>
                 </div>
-                <div class="rt-strip" id="rtStrip" aria-label="一小节节奏谱"></div>
-                <div class="rt-sub" id="rtSub" aria-hidden="true"></div>
             </div>
 
             <div class="rt-tap-row">
@@ -1757,9 +1753,10 @@
             <div class="rt-stats" id="rtStats"></div>
 
             <p class="widget-hint">
-                一小节固定 4/4 拍。点「开始」后先空数一小节预备拍，然后按谱面循环打——有音符的色块在起点处拍下去，虚线格是休止。判定会显示偏早、偏晚或空拍，并记下平均偏差；绿色表示这一拍已经打中。难度 1 只有四分音符和整拍休止，2 放入八分，3 是附点与切分，4 到十六分，5 每拍三等分；换难度或「换一条」会重新生成谱子并停止播放。不勾「每拍提示音」时只保留预备拍。焦点不在输入框或按钮上时，按空格键开始/停止，播放中用空格拍击。设置会自动记在本机。
+                一小节固定 4/4 拍。五线谱用高音谱号，音高统一写在第三线 B4，只练时值；点「开始」后先空数一小节预备拍，然后按五线谱上音符的起点拍下去，休止符位置不拍。判定会显示偏早、偏晚或空拍，并记下平均偏差；绿色表示这一拍已经打中。难度 1 只有四分音符和整拍休止，2 放入八分，3 是附点与切分，4 到十六分，5 每拍三等分；换难度或「换一条」会重新生成谱子并停止播放。不勾「每拍提示音」时只保留预备拍。焦点不在输入框或按钮上时，按空格键开始/停止，播放中用空格拍击。设置会自动记在本机。
             </p>
         </section>
+
         <!-- ===== 音程计算器 ===== -->
         <section class="widget-card" id="intervalCard" hidden>
             <div class="widget-head">
@@ -2127,44 +2124,6 @@
 
             <p class="widget-hint">
                 「先给根音」是练耳的老办法：先响一个根音，稍停再响目标音，有参照就容易判断；熟练后关掉，只听题目本身。音程题可以选上行、下行或和声（同时响），也能先把范围收到五度以内，练稳了再放到全部；和弦题可以先只练三和弦，再放入七和弦和挂留和弦。「再听」可以反复听到有把握为止，不算错。做错的题会自动记进错题本，勾「只练错题」就专攻这些；在只练错题模式下答对后该题会从错题本移出。正确率、连对和错题都记在本机，随时可以清空。
-            </p>
-        </section>
-
-<!-- ===== 时值换算 ===== -->
-        <section class="widget-card" id="timeCard" hidden>
-            <div class="widget-head">
-                <h3>时值换算</h3>
-                <p>BPM 与音符时长、延迟效果器时值互查 · 带 Tap 测速</p>
-            </div>
-
-            <div class="w-bar">
-                <label class="w-field">BPM
-                    <input type="number" id="tmBpm" value="90" min="30" max="300" step="1" aria-label="时值换算每分钟拍数">
-                </label>
-                <input type="range" id="tmRange" min="30" max="300" value="90" step="1" aria-label="时值换算速度滑块">
-                <button type="button" id="tmTap" class="w-btn" title="按拍子连点几下，自动算出 BPM">Tap 测速</button>
-                <span class="w-field" id="tmTapInfo">Tap 几下…</span>
-            </div>
-
-            <div class="tm-summary" id="tmSummary"></div>
-
-            <div class="tm-grid" id="tmDelay"></div>
-
-            <div class="iv-table-wrap tm-table-wrap">
-                <table class="iv-table tm-table">
-                    <thead>
-                        <tr>
-                            <th>音符</th>
-                            <th>拍数</th>
-                            <th>时长</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tmRows"></tbody>
-                </table>
-            </div>
-
-            <p class="widget-hint">
-                每拍按四分音符计算。上半部分四张卡片是延迟效果器常用的时值（四分、八分、附点八分、八分三连音），下面是全音符到十六分三连音的完整对照，单位都是毫秒；改 BPM 或拖动滑块会实时重算。Tap 测速：跟着心里的拍子连点「Tap 测速」，按最近几下之间的平均间隔算出 BPM，停两秒半会自动重新开始计。
             </p>
         </section>
 
@@ -5847,6 +5806,7 @@ function startOverlay() {
             var levelSel = document.getElementById('rtLevel');
             var guideChk = document.getElementById('rtGuide');
             var stripEl = document.getElementById('rtStrip');
+            var staffEl = document.getElementById('rtStaff');
             var subEl = document.getElementById('rtSub');
             var beatEls = Array.prototype.slice.call(document.querySelectorAll('#rtBeats span'));
             var tapBtn = document.getElementById('rtTap');
@@ -5860,7 +5820,7 @@ function startOverlay() {
                 return Math.max(lo, Math.min(hi, v));
             }
             var bpmVal = clampInt(saved.bpm, 40, 200, 80);
-            var levelVal = clampInt(saved.level, 1,5, 1);
+            var levelVal = clampInt(saved.level, 1, 5, 1);
             var guideVal = typeof saved.guide === 'boolean' ? saved.guide : true;
 
             var spb = 4;
@@ -5881,6 +5841,18 @@ function startOverlay() {
             var lastActiveEv = -1;
             var stats = blankStats();
             var tapPulseTimer = null;
+
+            // 五线谱版式：左侧谱号与 4/4 拍号，右侧为 4 拍音乐区
+            var RT_X0 = 96;
+            var RT_X1 = 406;
+            var RT_BEAT_W = (RT_X1 - RT_X0) / 4;
+            var RT_LINES = [40, 49, 58, 67, 76];
+            var RT_MID = 58;
+            var RT_STEM_END = 84;
+            var RT_BEAM_Y = 82.4;
+            var RT_BEAM_H = 3.2;
+            var RT_BEAM2_Y = 77.6;
+            var RT_BEAM2_H = 2.8;
 
             function blankStats() {
                 return { notes: 0, hit: 0, good: 0, sumAbs: 0, extra: 0 };
@@ -5991,45 +5963,182 @@ function startOverlay() {
                 return out;
             }
 
-            function durLabel(d) {
+            function shapeOf(ev) {
                 if (spb === 3) {
-                    if (d >= 3) return '1';
-                    if (d === 2) return '⅔';
-                    return '⅓';
+                    if (ev.d >= 2) return 'quarter';
+                    return 'eighth';
                 }
-                var beats = d / 4;
-                if (beats === 2) return '2';
-                if (beats === 1.5) return '1½';
-                if (beats === 1) return '1';
-                if (beats === 0.75) return '¾';
-                if (beats === 0.5) return '½';
-                if (beats === 0.25) return '¼';
-                return String(beats);
+                if (ev.d >= 8) return 'half';
+                if (ev.d >= 4) return 'quarter';
+                if (ev.d === 2) return 'eighth';
+                return 'sixteenth';
+            }
+
+            function computeBeams() {
+                var groups = [];
+                var grp = [];
+                function flush() {
+                    if (grp.length >= 2) groups.push(grp);
+                    grp = [];
+                }
+                events.forEach(function (ev) {
+                    var shortNote = !ev.rest && (spb === 3 ? ev.d === 1 : ev.d <= 2);
+                    if (!shortNote) { flush(); return; }
+                    if (grp.length) {
+                        var last = grp[grp.length - 1];
+                        var sameBeat = Math.floor(last.s / spb) === Math.floor(ev.s / spb);
+                        if (sameBeat && ev.s === last.s + last.d) {
+                            grp.push(ev);
+                            return;
+                        }
+                        flush();
+                    }
+                    grp.push(ev);
+                });
+                flush();
+                var beamed = {};
+                groups.forEach(function (list) {
+                    list.forEach(function (ev) { beamed[ev.idx] = true; });
+                });
+                return { groups: groups, beamed: beamed };
+            }
+
+            function xOfSlot(slot) {
+                var slotW = RT_BEAT_W / spb;
+                return RT_X0 + slot * slotW;
+            }
+
+            function restMarkup(x, ev, shape) {
+                if (shape === 'half') {
+                    return '<rect class="rt-st-rest-fill" x="' + (x - 5) + '" y="' + (RT_MID - 4) +
+                        '" width="10" height="4" />';
+                }
+                if (shape === 'quarter') {
+                    return '<path class="rt-st-rest" d="M ' + (x - 1) + ' 46 L ' + (x + 4) + ' 53 L ' +
+                        (x - 2) + ' 60 L ' + (x + 4) + ' 67 L ' + (x - 1) + ' 73" />';
+                }
+                if (shape === 'eighth') {
+                    return '<circle class="rt-st-rest-fill" cx="' + (x - 2.5) + '" cy="52" r="2.2" />' +
+                        '<path class="rt-st-rest" d="M ' + (x - 1) + ' 53 C ' + (x + 3.5) + ' 50.5 ' +
+                        (x + 4.5) + ' 55 ' + (x + 3) + ' 60 L ' + (x + 1) + ' 73" />';
+                }
+                return '<circle class="rt-st-rest-fill" cx="' + (x - 2.5) + '" cy="49.5" r="2" />' +
+                    '<circle class="rt-st-rest-fill" cx="' + (x - 2) + '" cy="58" r="2" />' +
+                    '<path class="rt-st-rest" d="M ' + (x - 0.5) + ' 50.5 C ' + (x + 4) + ' 48.5 ' +
+                    (x + 4.8) + ' 53 ' + (x + 4) + ' 57 L ' + (x + 1) + ' 74" />' +
+                    '<path class="rt-st-rest" d="M ' + (x - 0.2) + ' 59 C ' + (x + 3.4) + ' 57 ' +
+                    (x + 4) + ' 60 ' + (x + 3.5) + ' 64" />';
+            }
+
+            function flagMarkup(x, shape) {
+                var sx = x + 4.8;
+                var out = '<path class="rt-st-flag" d="M ' + sx + ' ' + RT_STEM_END +
+                    ' C ' + (sx + 6) + ' ' + (RT_STEM_END - 3) + ' ' + (sx + 7) + ' ' +
+                    (RT_STEM_END - 9) + ' ' + (sx + 4.5) + ' ' + (RT_STEM_END - 13) + '" />';
+                if (shape === 'sixteenth') {
+                    out += '<path class="rt-st-flag" d="M ' + sx + ' ' + (RT_STEM_END - 5.2) +
+                        ' C ' + (sx + 6) + ' ' + (RT_STEM_END - 8.2) + ' ' + (sx + 7) + ' ' +
+                        (RT_STEM_END - 14.2) + ' ' + (sx + 4.5) + ' ' + (RT_STEM_END - 18.2) + '" />';
+                }
+                return out;
             }
 
             function renderPattern() {
                 spb = levelVal === 5 ? 3 : 4;
                 totalSlots = spb * 4;
                 events = genEvents(levelVal);
+                events.forEach(function (ev, idx) { ev.idx = idx; });
                 noteEvs = [];
                 noteEls = [];
-                stripEl.innerHTML = '';
-                stripEl.style.gridTemplateColumns = 'repeat(' + totalSlots + ', minmax(0, 1fr))';
                 subEl.style.gridTemplateColumns = 'repeat(' + totalSlots + ', minmax(0, 1fr))';
+
+                var beamData = computeBeams();
+                var slotW = RT_BEAT_W / spb;
+                var parts = [];
+
+                RT_LINES.forEach(function (ly) {
+                    parts.push('<line class="rt-st-line" x1="4" y1="' + ly + '" x2="416" y2="' + ly + '" />');
+                });
+                parts.push('<text class="rt-st-clef" x="8" y="64">𝄞</text>');
+                parts.push('<text class="rt-st-timesig" x="70" y="55">4</text>');
+                parts.push('<text class="rt-st-timesig" x="70" y="74">4</text>');
+
                 events.forEach(function (ev, idx) {
-                    var cell = document.createElement('div');
-                    cell.className = 'rt-cell ' + (ev.rest ? 'rt-rest' : 'rt-note');
-                    cell.style.gridColumn = (ev.s + 1) + ' / span ' + ev.d;
-                    cell.textContent = ev.rest ? (ev.d >= 2 ? '休' : '·') : durLabel(ev.d);
-                    stripEl.appendChild(cell);
+                    var shape = shapeOf(ev);
                     if (ev.rest) {
+                        var rx = xOfSlot(ev.s + ev.d / 2);
+                        parts.push('<g class="rt-st-rest-group" data-idx="' + idx + '">' +
+                            restMarkup(rx, ev, shape) + '</g>');
                         noteEls[idx] = null;
-                    } else {
-                        ev.idx = idx;
-                        noteEvs.push(ev);
-                        noteEls[idx] = cell;
+                        return;
+                    }
+                    noteEvs.push(ev);
+                    var x = RT_X0 + ev.s * slotW;
+                    var stemX = x + 4.8;
+                    var isHalf = shape === 'half';
+                    var g = [];
+                    g.push('<ellipse class="rt-st-note' + (isHalf ? ' is-half' : '') + '" cx="' + x + '" cy="' +
+                        RT_MID + '" rx="5.5" ry="3.9" transform="rotate(-20 ' + x + ' ' + RT_MID + ')" />');
+                    g.push('<line class="rt-st-stem" x1="' + stemX + '" y1="' + (RT_MID + 1.5) +
+                        '" x2="' + stemX + '" y2="' + RT_STEM_END + '" />');
+                    if (ev.d === 6 && spb === 4) {
+                        g.push('<circle class="rt-st-dot" cx="' + (x + 10) + '" cy="' + (RT_MID - 4.2) +
+                            '" r="2.4" />');
+                    }
+                    if (!beamData.beamed[idx] && (shape === 'eighth' || shape === 'sixteenth')) {
+                        g.push(flagMarkup(x, shape));
+                    }
+                    parts.push('<g class="rt-st-note-group" data-idx="' + idx + '">' + g.join('') + '</g>');
+                });
+
+                beamData.groups.forEach(function (list) {
+                    var x1 = xOfSlot(list[0].s) + 4.8;
+                    var x2 = xOfSlot(list[list.length - 1].s) + 4.8;
+                    parts.push('<rect class="rt-st-beam" x="' + x1 + '" y="' + RT_BEAM_Y + '" width="' +
+                        (x2 - x1) + '" height="' + RT_BEAM_H + '" />');
+                    if (spb !== 3) {
+                        var k = 0;
+                        while (k < list.length) {
+                            if (list[k].d !== 1) { k++; continue; }
+                            var m = k;
+                            while (m + 1 < list.length && list[m + 1].d === 1) m++;
+                            if (m > k) {
+                                var bx1 = xOfSlot(list[k].s) + 4.8;
+                                var bx2 = xOfSlot(list[m].s) + 4.8;
+                                parts.push('<rect class="rt-st-beam" x="' + bx1 + '" y="' + RT_BEAM2_Y +
+                                    '" width="' + (bx2 - bx1) + '" height="' + RT_BEAM2_H + '" />');
+                            } else {
+                                var cx = xOfSlot(list[k].s) + 4.8;
+                                var leftStub = k > 0;
+                                parts.push('<rect class="rt-st-beam" x="' + (leftStub ? cx - 9 : cx) +
+                                    '" y="' + RT_BEAM2_Y + '" width="9" height="' + RT_BEAM2_H + '" />');
+                            }
+                            k = m + 1;
+                        }
                     }
                 });
+
+                if (spb === 3) {
+                    for (var b = 0; b < 4; b++) {
+                        var beatEvs = events.filter(function (ev) {
+                            return ev.s >= b * 3 && ev.s < b * 3 + 3;
+                        });
+                        if (beatEvs.length === 1 && beatEvs[0].d === 3) continue;
+                        var tx1 = RT_X0 + b * RT_BEAT_W + 5;
+                        var tx2 = RT_X0 + (b + 1) * RT_BEAT_W - 5;
+                        var tmx = (tx1 + tx2) / 2;
+                        parts.push('<path class="rt-st-tuplet" d="M ' + tx1 + ' 31 L ' + tx1 + ' 26 L ' +
+                            tx2 + ' 26 L ' + tx2 + ' 31" />');
+                        parts.push('<text class="rt-st-tuplet-num" x="' + tmx + '" y="23">3</text>');
+                    }
+                }
+
+                staffEl.innerHTML = parts.join('');
+                noteEvs.forEach(function (ev) {
+                    noteEls[ev.idx] = staffEl.querySelector('.rt-st-note-group[data-idx="' + ev.idx + '"]');
+                });
+                stripEl.setAttribute('aria-label', '一小节 4/4 节奏五线谱');
+
                 subEl.innerHTML = '';
                 var subs = spb === 4 ? ['1', 'e', '&', 'a'] : ['1', '·', '·'];
                 for (var s = 0; s < totalSlots; s++) {
@@ -6124,7 +6233,7 @@ function startOverlay() {
                     lastBar = bar;
                     clearHits();
                     updateStats();
-                    if (bar === 0) setFeed('开始！跟着色块的起点打', '');
+                    if (bar === 0) setFeed('开始！跟着五线谱上音符的起点打', '');
                 }
                 var beatIdx = Math.floor(local / beatDur);
                 if (beatIdx > 3) beatIdx = 3;
@@ -6870,123 +6979,6 @@ function startOverlay() {
             return { stop: stop };
         })();
 
-// ===================================================================
-        // 十三、时值换算
-        // ===================================================================
-        (function initTimes() {
-            var NOTES = [
-                { name: '全音符', beats: 4 },
-                { name: '附点二分', beats: 3 },
-                { name: '二分', beats: 2 },
-                { name: '附点四分', beats: 1.5 },
-                { name: '四分', beats: 1 },
-                { name: '附点八分', beats: 0.75 },
-                { name: '八分', beats: 0.5 },
-                { name: '八分三连音', beats: 1 / 3 },
-                { name: '十六分', beats: 0.25 },
-                { name: '十六分三连音', beats: 1 / 6 }
-            ];
-            var DELAYS = [
-                { label: '1/4 · 四分', beats: 1, note: '延迟 1 拍' },
-                { label: '1/8 · 八分', beats: 0.5, note: '延迟半拍' },
-                { label: '1/8 附点', beats: 0.75, note: '延迟 3/4 拍' },
-                { label: '1/8 三连音', beats: 1 / 3, note: '延迟 1/3 拍' }
-            ];
-
-            var bpmInput = document.getElementById('tmBpm');
-            var rangeInput = document.getElementById('tmRange');
-            var tapBtn = document.getElementById('tmTap');
-            var tapInfo = document.getElementById('tmTapInfo');
-            var summaryEl = document.getElementById('tmSummary');
-            var delayEl = document.getElementById('tmDelay');
-            var rowsEl = document.getElementById('tmRows');
-
-            var saved = WState.get('times') || {};
-            var bpmVal = parseInt(saved.bpm, 10);
-            if (isNaN(bpmVal)) bpmVal = 90;
-            bpmVal = Math.max(30, Math.min(300, bpmVal));
-
-            function fmt(ms) {
-                var v = Math.round(ms * 10) / 10;
-                if (Math.abs(v - Math.round(v)) < 0.05) return String(Math.round(v));
-                return v.toFixed(1);
-            }
-
-            function render() {
-                var beatMs = 60000 / bpmVal;
-                summaryEl.innerHTML = '<span class="tm-seg"><b>' + bpmVal + '</b> BPM</span>' +
-                    '<span class="tm-seg">1 拍 = <b>' + fmt(beatMs) + '</b> ms</span>' +
-                    '<span class="tm-seg">4/4 一小节 = <b>' + fmt(beatMs * 4) + '</b> ms</span>';
-                delayEl.innerHTML = DELAYS.map(function (d) {
-                    return '<div class="tm-card"><small>' + d.label + '</small><b>' +
-                        fmt(beatMs * d.beats) + ' ms</b><span>' + d.note + '</span></div>';
-                }).join('');
-                rowsEl.innerHTML = NOTES.map(function (n) {
-                    var beatsText = n.beats === 1 / 3 ? '1/3' : n.beats === 1 / 6 ? '1/6' : String(n.beats);
-                    return '<tr><td>' + n.name + '</td><td class="num">' + beatsText +
-                        ' 拍</td><td class="num">' + fmt(beatMs * n.beats) + ' ms</td></tr>';
-                }).join('');
-            }
-
-            function save() {
-                WState.set('times', { bpm: bpmVal });
-            }
-
-            function setBpm(v, syncInput) {
-                v = parseInt(v, 10);
-                if (isNaN(v)) return;
-                bpmVal = Math.max(30, Math.min(300, v));
-                rangeInput.value = String(bpmVal);
-                if (syncInput) bpmInput.value = String(bpmVal);
-                render();
-                save();
-            }
-
-            var taps = [];
-            function clearTapInfo() {
-                taps = [];
-                tapInfo.textContent = 'Tap 几下…';
-            }
-            bpmInput.addEventListener('input', function () {
-                var v = parseInt(bpmInput.value, 10);
-                if (isNaN(v)) return;
-                clearTapInfo();
-                bpmVal = Math.max(30, Math.min(300, v));
-                rangeInput.value = String(bpmVal);
-                render();
-                save();
-            });
-            bpmInput.addEventListener('change', function () {
-                clearTapInfo();
-                setBpm(bpmInput.value, true);
-            });
-            rangeInput.addEventListener('input', function () {
-                clearTapInfo();
-                setBpm(rangeInput.value, true);
-            });
-            tapBtn.addEventListener('click', function () {
-                var now = performance.now() / 1000;
-                if (taps.length && now - taps[taps.length - 1] > 2.5) taps = [];
-                taps.push(now);
-                if (taps.length > 6) taps.shift();
-                if (taps.length === 1) {
-                    tapInfo.textContent = '再点一下算出速度';
-                    return;
-                }
-                var sum = 0;
-                for (var i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
-                var avg = sum / (taps.length - 1);
-                var v = Math.round(60 / avg);
-                setBpm(v, true);
-                tapInfo.textContent = '已测 ' + bpmVal + ' BPM（' + taps.length + ' 下）';
-            });
-
-            bpmInput.value = String(bpmVal);
-            rangeInput.value = String(bpmVal);
-            render();
-        })();
-
-
         // ===================================================================
         // 左侧工具导航：切换右侧面板（默认鼓机）
         // ===================================================================
@@ -7003,8 +6995,7 @@ function startOverlay() {
             circle: 'circleCard',
             chord: 'chordCard',
             scale: 'scaleCard',
-            tuner: 'tunerCard',
-            times: 'timeCard'
+            tuner: 'tunerCard'
         };
         var currentPanel = 'drums';
 

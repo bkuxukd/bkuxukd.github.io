@@ -191,7 +191,12 @@
 
     function copyWhole() {
         if (!current) return;
-        var bodyText = String(dom.body.textContent || '')
+        // 克隆一份再取文字，去掉代码块上的“复制”按钮，免得混进正文
+        var clone = dom.body.cloneNode(true);
+        Array.prototype.forEach.call(clone.querySelectorAll('.code-btn'), function (b) {
+            if (b.parentNode) b.parentNode.removeChild(b);
+        });
+        var bodyText = String(clone.textContent || '')
             .replace(/\u00a0/g, ' ')
             .replace(/[ \t]+\n/g, '\n')
             .replace(/\n{3,}/g, '\n\n')
@@ -261,6 +266,32 @@
         done(ok);
     }
 
+    // ---------- 代码块复制 ----------
+    // 给每段代码包一层容器，右上角挂复制按钮；首页与 Notes 页的浮层共用这一份
+
+    function decorateCodeBlocks(root) {
+        if (!root) return;
+        var pres = root.querySelectorAll('pre');
+        Array.prototype.forEach.call(pres, function (pre) {
+            if (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('code-wrap')) return;
+            var wrap = document.createElement('div');
+            wrap.className = 'code-wrap';
+            pre.parentNode.insertBefore(wrap, pre);
+            wrap.appendChild(pre);
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'code-btn';
+            btn.textContent = '复制';
+            btn.setAttribute('data-label', '复制');
+            btn.setAttribute('aria-label', '复制这段代码');
+            btn.addEventListener('click', function () {
+                copyText(pre.textContent.replace(/^\n+/, '').replace(/\s+$/, ''), btn);
+            });
+            wrap.appendChild(btn);
+        });
+    }
+
     // ---------- 打开 / 关闭 ----------
 
     function open(note, opts) {
@@ -278,6 +309,7 @@
         } else {
             d.body.textContent = '（暂无正文）';
         }
+        decorateCodeBlocks(d.body);
 
         d.root.hidden = false;
         document.body.style.overflow = 'hidden';
@@ -293,6 +325,7 @@
     function setBody(html, after) {
         if (!isOpen()) return;
         dom.body.innerHTML = html || '（暂无正文）';
+        decorateCodeBlocks(dom.body);
         dom.body.scrollTop = 0;
         prepare();
         if (typeof after === 'function') after(dom.body);

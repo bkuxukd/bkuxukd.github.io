@@ -597,61 +597,7 @@
         return escapeHtml(tmp.textContent || '');
     }
 
-    // ===== 代码块复制 =====
-    function legacyCopy(text, done) {
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.top = '-1000px';
-        document.body.appendChild(ta);
-        ta.select();
-        var ok = false;
-        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-        document.body.removeChild(ta);
-        done(ok);
-    }
-
-    function copyPlain(text, btn) {
-        var label = (btn && btn.getAttribute('data-label')) || '复制';
-        var done = function (ok) {
-            if (!btn) return;
-            btn.textContent = ok ? '已复制' : '复制失败';
-            if (ok) btn.classList.add('ok');
-            setTimeout(function () {
-                btn.textContent = label;
-                btn.classList.remove('ok');
-            }, 1400);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { legacyCopy(text, done); });
-            return;
-        }
-        legacyCopy(text, done);
-    }
-
-    // 给每段代码包一层容器，右上角挂复制按钮
-    function decorateCodeBlocks(root) {
-        var pres = root.querySelectorAll('pre');
-        Array.prototype.forEach.call(pres, function (pre) {
-            var wrap = document.createElement('div');
-            wrap.className = 'code-wrap';
-            pre.parentNode.insertBefore(wrap, pre);
-            wrap.appendChild(pre);
-
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'code-btn';
-            btn.textContent = '复制';
-            btn.setAttribute('aria-label', '复制这段代码');
-            btn.addEventListener('click', function () {
-                copyPlain(pre.textContent.replace(/^\n+/, '').replace(/\s+$/, ''), btn);
-            });
-            wrap.appendChild(btn);
-        });
-    }
-
-    // ===== 阅读浮层：结构、开合、朗读、复制都在 js/note-modal.js =====
+    // ===== 阅读浮层：结构、开合、朗读、复制、代码块复制按钮都在 js/note-modal.js =====
     // 列表里不再带正文，点开时按 id 单取一篇；取过的存本机，刷新后也不用再等网络
     // 缓存条目是 { t: 该篇最后改动时间, html: 正文 }，t 对不上就重新取，避免看到旧内容
     var CONTENT_KEY = 'bxd.cache.note-content.v1';
@@ -701,7 +647,6 @@
                 keyword: currentKw,
                 html: hit.html
             }, {
-                onOpen: function (body) { decorateCodeBlocks(body); },
                 onClose: clearUrlNote,
                 linkUrl: noteLink(note)
             });
@@ -730,7 +675,7 @@
                 contentCache[key] = { t: stamp, html: html };
                 saveContentCache(contentCache);
             }
-            NoteModal.setBody(html, function (body) { decorateCodeBlocks(body); });
+            NoteModal.setBody(html);
         });
     }
 

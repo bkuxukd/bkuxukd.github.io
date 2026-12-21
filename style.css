@@ -135,16 +135,29 @@ header nav li {
   align-items: center;
   justify-content: center;
   height: 30px;
+  width: auto;
   padding: 0 0.18rem;
   margin: 0;
   line-height: 1;
   cursor: pointer;
+  border: 0;
   border-radius: var(--pico-border-radius);
+  background: transparent;
+  box-shadow: none;
   color: var(--pico-primary);
 }
+/* theme.js 会给按钮补 role="button" 以便读屏识别，这里压掉 Pico 对 [role=button] 的填充按钮样式 */
 #themeBtn:hover {
   background: var(--pico-card-background-color);
+  box-shadow: none;
   color: var(--pico-primary-hover);
+}
+#themeBtn:focus {
+  box-shadow: none;
+}
+#themeBtn:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
 }
 /* 图标容器也要 flex 居中：svg 作为 inline 元素会按基线落位，看着比旁边图标低一截 */
 #themeIcon {
@@ -2418,6 +2431,17 @@ footer {
   .tl-tick:focus-visible::after {
     opacity: 1;
     transform: translateY(-50%) scale(1);
+  }
+}
+/* ===== 系统开启“减少动态效果”时，收敛动画与过渡 ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 /* （注：内容由AI生成） */

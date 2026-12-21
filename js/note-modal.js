@@ -20,6 +20,8 @@
     var closeCb = null;    // 关闭后的回调，页面用它收回地址栏里的 ?note=
     var hits = [];         // 正文里被标出的关键词节点
     var hitIndex = -1;
+    var prevTitle = null;  // 打开前的页面标题，关闭时还原
+    var lastFocused = null; // 打开前的焦点元素，关闭后还回去
 
     // 正文字号：与 Notes 页工具栏共用同一档位与同一个本地记忆键
     var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
@@ -111,7 +113,10 @@
             if (e.target === dom.root) close();
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !dom.root.hidden) close();
+            if (!dom.root.hidden) {
+                if (e.key === 'Escape') close();
+                else if (e.key === 'Tab') trapFocus(e);
+            }
         });
 
         dom.copy.addEventListener('click', copyWhole);
@@ -296,6 +301,10 @@
 
     function open(note, opts) {
         var d = ensureDom();
+        if (!isOpen()) {
+            prevTitle = document.title;
+            lastFocused = document.activeElement;
+        }
         current = note || {};
         linkUrl = (opts && opts.linkUrl) || '';
         closeCb = (opts && opts.onClose) || null;
@@ -304,6 +313,7 @@
 
         d.meta.textContent = current.meta || '';
         d.title.textContent = current.title || '无标题';
+        if (current.title) document.title = current.title + ' · bxd.info';
         if (current.html) {
             d.body.innerHTML = current.html;
         } else {
@@ -341,10 +351,46 @@
         }
         current = null;
         linkUrl = '';
+        if (prevTitle !== null) {
+            document.title = prevTitle;
+            prevTitle = null;
+        }
+        var back = lastFocused;
+        lastFocused = null;
+        if (back && typeof back.focus === 'function' && document.contains(back)) {
+            try { back.focus(); } catch (err) { /* 元素已不可聚焦，忽略 */ }
+        }
         // 页面在这里把地址栏的 ?note= 去掉；先取出来再清，避免回调里又开一篇
         var cb = closeCb;
         closeCb = null;
         if (typeof cb === 'function') cb();
+    }
+
+    // 焦点留在浮层卡片里：Tab 到最后一项时绕回第一项（Shift+Tab 反之）
+    function trapFocus(e) {
+        if (!dom) return;
+        var card = dom.root.querySelector('.heat-modal-card');
+        if (!card) return;
+        var nodes = card.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        var list = [];
+        Array.prototype.forEach.call(nodes, function (el) {
+            if (el.disabled || el.hidden) return;
+            if (!el.getClientRects().length) return;
+            list.push(el);
+        });
+        if (!list.length) { e.preventDefault(); return; }
+        var first = list[0];
+        var last = list[list.length - 1];
+        var active = document.activeElement;
+        if (e.shiftKey) {
+            if (active === first || !card.contains(active)) {
+                e.preventDefault();
+                last.focus();
+            }
+        } else if (active === last || !card.contains(active)) {
+            e.preventDefault();
+            first.focus();
+        }
     }
 
     function isOpen() {

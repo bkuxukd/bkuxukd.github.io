@@ -5768,7 +5768,7 @@ function startOverlay() {
             Array.prototype.forEach.call(groupChips, function (chip) {
                 var on = chip.dataset.group === group;
                 chip.classList.toggle('active', on);
-                chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+                chip.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             Array.prototype.forEach.call(railGroupBlocks, function (block) {
                 block.classList.toggle('is-mobile-active', block.dataset.group === group);

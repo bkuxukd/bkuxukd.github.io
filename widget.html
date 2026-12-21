@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="stylesheet" href="pico.min.css">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="widget.css?v=20261221-4">
+    <link rel="stylesheet" href="widget.css?v=20261221-5">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -71,10 +71,10 @@
             </div>
             <div class="widget-shell">
                 <div class="widget-nav">
-                    <div class="rail-mobile-groups" id="railGroups" role="group" aria-label="切换工具分组">
-                        <button type="button" class="rail-group-chip active" data-group="practice" aria-pressed="true">练习</button>
-                        <button type="button" class="rail-group-chip" data-group="theory" aria-pressed="false">乐理</button>
-                        <button type="button" class="rail-group-chip" data-group="utility" aria-pressed="false">辅助</button>
+                    <div class="rail-mobile-groups" id="railGroups" role="tablist" aria-label="切换工具分组">
+                        <button type="button" class="rail-group-chip active" data-group="practice" role="tab" aria-selected="true">练习</button>
+                        <button type="button" class="rail-group-chip" data-group="theory" role="tab" aria-selected="false">乐理</button>
+                        <button type="button" class="rail-group-chip" data-group="utility" role="tab" aria-selected="false">辅助</button>
                     </div>
                     <nav class="widget-rail" id="widgetRail" aria-label="选择工具">
                         <div class="rail-group-block is-mobile-active" data-group="practice">
@@ -695,6 +695,6 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="widget.js?v=20261221-2"></script>
+    <script src="widget.js?v=20261221-3"></script>
 </body>
 </html>

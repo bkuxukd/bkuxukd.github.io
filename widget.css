@@ -1565,7 +1565,7 @@
         text-align: center;
         border: none;
         border-bottom: 2px solid transparent;
-        border-radius: 0;
+        border-radius: 6px 6px 0 0;
         background: transparent;
         color: var(--pico-muted-color);
         box-shadow: none;
@@ -1575,7 +1575,8 @@
       }
       .rail-mobile-groups .rail-group-chip.active {
         border-bottom-color: var(--pico-primary);
-        background: transparent;
+        background: rgba(128, 128, 128, 0.1);
+        background: color-mix(in srgb, var(--pico-primary) 10%, transparent);
         color: var(--pico-primary);
         font-weight: 600;
       }

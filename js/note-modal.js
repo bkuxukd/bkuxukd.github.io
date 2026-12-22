@@ -237,7 +237,7 @@
         syncFontButtons(idx);
     }
 
-    // ---------- 预览宽度（PC 三档切换） ----------
+    // ---------- 预览宽度（PC 两档切换） ----------
 
     function readWidthIndex() {
         var saved = '';
@@ -256,6 +256,12 @@
         var tip = '预览宽度：' + mode.label + '（点击切换到' + (wide ? '标准' : '宽') + '）';
         dom.widthBtn.title = tip;
         dom.widthBtn.setAttribute('aria-label', tip);
+        // 图标跟着“点击后要变宽还是变窄”走：标准档箭头向外，宽档箭头向内
+        var heads = dom.widthBtn.querySelectorAll('svg path');
+        if (heads.length >= 3) {
+            heads[1].setAttribute('d', wide ? 'M4 8l4 4-4 4' : 'M8 8l-4 4 4 4');
+            heads[2].setAttribute('d', wide ? 'M20 8l-4 4 4 4' : 'M16 8l4 4-4 4');
+        }
     }
 
     function applyWidthIndex(idx) {

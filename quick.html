@@ -21,7 +21,7 @@
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="pico.min.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261222-1">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -29,7 +29,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js" defer></script>
+    <script src="js/theme.js?v=20261222-1" defer></script>
     <style>
     /* 这一页只给手机用，样式就近放，不往 style.css 里加 */
     body.quick-page { padding-bottom: 2rem; }
@@ -68,6 +68,11 @@
     }
     .quick-status.ok { color: var(--pico-primary); }
     .quick-status.err { color: #e05555; }
+    .quick-hint {
+        margin: 0.2rem 0 0;
+        font-size: 0.72rem;
+        color: var(--pico-muted-color);
+    }
     @media (max-width: 480px) {
         .quick-row { flex-direction: column; gap: 0; }
         .quick-row > * { margin-bottom: 0.85rem; }
@@ -150,6 +155,7 @@
 
             <button type="button" id="qSave" class="quick-save">保存</button>
             <p class="quick-status" id="qStatus" role="status" aria-live="polite"></p>
+            <p class="quick-hint">内容会自动暂存在本机，保存成功后清空。</p>
         </section>
     </main>
 
@@ -208,6 +214,73 @@
         el.className = 'quick-status' + (kind ? ' ' + kind : '');
     }
 
+    // ===== 本地草稿：输入即暂存，刷新/误关后可恢复 =====
+    var DRAFT_KEY = 'bxd.quick.draft.v1';
+    var draftTimer = null;
+    var draftRestored = false;
+
+    function autoGrowBody() {
+        qBody.style.height = 'auto';
+        qBody.style.height = Math.min(qBody.scrollHeight + 2, 620) + 'px';
+    }
+
+    function readDraft() {
+        try {
+            var raw = localStorage.getItem(DRAFT_KEY);
+            if (!raw) return null;
+            var d = JSON.parse(raw);
+            return (d && typeof d === 'object') ? d : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveDraftNow() {
+        if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+        var title = qTitle.value;
+        var body = qBody.value;
+        var tags = qTags.value;
+        if (!title.trim() && !body.trim() && !tags.trim()) {
+            try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+            return;
+        }
+        try {
+            localStorage.setItem(DRAFT_KEY, JSON.stringify({
+                title: title,
+                body: body,
+                cat: qCat.value || 'general',
+                tags: tags,
+                isPublic: !!qPublic.checked,
+                savedAt: Date.now()
+            }));
+        } catch (e) {}
+    }
+
+    function scheduleDraft() {
+        if (draftTimer) clearTimeout(draftTimer);
+        draftTimer = setTimeout(saveDraftNow, 300);
+    }
+
+    function clearDraft() {
+        if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+        try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    }
+
+    function restoreDraft() {
+        if (draftRestored) return;
+        draftRestored = true;
+        var d = readDraft();
+        if (!d) return;
+        if (typeof d.title === 'string') qTitle.value = d.title;
+        if (typeof d.body === 'string') qBody.value = d.body;
+        if (typeof d.cat === 'string' && d.cat) qCat.value = d.cat;
+        if (typeof d.tags === 'string') qTags.value = d.tags;
+        if (typeof d.isPublic === 'boolean') qPublic.checked = d.isPublic;
+        if (qCat.value !== (d.cat || 'general')) qCat.value = 'general';
+        autoGrowBody();
+        setStatus(qStatus, '已恢复上次未保存的草稿', 'ok');
+    }
+
     // ===== 登录态 =====
     function showLogin() {
         authArea.hidden = false;
@@ -217,6 +290,7 @@
     function showCompose() {
         authArea.hidden = true;
         composeArea.hidden = false;
+        restoreDraft();
         qTitle.focus();
     }
 
@@ -303,6 +377,7 @@
             var mm = d.getMinutes() < 10 ? '0' + d.getMinutes() : d.getMinutes();
             setStatus(qStatus, '已保存「' + title + '」 · ' + hh + ':' + mm, 'ok');
 
+            clearDraft();
             qTitle.value = '';
             qBody.value = '';
             qBody.style.height = '';
@@ -328,8 +403,17 @@
 
     // 正文随内容长高，手机上少滚一点
     qBody.addEventListener('input', function () {
-        qBody.style.height = 'auto';
-        qBody.style.height = Math.min(qBody.scrollHeight + 2, 620) + 'px';
+        autoGrowBody();
+    });
+
+    // 输入、勾选、切分类都暂存一份草稿
+    [qTitle, qBody, qTags].forEach(function (el) {
+        el.addEventListener('input', scheduleDraft);
+    });
+    qCat.addEventListener('change', scheduleDraft);
+    qPublic.addEventListener('change', scheduleDraft);
+    window.addEventListener('beforeunload', function () {
+        if (draftTimer) saveDraftNow();
     });
 
     </script>

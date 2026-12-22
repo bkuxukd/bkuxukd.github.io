@@ -62,6 +62,44 @@
             return AC;
         }
 
+        // ===== Tap 测速：各工具共用 =====
+        function bindTapBpm(btn, input, min, max, onSet) {
+            if (!btn || !input) return;
+            var taps = [];
+            var label = btn.textContent || 'Tap 测速';
+            var idleTimer = 0;
+            var resetTimer = 0;
+            function resetLabel() {
+                btn.textContent = label;
+            }
+            btn.addEventListener('click', function () {
+                var now = performance.now();
+                if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+                taps.push(now);
+                if (taps.length > 6) taps.shift();
+                if (taps.length < 2) {
+                    btn.textContent = 'Tap…';
+                    clearTimeout(idleTimer);
+                    idleTimer = setTimeout(function () {
+                        if (taps.length < 2) {
+                            taps = [];
+                            resetLabel();
+                        }
+                    }, 2000);
+                    return;
+                }
+                var sum = 0;
+                for (var i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
+                var v = Math.round(60000 / (sum / (taps.length - 1)));
+                v = Math.max(min, Math.min(max, v));
+                input.value = String(v);
+                if (typeof onSet === 'function') onSet(v);
+                btn.textContent = 'Tap ' + v;
+                clearTimeout(resetTimer);
+                resetTimer = setTimeout(resetLabel, 1600);
+            });
+        }
+
         (function initMasterUI() {
             var volEl = document.getElementById('masterVol');
             var valEl = document.getElementById('masterVolVal');
@@ -726,6 +764,7 @@
                 changeMeter(sigSelect.value);
             });
             bpmInput.addEventListener('input', saveDrums);
+            bindTapBpm(document.getElementById('drumTap'), bpmInput, 40, 220, saveDrums);
 
             grid.addEventListener('pointerdown', function (e) {
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -821,7 +860,10 @@
         // ===================================================================
         // 二、节拍器
         // ===================================================================
-        var metroApi = (function initMetronome() {
+        var metroApi = null;
+        function ensureMetro() {
+            if (metroApi) return metroApi;
+            metroApi = (function initMetronome() {
             var playBtn = document.getElementById('metroPlay');
             var bpmInput = document.getElementById('metroBpm');
             var rangeInput = document.getElementById('metroRange');
@@ -1122,11 +1164,17 @@
 
             return { stop: stop };
         })();
+            return metroApi;
+        }
 
         // ===================================================================
         // 三、音程计算器
         // ===================================================================
-        (function initInterval() {
+        var intervalReady = false;
+        function ensureInterval() {
+            if (intervalReady) return;
+            intervalReady = true;
+            (function initInterval() {
             var NAT = [0, 2, 4, 5, 7, 9, 11];          // C D E F G A B 的半音位置
             var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
             var DEGREE_CN = { 1: '一度', 2: '二度', 3: '三度', 4: '四度', 5: '五度', 6: '六度', 7: '七度', 8: '八度' };
@@ -1460,20 +1508,35 @@
 
             renderAll();
         })();
+        }
 
         // ===================================================================
         // 四、调音器
         // ===================================================================
-        var tunerApi = (function initTuner() {
+        var tunerApi = null;
+        function ensureTuner() {
+            if (tunerApi) return tunerApi;
+            tunerApi = (function initTuner() {
             var NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+            var NOTE_NAMES_FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+            var PRESETS = {
+                guitar: { flat: false, notes: [40, 45, 50, 55, 59, 64] },   // E2 A2 D3 G3 B3 E4
+                half:   { flat: true,  notes: [39, 44, 49, 54, 58, 63] },   // E♭2 A♭2 D♭3 G♭3 B♭3 E♭4
+                dropd:  { flat: false, notes: [38, 45, 50, 55, 59, 64] },   // D2 A2 D3 G3 B3 E4
+                dadgad: { flat: false, notes: [38, 45, 50, 55, 57, 62] },   // D2 A2 D3 G3 A3 D4
+                ukulele:{ flat: false, notes: [67, 60, 64, 69] },           // G4 C4 E4 A4
+                bass:   { flat: false, notes: [28, 33, 38, 43] }            // E1 A1 D2 G2
+            };
 
             var toggleBtn = document.getElementById('tunerToggle');
+            var presetSel = document.getElementById('tunerPreset');
             var refSel = document.getElementById('tunerRef');
             var holdChk = document.getElementById('tunerHold');
             var noteEl = document.getElementById('tunerNote');
             var centsEl = document.getElementById('tunerCents');
             var freqEl = document.getElementById('tunerFreq');
             var needle = document.getElementById('tunerNeedle');
+            var stringsBox = document.getElementById('tunerStrings');
 
             var stream = null;
             var ctx = null;
@@ -1482,9 +1545,49 @@
             var timer = 0;
             var idleTicks = 0;
             var history = [];
+            var stringChips = [];
 
             function saveTuner() {
-                WState.set('tuner', { ref: refSel.value, hold: holdChk.checked });
+                WState.set('tuner', { preset: presetSel.value, ref: refSel.value, hold: holdChk.checked });
+            }
+
+            function noteNameOf(midi, flat) {
+                var names = flat ? NOTE_NAMES_FLAT : NOTE_NAMES;
+                return names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+            }
+
+            function highlightString(midiFloat) {
+                var p = PRESETS[presetSel.value] || PRESETS.guitar;
+                var best = -1, bestDiff = 99;
+                if (typeof midiFloat === 'number' && !isNaN(midiFloat)) {
+                    p.notes.forEach(function (m, i) {
+                        var d = Math.abs(m - midiFloat);
+                        if (d < bestDiff) { bestDiff = d; best = i; }
+                    });
+                }
+                stringChips.forEach(function (chip, i) {
+                    chip.classList.toggle('is-near', best >= 0 && i === best && bestDiff <= 2);
+                });
+            }
+
+            function renderStrings() {
+                if (!stringsBox) return;
+                var p = PRESETS[presetSel.value] || PRESETS.guitar;
+                stringsBox.innerHTML = '';
+                stringChips = [];
+                p.notes.forEach(function (m, i) {
+                    var chip = document.createElement('span');
+                    chip.className = 'tuner-str';
+                    var b = document.createElement('b');
+                    b.textContent = noteNameOf(m, p.flat);
+                    var s = document.createElement('span');
+                    s.textContent = '第 ' + (i + 1) + ' 弦';
+                    chip.appendChild(b);
+                    chip.appendChild(s);
+                    stringsBox.appendChild(chip);
+                    stringChips.push(chip);
+                });
+                highlightString(null);
             }
 
             function setNeedle(cents) {
@@ -1505,6 +1608,7 @@
                 freqEl.textContent = '';
                 setInTune(false);
                 setNeedle(0);
+                highlightString(null);
             }
 
             // 自相关：先降采样到一半，2048 点让低频的周期峰更稳
@@ -1521,7 +1625,7 @@
 
                 var sr = sampleRate / 2;
                 var minLag = Math.max(2, Math.floor(sr / 1400));
-                var maxLag = Math.min(N - 2, Math.floor(sr / 55));
+                var maxLag = Math.min(N - 2, Math.floor(sr / 35));
                 var c = new Float32Array(maxLag + 2);
 
                 for (var lag = minLag; lag <= maxLag; lag++) {
@@ -1556,7 +1660,7 @@
                 if (lagF <= 0) return 0;
 
                 var freq = sr / lagF;
-                if (freq < 50 || freq > 1500) return 0;
+                if (freq < 35 || freq > 1500) return 0;
                 return freq;
             }
 
@@ -1584,6 +1688,7 @@
                     freqEl.textContent = f.toFixed(1) + ' Hz';
                     setNeedle(cents);
                     setInTune(Math.abs(cents) <= 5);
+                    highlightString(midi);
                 } else {
                     idleTicks++;
                     if (!holdChk.checked || idleTicks > 25) {
@@ -1657,22 +1762,37 @@
             });
             refSel.addEventListener('change', function () { history = []; saveTuner(); });
             holdChk.addEventListener('change', saveTuner);
+            presetSel.addEventListener('change', function () {
+                history = [];
+                renderStrings();
+                saveTuner();
+            });
 
             var savedTuner = WState.get('tuner') || {};
+            if (savedTuner.preset && Array.prototype.some.call(presetSel.options, function (o) { return o.value === savedTuner.preset; })) {
+                presetSel.value = savedTuner.preset;
+            }
             if (savedTuner.ref && Array.prototype.some.call(refSel.options, function (o) { return o.value === savedTuner.ref; })) {
                 refSel.value = savedTuner.ref;
             }
             if (typeof savedTuner.hold === 'boolean') holdChk.checked = savedTuner.hold;
 
+            renderStrings();
             clearReadout('未开始');
 
             return { stop: stop };
         })();
+            return tunerApi;
+        }
 
         // ===================================================================
         // 五、五度圈
         // ===================================================================
-        (function initCircle() {
+        var circleReady = false;
+        function ensureCircle() {
+            if (circleReady) return;
+            circleReady = true;
+            (function initCircle() {
             var NAT = [0, 2, 4, 5, 7, 9, 11];
             var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
             var MAJ = [0, 2, 4, 5, 7, 9, 11];
@@ -1913,6 +2033,7 @@
             buildSvg();
             render();
         })();
+        }
 
         // ===================================================================
         // 六、和弦速查
@@ -2435,7 +2556,11 @@
             };
         })();
 
-        (function initChords() {
+        var chordsReady = false;
+        function ensureChords() {
+            if (chordsReady) return;
+            chordsReady = true;
+            (function initChords() {
             var TYPES = CHORD.TYPES;
             var ROOT_NAMES = CHORD.ROOT_NAMES;
             var ALTER_SYM = CHORD.ALTER_SYM;
@@ -2446,6 +2571,11 @@
             var pcsEl = document.getElementById('chPcs');
             var shapesEl = document.getElementById('chShapes');
             var playBtn = document.getElementById('chPlay');
+            var keySel = document.getElementById('chKey');
+            var capoSel = document.getElementById('chCapo');
+            var progIn = document.getElementById('chProg');
+            var capoOut = document.getElementById('chCapoOut');
+            var capoApplyBtn = document.getElementById('chCapoApply');
 
             var cur = { pc: 0, type: 0 };
 
@@ -2539,13 +2669,154 @@
                 blip(c, midis, c.currentTime + 0.04, 1.0, 0.035, 0.12);
             });
 
+            // ===== 变调夹 / 移调助手 =====
+            var FLAT_KEY_PREF = { 0: false, 1: true, 2: false, 3: true, 4: false, 5: true, 6: false, 7: false, 8: true, 9: false, 10: true, 11: false };
+            var NAT_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+            function rootPcOf(letter, acc) {
+                var pc = NAT_PC[String(letter).toUpperCase()];
+                if (typeof pc !== 'number') return -1;
+                for (var i = 0; i < String(acc || '').length; i++) {
+                    var ch = acc.charAt(i);
+                    if (ch === '#' || ch === '♯') pc += 1;
+                    else if (ch === 'b' || ch === '♭') pc -= 1;
+                }
+                return ((pc % 12) + 12) % 12;
+            }
+
+            function transposeToken(tok, shift, useFlat) {
+                var m = /^([A-Ga-g])([#♯b♭]{0,2})([^\/]*)(?:\/([A-Ga-g])([#♯b♭]{0,2}))?$/.exec(tok);
+                if (!m) return null;
+                var names = useFlat ? CHORD.FLAT_NAMES : CHORD.ROOT_NAMES;
+                var pc = rootPcOf(m[1], m[2]);
+                if (pc < 0) return null;
+                var out = names[(pc + shift + 120) % 12] + (m[3] || '');
+                if (m[4]) {
+                    var bassPc = rootPcOf(m[4], m[5]);
+                    if (bassPc >= 0) out += '/' + names[(bassPc + shift + 120) % 12];
+                }
+                return out;
+            }
+
+            function saveCapo() {
+                WState.set('capo', {
+                    key: keySel.value,
+                    capo: capoSel.value,
+                    prog: progIn.value
+                });
+            }
+
+            function renderCapo() {
+                if (!capoOut) return;
+                var keyPc = parseInt(keySel.value, 10) || 0;
+                var capo = parseInt(capoSel.value, 10) || 0;
+                var useFlat = !!FLAT_KEY_PREF[keyPc];
+                var names = useFlat ? CHORD.FLAT_NAMES : CHORD.ROOT_NAMES;
+                var playPc = ((keyPc - capo) % 12 + 12) % 12;
+                var keyName = names[keyPc];
+                var playKey = names[playPc];
+
+                capoOut.innerHTML = '';
+                var sum = document.createElement('p');
+                sum.className = 'ch-capo-sum';
+                if (capo === 0) {
+                    sum.textContent = '原调 ' + keyName + ' · 不用变调夹；下面的按法就是原调和弦本身。';
+                } else {
+                    sum.textContent = '原调 ' + keyName + ' · 变调夹 ' + capo + ' 品 → 按法调 ' + playKey +
+                        '：按 ' + playKey + ' 调的和弦指法弹，实际发声回到 ' + keyName + ' 调。';
+                }
+                capoOut.appendChild(sum);
+
+                var tokens = String(progIn.value || '').split(/[\s,|、，；;]+/).filter(Boolean);
+                if (!tokens.length) {
+                    var empty = document.createElement('span');
+                    empty.className = 'ch-capo-sum';
+                    empty.textContent = '输入一串和弦，例如 D A Bm G。';
+                    capoOut.appendChild(empty);
+                    return;
+                }
+                var bad = 0;
+                tokens.forEach(function (tok) {
+                    var out = transposeToken(tok, -capo, useFlat);
+                    var item = document.createElement('span');
+                    item.className = 'ch-capo-item' + (out === null ? ' is-bad' : '');
+                    if (out === null) {
+                        bad++;
+                        var s = document.createElement('span');
+                        s.textContent = tok;
+                        item.appendChild(s);
+                    } else {
+                        var from = document.createElement('span');
+                        from.className = 'from';
+                        from.textContent = tok;
+                        var arrow = document.createElement('span');
+                        arrow.className = 'from';
+                        arrow.textContent = '→';
+                        var to = document.createElement('span');
+                        to.className = 'to';
+                        to.textContent = out;
+                        item.appendChild(from);
+                        item.appendChild(arrow);
+                        item.appendChild(to);
+                    }
+                    capoOut.appendChild(item);
+                });
+                if (bad) {
+                    var warn = document.createElement('p');
+                    warn.className = 'ch-capo-sum';
+                    warn.textContent = '有 ' + bad + ' 个写法没认出来，已标红；用 A–G 根音加常见后缀、斜杠低音，例如 C、Am7、F♯m7♭5、D/F♯。';
+                    capoOut.appendChild(warn);
+                }
+            }
+
+            keySel.addEventListener('change', function () { renderCapo(); saveCapo(); });
+            capoSel.addEventListener('change', function () { renderCapo(); saveCapo(); });
+            progIn.addEventListener('input', function () { renderCapo(); saveCapo(); });
+            if (capoApplyBtn) {
+                capoApplyBtn.addEventListener('click', function () {
+                    var keyPc = parseInt(keySel.value, 10) || 0;
+                    var capo = parseInt(capoSel.value, 10) || 0;
+                    if (!capo) { renderCapo(); return; }
+                    var useFlat = !!FLAT_KEY_PREF[keyPc];
+                    var parts = String(progIn.value || '').split(/([\s,|、，；;]+)/);
+                    var out = [];
+                    var changed = false;
+                    parts.forEach(function (part) {
+                        if (!part) return;
+                        if (/^[\s,|、，；;]+$/.test(part)) { out.push(part); return; }
+                        var t = transposeToken(part, -capo, useFlat);
+                        if (t === null) out.push(part);
+                        else { out.push(t); changed = true; }
+                    });
+                    if (changed) {
+                        progIn.value = out.join('').trim();
+                        renderCapo();
+                        saveCapo();
+                    }
+                });
+            }
+
+            var savedCapo = WState.get('capo') || {};
+            if (savedCapo.key && Array.prototype.some.call(keySel.options, function (o) { return o.value === String(savedCapo.key); })) {
+                keySel.value = String(savedCapo.key);
+            }
+            if (savedCapo.capo && Array.prototype.some.call(capoSel.options, function (o) { return o.value === String(savedCapo.capo); })) {
+                capoSel.value = String(savedCapo.capo);
+            }
+            if (typeof savedCapo.prog === 'string') progIn.value = savedCapo.prog;
+
+            renderCapo();
             render();
         })();
+        }
 
         // ===================================================================
         // 七、和弦进行练习
         // ===================================================================
-        var progApi = (function initProg() {
+        var progApi = null;
+        function ensureProg() {
+            if (progApi) return progApi;
+            progApi = (function initProg() {
             var playBtn = document.getElementById('progPlay');
             var bpmIn = document.getElementById('progBpm');
             var beatsSel = document.getElementById('progBeats');
@@ -2884,6 +3155,10 @@ function startOverlay() {
                 if (overlayActive) drumsApi.setBpm(bpm());
                 saveProg();
             });
+            bindTapBpm(document.getElementById('progTap'), bpmIn, 30, 220, function (v) {
+                if (overlayActive) drumsApi.setBpm(v);
+                saveProg();
+            });
             beatsSel.addEventListener('change', function () {
                 if (playing) { stop(); start(); }
                 saveProg();
@@ -2935,11 +3210,16 @@ function startOverlay() {
 
             return { stop: stop };
         })();
+            return progApi;
+        }
 
         // ===================================================================
         // 八、指板速认 / 和弦识别
         // ===================================================================
-        var fretApi = (function initFret() {
+        var fretApi = null;
+        function ensureFret() {
+            if (fretApi) return fretApi;
+            fretApi = (function initFret() {
             var svg = document.getElementById('fbSvg');
             var side = document.getElementById('fbSide');
             var statusEl = document.getElementById('fbStatus');
@@ -3529,11 +3809,17 @@ function startOverlay() {
 
             return { stop: stop, enter: enter };
         })();
+            return fretApi;
+        }
 
         // ===================================================================
         // 九、练耳
         // ===================================================================
-(function initEar() {
+var earReady = false;
+        function ensureEar() {
+            if (earReady) return;
+            earReady = true;
+            (function initEar() {
             var kindSel = document.getElementById('earKind');
             var replayBtn = document.getElementById('earReplay');
             var nextBtn = document.getElementById('earNext');
@@ -3896,11 +4182,15 @@ function startOverlay() {
                 feedEl.textContent = '选好类型和范围，点上面开始听';
             })();
         })();
+        }
 
 // ===================================================================
         // 十、节奏视奏（拍击读谱）
         // ===================================================================
-        var rhythmApi = (function initRhythm() {
+        var rhythmApi = null;
+        function ensureRhythm() {
+            if (rhythmApi) return rhythmApi;
+            rhythmApi = (function initRhythm() {
             var playBtn = document.getElementById('rtPlay');
             var newBtn = document.getElementById('rtNew');
             var bpmInput = document.getElementById('rtBpm');
@@ -4606,11 +4896,16 @@ function startOverlay() {
                 tap: tap
             };
         })();
+            return rhythmApi;
+        }
 
         // ===================================================================
         // 扫弦节奏库
         // ===================================================================
-        var strumApi = (function initStrum() {
+        var strumApi = null;
+        function ensureStrum() {
+            if (strumApi) return strumApi;
+            strumApi = (function initStrum() {
             var playBtn = document.getElementById('spPlay');
             var bpmIn = document.getElementById('spBpm');
             var toneSel = document.getElementById('spTone');
@@ -4868,6 +5163,9 @@ function startOverlay() {
                 bpmIn.value = String(bpm());
                 saveStrum();
             });
+            bindTapBpm(document.getElementById('spTap'), bpmIn, 40, 200, function () {
+                saveStrum();
+            });
             toneSel.addEventListener('change', function () {
                 toneSel.blur();
                 saveStrum();
@@ -4876,6 +5174,8 @@ function startOverlay() {
 
             return { stop: stop };
         })();
+            return strumApi;
+        }
 
         // ===================================================================
         // 音阶调式共用表（音阶指板 / 音阶跟练）
@@ -4897,7 +5197,10 @@ function startOverlay() {
         // ===================================================================
         // 十一、音阶指板
         // ===================================================================
-        var scaleApi = (function initScale() {
+        var scaleApi = null;
+        function ensureScale() {
+            if (scaleApi) return scaleApi;
+            scaleApi = (function initScale() {
             var MODES = SCALE_MODES;
             var OPEN_MIDI = [64, 59, 55, 50, 45, 40];
             var FLAT_ROOTS = { 1: true, 3: true, 5: true, 6: true, 8: true, 10: true };
@@ -5196,11 +5499,16 @@ function startOverlay() {
 
             return { stop: stop };
         })();
+            return scaleApi;
+        }
 
         // ===================================================================
         // 音阶跟练
         // ===================================================================
-        var scaleTrainApi = (function initScaleTrain() {
+        var scaleTrainApi = null;
+        function ensureScaleTrain() {
+            if (scaleTrainApi) return scaleTrainApi;
+            scaleTrainApi = (function initScaleTrain() {
             var rootSel = document.getElementById('sgRoot');
             var modeSel = document.getElementById('sgMode');
             var rangeSel = document.getElementById('sgRange');
@@ -5551,6 +5859,9 @@ function startOverlay() {
                 bpmIn.value = String(bpm());
                 saveScaleTrain();
             });
+            bindTapBpm(document.getElementById('sgTap'), bpmIn, 30, 200, function () {
+                saveScaleTrain();
+            });
             loopChk.addEventListener('change', saveScaleTrain);
             soundChk.addEventListener('change', saveScaleTrain);
             playBtn.addEventListener('click', function () {
@@ -5584,11 +5895,16 @@ function startOverlay() {
                 stop: function () { stop(true); }
             };
         })();
+            return scaleTrainApi;
+        }
 
 // ===================================================================
         // 十二、五线谱认音
         // ===================================================================
-        var staffApi = (function initStaff() {
+        var staffApi = null;
+        function ensureStaff() {
+            if (staffApi) return staffApi;
+            staffApi = (function initStaff() {
             var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
             var SEMI = [0, 2, 4, 5, 7, 9, 11];
             var CLEFS = {
@@ -5925,11 +6241,16 @@ function startOverlay() {
 
             return { stop: stop };
         })();
+            return staffApi;
+        }
 
         // ===================================================================
         // 十三、六线谱（原 Tab 页，进入时再按需加载 alphaTab）
         // ===================================================================
-        var tabApi = (function initTab() {
+        var tabApi = null;
+        function ensureTab() {
+            if (tabApi) return tabApi;
+            tabApi = (function initTab() {
             var fileInput = document.getElementById('atFile');
             var sampleBtn = document.getElementById('atSample');
             var playBtn = document.getElementById('atPlay');
@@ -5937,6 +6258,13 @@ function startOverlay() {
             var speedSel = document.getElementById('atSpeed');
             var trackSel = document.getElementById('atTrack');
             var loopChk = document.getElementById('atLoop');
+            var precisionChk = document.getElementById('atPrecision');
+            var presBar = document.getElementById('atPrecisionBar');
+            var barASel = document.getElementById('atBarA');
+            var barBSel = document.getElementById('atBarB');
+            var countInChk = document.getElementById('atCountIn');
+            var clickChk = document.getElementById('atClick');
+            var presHint = document.getElementById('atPresHint');
             var stage = document.getElementById('atStage');
             var emptyBox = document.getElementById('atEmpty');
             var host = document.getElementById('atHost');
@@ -5948,6 +6276,7 @@ function startOverlay() {
             var api = null;
             var score = null;
             var playing = false;
+            var paused = false;
             var pendingLoad = null;
             var engineLoading = false;
             var engineWaiters = [];
@@ -5955,6 +6284,182 @@ function startOverlay() {
             var entered = false;
             var bootTip = document.getElementById('atBoot');
             var bootTipTimer = 0;
+            var barStarts = [];
+            var barCount = 0;
+            var countingIn = false;
+            var countInTimer = 0;
+            var countGain = null;
+
+            function cancelCountIn() {
+                if (countInTimer) { clearTimeout(countInTimer); countInTimer = 0; }
+                if (countGain) {
+                    try { countGain.disconnect(); } catch (e) {}
+                    countGain = null;
+                }
+                countingIn = false;
+                syncPresHint();
+            }
+
+            function calcBarStarts(s) {
+                var bars = (s && s.masterBars) ? s.masterBars : [];
+                var out = [0];
+                var TICKS_QUARTER = 960;
+                for (var i = 0; i < bars.length; i++) {
+                    var b = bars[i];
+                    var dur = 0;
+                    try {
+                        if (b && typeof b.calculateDuration === 'function') dur = b.calculateDuration();
+                    } catch (e) {}
+                    if (!dur) {
+                        var num = (b && b.timeSignatureNumerator) || 4;
+                        var den = (b && b.timeSignatureDenominator) || 4;
+                        dur = TICKS_QUARTER * 4 * num / den;
+                    }
+                    out.push(out[i] + dur);
+                }
+                return { starts: out, count: bars.length };
+            }
+
+            function fillBars(s) {
+                var info = calcBarStarts(s);
+                barStarts = info.starts;
+                barCount = info.count;
+                if (!barASel || !barBSel) return;
+                barASel.innerHTML = '';
+                barBSel.innerHTML = '';
+                for (var i = 0; i < barCount; i++) {
+                    var oa = document.createElement('option');
+                    oa.value = i;
+                    oa.textContent = '第 ' + (i + 1) + ' 小节';
+                    barASel.appendChild(oa);
+                    var ob = document.createElement('option');
+                    ob.value = i;
+                    ob.textContent = '第 ' + (i + 1) + ' 小节';
+                    barBSel.appendChild(ob);
+                }
+                if (barCount) {
+                    barASel.value = '0';
+                    barBSel.value = String(Math.min(barCount - 1, 3));
+                }
+            }
+
+            function syncedRange() {
+                if (!barStarts.length || !barASel || !barBSel) return null;
+                var a = parseInt(barASel.value, 10) || 0;
+                var b = parseInt(barBSel.value, 10) || a;
+                if (a < 0) a = 0;
+                if (a >= barCount) a = barCount - 1;
+                if (b < a) b = a;
+                if (b >= barCount) b = barCount - 1;
+                return { a: a, b: b, startTick: barStarts[a], endTick: barStarts[b + 1] };
+            }
+
+            function syncPresHint() {
+                if (!presHint) return;
+                if (countingIn) return;
+                if (precisionChk && precisionChk.checked) {
+                    var r = syncedRange();
+                    if (r) {
+                        presHint.textContent = '循环 ' + (r.a + 1) + '–' + (r.b + 1) + ' 小节';
+                        return;
+                    }
+                }
+                presHint.textContent = '';
+            }
+
+            function applyTabLoop() {
+                if (!api) return;
+                var prec = !!(precisionChk && precisionChk.checked) && barCount > 0;
+                if (prec) {
+                    var r = syncedRange();
+                    if (r) {
+                        try {
+                            api.playbackRange = { startTick: r.startTick, endTick: r.endTick };
+                            api.isLooping = true;
+                        } catch (e) {}
+                    }
+                } else {
+                    try {
+                        api.playbackRange = null;
+                        api.isLooping = !!(loopChk && loopChk.checked);
+                    } catch (e) {}
+                }
+                syncTabVolumes();
+                syncPresHint();
+            }
+
+            function syncTabVolumes() {
+                if (!api) return;
+                var prec = !!(precisionChk && precisionChk.checked);
+                try {
+                    api.metronomeVolume = (prec && clickChk && clickChk.checked) ? 0.55 : 0;
+                    api.countInVolume = 0;   // 起拍倒数用页面自己的点击声，声音更可控
+                } catch (e) {}
+            }
+
+            function syncPrecisionUI() {
+                if (!precisionChk) return;
+                var on = !precisionChk.disabled;
+                var prec = on && precisionChk.checked;
+                if (presBar) presBar.hidden = !prec;
+                if (barASel) barASel.disabled = !prec || !barCount;
+                if (barBSel) barBSel.disabled = !prec || !barCount;
+                if (countInChk) countInChk.disabled = !prec;
+                if (clickChk) clickChk.disabled = !prec;
+                if (loopChk) loopChk.disabled = prec;
+                applyTabLoop();
+            }
+
+            function playCountInThenPlay() {
+                var c = audioCtx();
+                var range = syncedRange();
+                var barIdx = range ? range.a : 0;
+                var mb = (score && score.masterBars && score.masterBars[barIdx]) || null;
+                var beats = (mb && mb.timeSignatureNumerator) || 4;
+                var den = (mb && mb.timeSignatureDenominator) || 4;
+                var baseBpm = (score && score.tempo) ? score.tempo : 120;
+                var speed = +speedSel.value || 1;
+                var beatSec = (60 / (baseBpm * speed)) * (4 / den);
+                if (!isFinite(beatSec) || beatSec <= 0) beatSec = 0.5;
+                beats = Math.max(1, Math.min(12, beats));
+                if (countGain) { try { countGain.disconnect(); } catch (e) {} }
+                countGain = c.createGain();
+                countGain.gain.value = 1;
+                countGain.connect(masterOut(c));
+                var t0 = c.currentTime + 0.08;
+                for (var i = 0; i < beats; i++) {
+                    var t = t0 + i * beatSec;
+                    var o = c.createOscillator();
+                    var g = c.createGain();
+                    o.type = 'square';
+                    o.frequency.value = i === 0 ? 1320 : 880;
+                    g.gain.setValueAtTime(0.0001, t);
+                    g.gain.exponentialRampToValueAtTime(i === 0 ? 0.5 : 0.3, t + 0.003);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+                    o.connect(g);
+                    g.connect(countGain);
+                    o.start(t);
+                    o.stop(t + 0.07);
+                }
+                countingIn = true;
+                var left = beats;
+                if (presHint) presHint.textContent = '预备 ' + left + ' 拍…';
+                var tickIn = function () {
+                    if (!countingIn) return;
+                    left--;
+                    if (left > 0) {
+                        if (presHint) presHint.textContent = '预备 ' + left + ' 拍…';
+                        countInTimer = setTimeout(tickIn, beatSec * 1000);
+                    } else {
+                        countInTimer = 0;
+                        countingIn = false;
+                        if (countGain) { try { countGain.disconnect(); } catch (e) {} countGain = null; }
+                        syncPresHint();
+                        if (api) api.play();
+                    }
+                };
+                countInTimer = setTimeout(tickIn, beatSec * 1000);
+            }
 
             // 引擎没到位之前，先别让人对着白屏干等
             function hideBootTip() {
@@ -6044,7 +6549,9 @@ function startOverlay() {
                     player: {
                         enablePlayer: true,
                         soundFont: 'vendor/alphatab/soundfont/sonivox.sf3',
-                        scrollMode: alphaTab.ScrollMode.Continuous
+                        scrollMode: alphaTab.ScrollMode.Continuous,
+                        metronomeVolume: (precisionChk && precisionChk.checked && clickChk && clickChk.checked) ? 0.55 : 0,
+                        countInVolume: 0
                     }
                 };
             }
@@ -6062,6 +6569,8 @@ function startOverlay() {
                 stopBtn.disabled = !on;
                 speedSel.disabled = !on;
                 trackSel.disabled = !on || trackSel.options.length < 2;
+                if (precisionChk) precisionChk.disabled = !on;
+                syncPrecisionUI();
             }
 
             function forceTwoStaves(s) {
@@ -6084,6 +6593,8 @@ function startOverlay() {
                 api.isLooping = loopChk.checked;
                 api.playbackSpeed = +speedSel.value || 1;
                 api.masterVolume = masterLevel();
+                api.metronomeVolume = 0;
+                api.countInVolume = 0;
 
                 api.scoreLoaded.on(function (s) {
                     score = s;
@@ -6094,15 +6605,25 @@ function startOverlay() {
                     }
                     emptyBox.hidden = true;
                     fillTracks(s);
+                    fillBars(s);
                     setEnabled(true);
+                    if (precisionChk && precisionChk.checked) {
+                        applyTabLoop();
+                    } else {
+                        try { api.playbackRange = null; } catch (e2) {}
+                        syncPresHint();
+                    }
                     var n = s.tracks ? s.tracks.length : 0;
                     status('已载入：' + (s.title || '未命名') + ' · ' + n + ' 轨 · ' + (s.masterBars ? s.masterBars.length : '?') + ' 小节');
                 });
 
                 api.playerStateChanged.on(function (e) {
+                    countingIn = false;
                     playing = e.state === alphaTab.synth.PlayerState.Playing;
+                    paused = e.state === alphaTab.synth.PlayerState.Paused;
                     playBtn.textContent = playing ? '暂停' : '播放';
                     playBtn.classList.toggle('is-main', !playing);
+                    if (!playing) syncPresHint();
                 });
 
                 api.error.on(function (e) {
@@ -6282,12 +6803,36 @@ function startOverlay() {
 
             playBtn.addEventListener('click', function () {
                 if (!api) return;
+                if (countingIn) {
+                    cancelCountIn();
+                    playBtn.textContent = '播放';
+                    playBtn.classList.add('is-main');
+                    return;
+                }
+                if (!playing) {
+                    var prec = !!(precisionChk && precisionChk.checked);
+                    var range = prec ? syncedRange() : null;
+                    if (range) {
+                        applyTabLoop();
+                        var tp = api.tickPosition || 0;
+                        if (tp < range.startTick || tp >= range.endTick) {
+                            try { api.tickPosition = range.startTick; } catch (e) {}
+                        }
+                    }
+                    if (range && countInChk && countInChk.checked && !paused) {
+                        playCountInThenPlay();
+                        return;
+                    }
+                }
                 api.playPause();
             });
 
             stopBtn.addEventListener('click', function () {
                 if (!api) return;
+                cancelCountIn();
                 api.stop();
+                paused = false;
+                syncPresHint();
             });
 
             speedSel.addEventListener('change', function () {
@@ -6297,8 +6842,38 @@ function startOverlay() {
 
             loopChk.addEventListener('change', function () {
                 if (!api) return;
+                if (precisionChk && precisionChk.checked) return;
                 api.isLooping = loopChk.checked;
             });
+
+            if (precisionChk) {
+                precisionChk.addEventListener('change', function () {
+                    cancelCountIn();
+                    syncPrecisionUI();
+                    if (precisionChk.checked && api && !playing && !paused) {
+                        var r0 = syncedRange();
+                        if (r0) { try { api.tickPosition = r0.startTick; } catch (e) {} }
+                    }
+                });
+            }
+            function onBarRangeChange(e) {
+                if (!barASel || !barBSel) return;
+                var a = parseInt(barASel.value, 10) || 0;
+                var b = parseInt(barBSel.value, 10) || 0;
+                if (b < a) {
+                    if (e && e.target === barASel) barBSel.value = String(a);
+                    else barASel.value = String(b);
+                }
+                applyTabLoop();
+                if (api && !playing && !paused) {
+                    var rb = syncedRange();
+                    if (rb) { try { api.tickPosition = rb.startTick; } catch (e2) {} }
+                }
+            }
+            if (barASel) barASel.addEventListener('change', onBarRangeChange);
+            if (barBSel) barBSel.addEventListener('change', onBarRangeChange);
+            if (countInChk) countInChk.addEventListener('change', function () { cancelCountIn(); syncPresHint(); });
+            if (clickChk) clickChk.addEventListener('change', syncTabVolumes);
 
             trackSel.addEventListener('change', function () {
                 if (!api || !score) return;
@@ -6335,6 +6910,7 @@ function startOverlay() {
                 lastNarrow = narrow();
                 forceTwoStaves(score);
                 api.updateSettings(settings());
+                applyTabLoop();
                 var i = +trackSel.value || 0;
                 var t = score.tracks && score.tracks[i];
                 if (t) api.renderTracks([t]); else api.render();
@@ -6363,16 +6939,21 @@ function startOverlay() {
             }
 
             function stop() {
+                cancelCountIn();
                 if (!api) return;
                 try { api.stop(); } catch (e) {}
                 playing = false;
+                paused = false;
                 playBtn.textContent = '播放';
                 playBtn.classList.add('is-main');
+                syncPresHint();
             }
 
             setEnabled(false);
             return { enter: enter, stop: stop };
         })();
+            return tabApi;
+        }
 
         // 把各工具卡底部的长说明收进「说明」折叠条
         (function initHintCollapse() {
@@ -6430,6 +7011,110 @@ function startOverlay() {
         var currentPanel = 'drums';
         var activeGroup = 'practice';
 
+        // 重型工具按需初始化：没点开的模块不建 DOM、不绑事件、不加载引擎
+        var ENSURE_PANEL = {
+            metro: ensureMetro,
+            interval: ensureInterval,
+            tuner: ensureTuner,
+            circle: ensureCircle,
+            chord: ensureChords,
+            prog: ensureProg,
+            fret: ensureFret,
+            ear: ensureEar,
+            rhythm: ensureRhythm,
+            strum: ensureStrum,
+            scale: ensureScale,
+            scaleTrain: ensureScaleTrain,
+            staff: ensureStaff,
+            tab: ensureTab
+        };
+
+        // ===== 常用工具收藏与最近使用 =====
+        var favs = WState.get('favs');
+        if (!Array.isArray(favs)) favs = [];
+        favs = favs.filter(function (p) { return !!PANELS[p]; });
+        var recentPanels = WState.get('recent');
+        if (!Array.isArray(recentPanels)) recentPanels = [];
+        recentPanels = recentPanels.filter(function (p) { return !!PANELS[p]; });
+
+        function applyRailOrder() {
+            Array.prototype.forEach.call(railGroupBlocks, function (block) {
+                var items = Array.prototype.slice.call(block.querySelectorAll('.rail-item'));
+                if (!items.length) return;
+                var orig = {};
+                items.forEach(function (b, i) { orig[b.dataset.panel] = i; });
+                items.sort(function (a, b) {
+                    var pa = a.dataset.panel, pb = b.dataset.panel;
+                    var fa = favs.indexOf(pa), fb = favs.indexOf(pb);
+                    var ra = recentPanels.indexOf(pa), rb = recentPanels.indexOf(pb);
+                    var sa = fa >= 0 ? fa : (ra >= 0 ? 100 + ra : 1000 + (orig[pa] || 0));
+                    var sb = fb >= 0 ? fb : (rb >= 0 ? 100 + rb : 1000 + (orig[pb] || 0));
+                    return sa - sb;
+                });
+                items.forEach(function (b) {
+                    b.classList.toggle('is-fav', favs.indexOf(b.dataset.panel) >= 0);
+                    block.appendChild(b);
+                });
+            });
+        }
+
+        var pinButtons = {};
+        function syncPinButtons() {
+            Object.keys(pinButtons).forEach(function (panel) {
+                var btn = pinButtons[panel];
+                var on = favs.indexOf(panel) >= 0;
+                btn.classList.toggle('is-on', on);
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                btn.textContent = on ? '★ 已置顶' : '☆ 常用';
+                btn.title = on ? '取消置顶（不再排在导航前面）' : '置顶到导航前面，手机端更好找';
+            });
+            applyRailOrder();
+        }
+
+        function initPinButtons() {
+            var cardPanels = {};
+            Object.keys(PANELS).forEach(function (p) { cardPanels[PANELS[p]] = p; });
+            Array.prototype.forEach.call(document.querySelectorAll('.widget-card'), function (card) {
+                var panel = cardPanels[card.id];
+                if (!panel || panel === 'drums') return;
+                var head = card.querySelector('.widget-head');
+                if (!head || head.querySelector('.widget-pin')) return;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'widget-pin';
+                btn.dataset.panel = panel;
+                btn.addEventListener('click', function () {
+                    var i = favs.indexOf(panel);
+                    if (i >= 0) favs.splice(i, 1);
+                    else favs.push(panel);
+                    WState.set('favs', favs.slice());
+                    syncPinButtons();
+                });
+                pinButtons[panel] = btn;
+                head.appendChild(btn);
+            });
+            // 鼓机也允许置顶（虽然默认在练习组第一位，收藏后仍可保持在前）
+            var drumCard = document.getElementById('drumCard');
+            var drumHead = drumCard && drumCard.querySelector('.widget-head');
+            if (drumHead && !drumHead.querySelector('.widget-pin')) {
+                var db = document.createElement('button');
+                db.type = 'button';
+                db.className = 'widget-pin';
+                db.dataset.panel = 'drums';
+                db.addEventListener('click', function () {
+                    var i = favs.indexOf('drums');
+                    if (i >= 0) favs.splice(i, 1);
+                    else favs.push('drums');
+                    WState.set('favs', favs.slice());
+                    syncPinButtons();
+                });
+                pinButtons.drums = db;
+                drumHead.appendChild(db);
+            }
+            syncPinButtons();
+        }
+        initPinButtons();
+
         function setActiveGroup(group) {
             activeGroup = group;
             Array.prototype.forEach.call(groupChips, function (chip) {
@@ -6480,24 +7165,30 @@ function startOverlay() {
             setActiveGroup(PANEL_GROUP[name] || 'practice');
             scrollActiveRailItem(silent);
 
-            // 切走的组件不该继续响
-            if (name !== 'drums') drumsApi.stop();
-            if (name !== 'metro') metroApi.stop();
-            if (name !== 'prog') progApi.stop();
-            if (name !== 'tuner') tunerApi.stop();
-            if (name !== 'rhythm') rhythmApi.stop();
-            if (name !== 'strum') strumApi.stop();
-            if (name !== 'scaleTrain') scaleTrainApi.stop();
-            if (name !== 'scale') scaleApi.stop();
-            if (name !== 'fret') fretApi.stop();
-            if (name !== 'staff') staffApi.stop();
-            if (name !== 'tab') tabApi.stop();
-            if (name === 'fret' && !silent) fretApi.enter();
-            if (name === 'tab') tabApi.enter();
+            // 切走的组件不该继续响（没初始化过的模块不用管）
+            if (name !== 'drums' && drumsApi) drumsApi.stop();
+            if (name !== 'metro' && metroApi) metroApi.stop();
+            if (name !== 'prog' && progApi) progApi.stop();
+            if (name !== 'tuner' && tunerApi) tunerApi.stop();
+            if (name !== 'rhythm' && rhythmApi) rhythmApi.stop();
+            if (name !== 'strum' && strumApi) strumApi.stop();
+            if (name !== 'scaleTrain' && scaleTrainApi) scaleTrainApi.stop();
+            if (name !== 'scale' && scaleApi) scaleApi.stop();
+            if (name !== 'fret' && fretApi) fretApi.stop();
+            if (name !== 'staff' && staffApi) staffApi.stop();
+            if (name !== 'tab' && tabApi) tabApi.stop();
+
+            // 第一次点开哪个工具，才初始化哪个模块
+            if (ENSURE_PANEL[name]) ENSURE_PANEL[name]();
+
+            if (name === 'fret' && !silent && fretApi) fretApi.enter();
+            if (name === 'tab' && tabApi) tabApi.enter();
 
             if (!silent) {
                 history.replaceState(null, '', '#' + name);
                 WState.set('panel', name);
+                recentPanels = [name].concat(recentPanels.filter(function (p) { return p !== name; })).slice(0, 6);
+                WState.set('recent', recentPanels.slice());
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
@@ -6530,7 +7221,7 @@ function startOverlay() {
             if (t && t.closest && t.closest('input, textarea, select, button, a, summary, [contenteditable="true"], [role="button"]')) return;
             if (currentPanel === 'rhythm') {
                 e.preventDefault();
-                if (rhythmApi.isPlaying()) rhythmApi.tap();
+                if (rhythmApi && rhythmApi.isPlaying()) rhythmApi.tap();
                 else document.getElementById('rtPlay').click();
                 return;
             }

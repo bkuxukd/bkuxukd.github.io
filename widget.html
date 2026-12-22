@@ -14,9 +14,10 @@
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="pico.min.css">
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="widget.css?v=20261221-6">
+    <link rel="stylesheet" href="style.css?v=20261222-1">
+    <link rel="stylesheet" href="widget.css?v=20261222-2">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -24,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js" defer></script>
+    <script src="js/theme.js?v=20261222-1" defer></script>
 
 </head>
 <body class="container">
@@ -117,6 +118,7 @@
                 <label class="w-field">BPM
                     <input type="number" id="drumBpm" value="90" min="40" max="220" step="1" aria-label="鼓机每分钟拍数">
                 </label>
+                <button type="button" id="drumTap" class="w-btn" title="按拍子连点几下，自动算出速度">Tap 测速</button>
                 <select id="drumSig" aria-label="鼓机拍号">
                     <option value="4/4" selected>4/4 拍</option>
                     <option value="3/4">3/4 拍</option>
@@ -141,7 +143,7 @@
             </div>
 
             <p class="widget-hint">
-                点格子或按住横竖拖过多格批量涂画；每小节循环。拍号决定一小节几格：4/4 是 16 格，3/4 是 12 格，6/8 按八分音符数 12 格。换拍号时已点亮的格子只要还在范围内就保留。手机端把时间轴竖过来：每行一格、每列一件乐器，混音区在格子下方。M 是静音、滑块是音量；格子获得焦点时可用方向键挪动。焦点不在输入框或按钮上时，按空格键播放/停止。设置会自动记在本机。
+                点格子或按住横竖拖过多格批量涂画；每小节循环。拍号决定一小节几格：4/4 是 16 格，3/4 是 12 格，6/8 按八分音符数 12 格。换拍号时已点亮的格子只要还在范围内就保留。手机端把时间轴竖过来：每行一格、每列一件乐器，混音区在格子下方。M 是静音、滑块是音量；格子获得焦点时可用方向键挪动。Tap 测速：跟着心里的拍子连点几下「Tap 测速」，自动算出 BPM 并填进速度框。焦点不在输入框或按钮上时，按空格键播放/停止。设置会自动记在本机。
             </p>
         </section>
 
@@ -263,6 +265,7 @@
                 <label class="w-field">BPM
                     <input type="number" id="spBpm" value="80" min="40" max="200" step="1" aria-label="扫弦练习每分钟拍数">
                 </label>
+                <button type="button" id="spTap" class="w-btn" title="按拍子连点几下，自动算出速度">Tap 测速</button>
                 <label class="w-field">音色
                     <select id="spTone" aria-label="扫弦音色">
                         <option value="mute" selected>闷弦扫</option>
@@ -333,6 +336,16 @@
 
             <div class="w-bar">
                 <button type="button" id="tunerToggle" class="w-btn">▶ 开始收音</button>
+                <label class="w-field">调弦
+                    <select id="tunerPreset" aria-label="调弦预设">
+                        <option value="guitar" selected>吉他标准 E A D G B E</option>
+                        <option value="half">降半音 E♭ A♭ D♭ G♭ B♭ E♭</option>
+                        <option value="dropd">Drop D D A D G B E</option>
+                        <option value="dadgad">DADGAD D A D G A D</option>
+                        <option value="ukulele">尤克里里 G C E A</option>
+                        <option value="bass">四弦贝斯 E A D G</option>
+                    </select>
+                </label>
                 <label class="w-field">标准音 A4
                     <select id="tunerRef" aria-label="标准音高">
                         <option value="435">435 Hz</option>
@@ -344,6 +357,8 @@
                 </label>
                 <label class="w-field"><input type="checkbox" id="tunerHold"> 保持读数</label>
             </div>
+
+            <div class="tuner-strings" id="tunerStrings" aria-label="目标空弦音"></div>
 
             <div class="tuner-readout">
                 <span class="tuner-note is-idle" id="tunerNote">--</span>
@@ -360,7 +375,7 @@
             </div>
 
             <p class="widget-hint">
-                指针到中间、音分在 ±5 内算准了。吉他六根空弦是 E2 A2 D3 G3 B3 E4；标准音 A4 一般用 440，跟乐队合奏时按对方定。勾「保持读数」后，声音停了读数会留住，方便腾出手来调弦。
+                指针到中间、音分在 ±5 内算准了。吉他六根空弦是 E2 A2 D3 G3 B3 E4；标准音 A4 一般用 440，跟乐队合奏时按对方定。勾「保持读数」后，声音停了读数会留住，方便腾出手来调弦。上方预设可切换标准吉他、降半音、Drop D、DADGAD、尤克里里和贝斯，弦名会跟着换，靠近哪根弦的读数会高亮对应那一根。设置会自动记在本机。
             </p>
         </section>
 
@@ -421,8 +436,55 @@
 
             <div class="ch-shapes" id="chShapes"></div>
 
+            <div class="ch-capo">
+                <div class="ch-capo-head">
+                    <strong>变调夹 / 移调助手</strong>
+                    <span>原调和弦 → 变调夹后的按法调与按法和弦</span>
+                    <button type="button" id="chCapoApply" class="w-btn ch-capo-apply" title="把上面的原调和弦串改写成变调夹后的按法和弦">按这个调改写</button>
+                </div>
+                <div class="w-bar">
+                    <label class="w-field">原调
+                        <select id="chKey" aria-label="原调">
+                            <option value="0">C</option>
+                            <option value="1">D♭</option>
+                            <option value="2" selected>D</option>
+                            <option value="3">E♭</option>
+                            <option value="4">E</option>
+                            <option value="5">F</option>
+                            <option value="6">F♯</option>
+                            <option value="7">G</option>
+                            <option value="8">A♭</option>
+                            <option value="9">A</option>
+                            <option value="10">B♭</option>
+                            <option value="11">B</option>
+                        </select>
+                    </label>
+                    <label class="w-field">变调夹
+                        <select id="chCapo" aria-label="变调夹品位">
+                            <option value="0" selected>不夹</option>
+                            <option value="1">1 品</option>
+                            <option value="2">2 品</option>
+                            <option value="3">3 品</option>
+                            <option value="4">4 品</option>
+                            <option value="5">5 品</option>
+                            <option value="6">6 品</option>
+                            <option value="7">7 品</option>
+                            <option value="8">8 品</option>
+                            <option value="9">9 品</option>
+                            <option value="10">10 品</option>
+                            <option value="11">11 品</option>
+                            <option value="12">12 品</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="w-field ch-capo-prog">原调和弦
+                    <input type="text" id="chProg" value="D A Bm G" spellcheck="false" autocomplete="off" placeholder="用空格分隔，如：D A Bm G" aria-label="原调和弦进行">
+                </label>
+                <div class="ch-capo-out" id="chCapoOut" aria-live="polite"></div>
+            </div>
+
             <p class="widget-hint">
-                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。每个类型和根音都会给出最多 6 个不同把位的正位指型（开放把位、E/A 型横按，再到高把位），都是根音在最低音的弹法，起始品写在图的左上角；× 是不弹的弦，○ 是空弦。七、九、六、加九和弦的指型常省掉五音，保留根、三、七、九等特征音，上面列的是完整和弦音。
+                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。每个类型和根音都会给出最多 6 个不同把位的正位指型（开放把位、E/A 型横按，再到高把位），都是根音在最低音的弹法，起始品写在图的左上角；× 是不弹的弦，○ 是空弦。七、九、六、加九和弦的指型常省掉五音，保留根、三、七、九等特征音，上面列的是完整和弦音。下面的「变调夹助手」选原调和夹几品，会把一串和弦换算成实际要按的指型（例如原调 D、夹 2 品，D 就按 C 指型）；点「按这个调改写」可把和弦串直接改写成换算后的按法。
             </p>
         </section>
 
@@ -532,6 +594,7 @@
                 <label class="w-field">BPM
                     <input type="number" id="sgBpm" value="70" min="30" max="200" step="1" aria-label="音阶跟练每分钟拍数">
                 </label>
+                <button type="button" id="sgTap" class="w-btn" title="按拍子连点几下，自动算出速度">Tap 测速</button>
                 <button type="button" id="sgPlay" class="w-btn">▶ 开始</button>
                 <label class="w-field"><input type="checkbox" id="sgLoop" checked> 循环</label>
                 <label class="w-field"><input type="checkbox" id="sgSound" checked> 播放音高</label>
@@ -559,6 +622,7 @@
                 <label class="w-field">BPM
                     <input type="number" id="progBpm" value="80" min="30" max="220" step="1" aria-label="进行练习每分钟拍数">
                 </label>
+                <button type="button" id="progTap" class="w-btn" title="按拍子连点几下，自动算出速度">Tap 测速</button>
                 <label class="w-field">每和弦
                     <select id="progBeats" aria-label="每个和弦占几拍">
                         <option value="1">1 拍</option>
@@ -773,6 +837,21 @@
                 </label>
 
                 <label class="at-check"><input id="atLoop" type="checkbox" checked> 循环</label>
+                <label class="at-check"><input id="atPrecision" type="checkbox" disabled> 精练模式</label>
+            </div>
+
+            <div class="at-pres-bar" id="atPrecisionBar" hidden>
+                <label class="at-field"><span>从第</span>
+                    <select id="atBarA" aria-label="精练起始小节" disabled></select>
+                    <span>小节</span>
+                </label>
+                <label class="at-field"><span>到第</span>
+                    <select id="atBarB" aria-label="精练结束小节" disabled></select>
+                    <span>小节</span>
+                </label>
+                <label class="at-check"><input id="atCountIn" type="checkbox" checked> 起拍倒数</label>
+                <label class="at-check"><input id="atClick" type="checkbox" checked> 跟谱节拍器</label>
+                <span class="at-pres-hint" id="atPresHint"></span>
             </div>
 
             <div id="atStage" class="at-stage">
@@ -787,7 +866,7 @@
             <div id="atStatus" class="at-status"></div>
 
             <p class="widget-hint">
-                渲染与播放用 alphaTab，整个库随页面一起放在站内，不连外网；只有第一次点开「六线谱」时才加载约 1.2 MB 的谱面引擎，之后走浏览器缓存。支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号，全局音量和静音同样作用于试听。谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>tools\更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。
+                渲染与播放用 alphaTab，整个库随页面一起放在站内，不连外网；只有第一次点开「六线谱」时才加载约 1.2 MB 的谱面引擎，之后走浏览器缓存。支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号，全局音量和静音同样作用于试听。谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>tools\更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。精练模式可圈定 A–B 小节循环、开起拍倒数（1～4 拍）和跟谱节拍器，方便反复磨难点段落。
             </p>
         </section>
 
@@ -800,6 +879,6 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="widget.js?v=20261221-4"></script>
+    <script src="widget.js?v=20261222-2"></script>
 </body>
 </html>

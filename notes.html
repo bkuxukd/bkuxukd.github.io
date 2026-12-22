@@ -17,8 +17,9 @@
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="pico.min.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261222-1">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -26,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js" defer></script>
+    <script src="js/theme.js?v=20261222-1" defer></script>
 </head>
 <body class="container">
 
@@ -105,7 +106,7 @@
 
     <!-- 公开页只读，直接用 PostgREST，不装 supabase-js（省 58KB） -->
     <script src="assets/vendor/purify.min.js"></script>
-    <script src="js/note-modal.js"></script>
+    <script src="js/note-modal.js?v=20261222-1"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -262,6 +263,7 @@
 
     // 标题和标签本地就能判；正文在库里，靠 searchHitIds —— 服务端按 search_text 查出来的 id 集合
     var searchHitIds = null;   // null 表示当前关键词不在正文这一层过滤
+    var searchSnippets = {};   // id -> 正文命中片段（纯文本）
     var searchSeq = 0;         // 输入快时丢弃过期响应
 
     function matchKeyword(note, kw) {
@@ -312,6 +314,7 @@
         currentTag = '';
         currentKw = '';
         searchHitIds = null;
+        searchSnippets = {};
         noteSearch.value = '';
         var url = new URL(location.href);
         url.searchParams.delete('tag');
@@ -491,6 +494,7 @@
         // 从标签视图点进来时，把搜索词清掉，否则会带着标签名去筛正文
         currentKw = '';
         searchHitIds = null;
+        searchSnippets = {};
         noteSearch.value = '';
         setView('list');
         var url = new URL(location.href);
@@ -648,6 +652,19 @@
         openingId = key;
         setUrlNote(key);               // 地址栏记下这一篇，方便收藏和转给别人
 
+        var idx = -1;
+        for (var fi = 0; fi < filteredNotes.length; fi++) {
+            if (String(filteredNotes[fi].id) === key) { idx = fi; break; }
+        }
+        var prevNote = idx > 0 ? filteredNotes[idx - 1] : null;
+        var nextNote = idx >= 0 && idx < filteredNotes.length - 1 ? filteredNotes[idx + 1] : null;
+        var pagerOpts = {
+            prev: prevNote ? { title: prevNote.title || '无标题' } : null,
+            next: nextNote ? { title: nextNote.title || '无标题' } : null,
+            onPrev: prevNote ? function () { openNote(prevNote); } : null,
+            onNext: nextNote ? function () { openNote(nextNote); } : null
+        };
+
         var hit = contentCache[key];
         if (hit && hit.t === stamp) {
             NoteModal.open({
@@ -657,7 +674,11 @@
                 html: hit.html
             }, {
                 onClose: clearUrlNote,
-                linkUrl: noteLink(note)
+                linkUrl: noteLink(note),
+                prev: pagerOpts.prev,
+                next: pagerOpts.next,
+                onPrev: pagerOpts.onPrev,
+                onNext: pagerOpts.onNext
             });
             return;
         }
@@ -670,7 +691,11 @@
             html: '<p class="note-loading">正在读取正文…</p>'
         }, {
             onClose: clearUrlNote,
-            linkUrl: noteLink(note)
+            linkUrl: noteLink(note),
+            prev: pagerOpts.prev,
+            next: pagerOpts.next,
+            onPrev: pagerOpts.onPrev,
+            onNext: pagerOpts.onNext
         });
 
         apiGet('notes?select=content&id=eq.' + encodeURIComponent(note.id) + '&limit=1').then(function (res) {
@@ -690,6 +715,28 @@
 
 
     // ===== 笔记渲染（单张卡片：只列标题，点开读全文） =====
+    // 卡片标题/摘要高亮：只拼 TextNode 和 mark，不拼 HTML 字符串
+    function appendHighlighted(el, text, kw) {
+        var s = String(text || '');
+        var k = String(kw || '').toLowerCase();
+        if (!k) { el.textContent = s; return; }
+        var low = s.toLowerCase();
+        var pos = 0, found = 0;
+        while (pos < s.length) {
+            var at = low.indexOf(k, pos);
+            if (at < 0) break;
+            if (at > pos) el.appendChild(document.createTextNode(s.slice(pos, at)));
+            var mark = document.createElement('mark');
+            mark.className = 'kw-hit';
+            mark.textContent = s.slice(at, at + k.length);
+            el.appendChild(mark);
+            pos = at + k.length;
+            found++;
+        }
+        if (pos < s.length) el.appendChild(document.createTextNode(s.slice(pos)));
+        if (!found) el.textContent = s;
+    }
+
     function buildCard(note) {
         var article = document.createElement('article');
         article.className = 'note-card ' + categoryClass(note.category);
@@ -698,8 +745,16 @@
         article.setAttribute('aria-label', '阅读笔记：' + (note.title || '无标题'));
 
         var h3 = document.createElement('h3');
-        h3.textContent = note.title;
+        appendHighlighted(h3, note.title || '无标题', currentKw);
         article.appendChild(h3);
+
+        var snippet = currentKw ? searchSnippets[String(note.id)] : '';
+        if (snippet) {
+            var sum = document.createElement('p');
+            sum.className = 'note-snippet';
+            appendHighlighted(sum, snippet, currentKw);
+            article.appendChild(sum);
+        }
 
         // 元信息行：时间在左，分类标签在右
         var meta = document.createElement('div');
@@ -950,27 +1005,51 @@
     // search_text 列由 supabase/notes-search-text.sql 建立；没跑过就退回只搜标题
     var searchTextMissing = false;   // 确认过列不存在后就不再白试
 
+    function snippetFromHtml(html, kw) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = safeContentHtml(html);
+        var text = String(tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!text) return '';
+        var low = text.toLowerCase();
+        var at = kw ? low.indexOf(kw) : -1;
+        if (at < 0) return text.length > 90 ? text.slice(0, 90) + '…' : text;
+        var start = Math.max(0, at - 34);
+        var end = Math.min(text.length, at + kw.length + 62);
+        return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+    }
+
     async function searchIds(kw) {
         var pattern = '%' + kw.replace(/[\\%_]/g, '\\$&') + '%';
         var res = null;
+        var fromSearchText = false;
 
         if (!searchTextMissing) {
-            res = await apiGet('notes?select=id&is_public=eq.true&search_text=ilike.' + encodeURIComponent(pattern));
+            res = await apiGet('notes?select=id,title,content&is_public=eq.true&search_text=ilike.' + encodeURIComponent(pattern));
             if (isMissingCol(res.error, 'search_text')) {
                 searchTextMissing = true;
                 res = null;
+            } else if (!res.error) {
+                fromSearchText = true;
             }
         }
 
         if (!res) {
             // 列还没建：至少把标题搜出来，正文这一层暂时够不着
-            res = await apiGet('notes?select=id&is_public=eq.true&title=ilike.' + encodeURIComponent(pattern));
+            res = await apiGet('notes?select=id,title&is_public=eq.true&title=ilike.' + encodeURIComponent(pattern));
         }
         if (res.error) return null;   // 断网或出错：退回标题/标签本地判
 
         var map = {};
-        (res.data || []).forEach(function (row) { map[String(row.id)] = true; });
-        return map;
+        var snippets = {};
+        (res.data || []).forEach(function (row) {
+            var id = String(row.id);
+            map[id] = true;
+            if (fromSearchText && row.content) {
+                var sn = snippetFromHtml(row.content, kw);
+                if (sn) snippets[id] = sn;
+            }
+        });
+        return { map: map, snippets: snippets };
     }
 
     var searchTimer = null;
@@ -988,6 +1067,7 @@
 
         if (!kw) {
             searchHitIds = null;
+            searchSnippets = {};
             renderFilter();
             renderNotes();
             return;
@@ -997,17 +1077,19 @@
 
         // 先按标题/标签出一版，网络回来再把正文命中的补上，输入时不至于卡住
         searchHitIds = null;
+        searchSnippets = {};
         renderFilter();
         renderNotes();
 
-        var ids = null;
+        var hit = null;
         try {
-            ids = await searchIds(kw);
+            hit = await searchIds(kw);
         } catch (err) {
-            ids = null;   // 网络异常就当没搜到正文，标题/标签仍然照常
+            hit = null;   // 网络异常就当没搜到正文，标题/标签仍然照常
         }
         if (seq !== searchSeq) return;   // 输入已经变了，这次结果作废
-        searchHitIds = ids;
+        searchHitIds = hit ? hit.map : null;
+        searchSnippets = hit ? hit.snippets : {};
         renderFilter();
         renderNotes();
     }

@@ -1,7 +1,7 @@
 {
-  "name": "bxd.info 速记",
+  "name": "bxd.info 速记与工具",
   "short_name": "bxd",
-  "description": "bxd.info 速记：手机端随手记录笔记。",
+  "description": "bxd.info：手机端随手记录笔记，附节拍器、六线谱等音乐小工具。",
   "start_url": "quick.html",
   "scope": "./",
   "display": "standalone",
@@ -10,5 +10,28 @@
   "icons": [
     { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "速记 Quick",
+      "short_name": "速记",
+      "description": "打开随手记",
+      "url": "quick.html",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "音乐工具 Widget",
+      "short_name": "Widget",
+      "description": "节拍器、鼓机、六线谱等工具",
+      "url": "widget.html",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "笔记 Notes",
+      "short_name": "Notes",
+      "description": "浏览公开笔记",
+      "url": "notes.html",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

@@ -22,6 +22,7 @@
     var hitIndex = -1;
     var prevTitle = null;  // 打开前的页面标题，关闭时还原
     var lastFocused = null; // 打开前的焦点元素，关闭后还回去
+    var pager = null;      // { prev, next, onPrev, onNext } 上一篇/下一篇
 
     // 正文字号：与 Notes 页工具栏共用同一档位与同一个本地记忆键
     var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
@@ -65,7 +66,21 @@
         '      </label>',
         '    </div>',
         '  </div>',
+        '  <details class="note-toc" data-el="toc" hidden>',
+        '    <summary data-el="tocsum">目录</summary>',
+        '    <ol class="note-toc-list" data-el="toclist"></ol>',
+        '  </details>',
         '  <div class="heat-modal-body" data-el="body"></div>',
+        '  <nav class="note-pager" data-el="pager" hidden aria-label="相邻笔记">',
+        '    <button type="button" class="note-pager-btn" data-el="prev" hidden>',
+        '      <span class="note-pager-dir">← 上一篇</span>',
+        '      <strong data-el="prevtitle"></strong>',
+        '    </button>',
+        '    <button type="button" class="note-pager-btn next" data-el="next" hidden>',
+        '      <span class="note-pager-dir">下一篇 →</span>',
+        '      <strong data-el="nexttitle"></strong>',
+        '    </button>',
+        '  </nav>',
         '</div>'
     ].join('\n');
 
@@ -100,6 +115,14 @@
             play: root.querySelector('[data-el="play"]'),
             rate: root.querySelector('[data-el="rate"]'),
             accent: root.querySelector('[data-el="accent"]'),
+            toc: root.querySelector('[data-el="toc"]'),
+            tocsum: root.querySelector('[data-el="tocsum"]'),
+            toclist: root.querySelector('[data-el="toclist"]'),
+            pager: root.querySelector('[data-el="pager"]'),
+            prev: root.querySelector('[data-el="prev"]'),
+            prevtitle: root.querySelector('[data-el="prevtitle"]'),
+            next: root.querySelector('[data-el="next"]'),
+            nexttitle: root.querySelector('[data-el="nexttitle"]'),
             body: root.querySelector('[data-el="body"]')
         };
 
@@ -122,6 +145,26 @@
         dom.copy.addEventListener('click', copyWhole);
         dom.link.addEventListener('click', shareLink);
         dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
+
+        dom.prev.addEventListener('click', function () {
+            if (pager && pager.prev && typeof pager.onPrev === 'function') pager.onPrev();
+        });
+        dom.next.addEventListener('click', function () {
+            if (pager && pager.next && typeof pager.onNext === 'function') pager.onNext();
+        });
+        dom.toclist.addEventListener('click', function (e) {
+            var a = e.target && e.target.closest ? e.target.closest('a[data-toc-id]') : null;
+            if (!a) return;
+            e.preventDefault();
+            var target = dom && dom.body ? dom.body.querySelector('#' + a.getAttribute('data-toc-id')) : null;
+            if (!target) return;
+            var top = target.getBoundingClientRect().top - dom.body.getBoundingClientRect().top;
+            try {
+                dom.body.scrollTo({ top: dom.body.scrollTop + top - 12, behavior: 'smooth' });
+            } catch (err) {
+                dom.body.scrollTop = dom.body.scrollTop + top - 12;
+            }
+        });
 
         dom.fontMinus.addEventListener('click', function () {
             var idx = readFontIndex();
@@ -297,6 +340,50 @@
         });
     }
 
+    // ---------- 目录与相邻笔记 ----------
+
+    function buildToc() {
+        if (!dom || !dom.body || !dom.toc) return;
+        var heads = dom.body.querySelectorAll('h1, h2, h3, h4');
+        dom.toclist.innerHTML = '';
+        var n = 0;
+        Array.prototype.forEach.call(heads, function (h) {
+            var text = String(h.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!text) return;
+            // 跳过代码块或引用里的标题，只收正文结构化标题
+            if (h.closest && h.closest('pre, blockquote')) return;
+            n++;
+            if (!h.id) h.id = 'note-h-' + n;
+            var li = document.createElement('li');
+            li.className = 'note-toc-item lv-' + h.tagName.toLowerCase();
+            var a = document.createElement('a');
+            a.href = '#' + h.id;
+            a.setAttribute('data-toc-id', h.id);
+            a.textContent = text;
+            li.appendChild(a);
+            dom.toclist.appendChild(li);
+        });
+        if (!n) {
+            dom.toc.hidden = true;
+            return;
+        }
+        dom.toc.hidden = false;
+        dom.tocsum.textContent = '目录（' + n + '）';
+        dom.toc.open = n >= 4;
+    }
+
+    function renderPager() {
+        if (!dom || !dom.pager) return;
+        var p = pager || {};
+        var hasPrev = !!(p.prev && p.prev.title);
+        var hasNext = !!(p.next && p.next.title);
+        dom.prev.hidden = !hasPrev;
+        dom.next.hidden = !hasNext;
+        dom.pager.hidden = !(hasPrev || hasNext);
+        dom.prevtitle.textContent = hasPrev ? (p.prev.title || '') : '';
+        dom.nexttitle.textContent = hasNext ? (p.next.title || '') : '';
+    }
+
     // ---------- 打开 / 关闭 ----------
 
     function open(note, opts) {
@@ -308,6 +395,13 @@
         current = note || {};
         linkUrl = (opts && opts.linkUrl) || '';
         closeCb = (opts && opts.onClose) || null;
+        pager = {
+            prev: (opts && opts.prev) || null,
+            next: (opts && opts.next) || null,
+            onPrev: (opts && opts.onPrev) || null,
+            onNext: (opts && opts.onNext) || null
+        };
+        renderPager();
         d.link.hidden = !linkUrl;
         syncFontFromStore();
 
@@ -320,6 +414,7 @@
             d.body.textContent = '（暂无正文）';
         }
         decorateCodeBlocks(d.body);
+        buildToc();
 
         d.root.hidden = false;
         document.body.style.overflow = 'hidden';
@@ -336,6 +431,7 @@
         if (!isOpen()) return;
         dom.body.innerHTML = html || '（暂无正文）';
         decorateCodeBlocks(dom.body);
+        buildToc();
         dom.body.scrollTop = 0;
         prepare();
         if (typeof after === 'function') after(dom.body);
@@ -351,6 +447,11 @@
         }
         current = null;
         linkUrl = '';
+        pager = null;
+        if (dom) {
+            if (dom.pager) dom.pager.hidden = true;
+            if (dom.toc) dom.toc.hidden = true;
+        }
         if (prevTitle !== null) {
             document.title = prevTitle;
             prevTitle = null;

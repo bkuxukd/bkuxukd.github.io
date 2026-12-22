@@ -14,9 +14,10 @@
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="pico.min.css">
     <link rel="stylesheet" href="assets/vendor/quill.snow.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261222-1">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -24,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js" defer></script>
+    <script src="js/theme.js?v=20261222-1" defer></script>
 </head>
 <body class="container admin-page">
 
@@ -195,6 +196,28 @@
                 </div>
 
                 <p class="export-note">文件直接存到本机下载目录，不经过其他服务器。</p>
+
+                <div class="import-box">
+                    <h4>从 JSON 备份恢复</h4>
+                    <p class="export-note">选择导出的 bxd-notes-*.json 文件。默认按 ID 合并，跳过线上已有的笔记。</p>
+                    <input type="file" id="importFile" accept=".json,application/json" hidden>
+                    <div class="import-row">
+                        <button type="button" id="importPickBtn" class="outline">选择 JSON 文件</button>
+                        <span id="importFileName" class="import-file-name">未选择文件</span>
+                    </div>
+                    <div id="importPanel" hidden>
+                        <p id="importSummary" class="export-lead"></p>
+                        <label class="switch-row">
+                            <input type="checkbox" id="importOverwrite">
+                            <span>覆盖恢复：先清空线上全部笔记再导入</span>
+                        </label>
+                        <label class="switch-row" id="importConfirmRow" hidden>
+                            <input type="checkbox" id="importConfirm">
+                            <span>我确认清空现有全部笔记并用备份覆盖</span>
+                        </label>
+                        <button type="button" id="importRunBtn">开始导入</button>
+                    </div>
+                </div>
             </div>
 
             <footer class="editor-foot">
@@ -261,6 +284,15 @@
     var exportJsonBtn = document.getElementById('exportJsonBtn');
     var exportMdBtn = document.getElementById('exportMdBtn');
     var exportZipBtn = document.getElementById('exportZipBtn');
+    var importFile = document.getElementById('importFile');
+    var importPickBtn = document.getElementById('importPickBtn');
+    var importFileName = document.getElementById('importFileName');
+    var importPanel = document.getElementById('importPanel');
+    var importSummary = document.getElementById('importSummary');
+    var importOverwrite = document.getElementById('importOverwrite');
+    var importConfirm = document.getElementById('importConfirm');
+    var importConfirmRow = document.getElementById('importConfirmRow');
+    var importRunBtn = document.getElementById('importRunBtn');
     var backupHint = document.getElementById('backupHint');
     var tagSuggest = document.getElementById('tagSuggest');
     var closeExportBtn = document.getElementById('closeExportBtn');
@@ -1465,8 +1497,176 @@
         }
     }
 
+    // ===== 从 JSON 备份恢复 =====
+    var pendingImport = [];
+    var importBusy = false;
+    var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    function resetImportState() {
+        pendingImport = [];
+        importFile.value = '';
+        importFileName.textContent = '未选择文件';
+        importPanel.hidden = true;
+        importSummary.textContent = '';
+        importOverwrite.checked = false;
+        importConfirm.checked = false;
+        importConfirmRow.hidden = true;
+        importRunBtn.disabled = false;
+        importRunBtn.textContent = '开始导入';
+    }
+
+    function importRowOf(r, idx) {
+        if (!r || typeof r !== 'object') throw new Error('第 ' + (idx + 1) + ' 条格式不对');
+        var title = String(r.title || '').trim();
+        if (!title) throw new Error('第 ' + (idx + 1) + ' 条缺少标题');
+        var cat = String(r.category || FALLBACK_CAT);
+        if (!CATEGORIES.some(function (c) { return c.v === cat; })) cat = FALLBACK_CAT;
+        var tags = Array.isArray(r.tags) ? r.tags.join(' ') : (r.tags || '');
+        var createdAt = r.created_at ? new Date(r.created_at) : new Date();
+        if (isNaN(createdAt.getTime())) createdAt = new Date();
+        var row = {
+            title: title,
+            content: String(r.content || ''),
+            category: cat,
+            tags: normalizeTags(tags),
+            is_public: !(r.is_public === false || r.is_public === 'false' || r.is_public === 0),
+            created_at: createdAt.toISOString()
+        };
+        var id = r.id == null ? '' : String(r.id).trim();
+        if (UUID_RE.test(id)) row.id = id;
+        return row;
+    }
+
+    function parseImportJson(text) {
+        var obj = JSON.parse(text);
+        var arr = Array.isArray(obj) ? obj : (obj && Array.isArray(obj.notes) ? obj.notes : null);
+        if (!arr || !arr.length) throw new Error('没有找到 notes 列表');
+        return arr.map(importRowOf);
+    }
+
+    function importRowPayload(n) {
+        var out = {
+            title: n.title,
+            content: n.content,
+            category: n.category,
+            tags: n.tags,
+            is_public: n.is_public,
+            created_at: n.created_at
+        };
+        if (n.id) out.id = n.id;
+        return out;
+    }
+
+    async function insertImportBatches(rows) {
+        var inserted = 0;
+        for (var i = 0; i < rows.length; i += 200) {
+            var batch = rows.slice(i, i + 200).map(importRowPayload);
+            var { error } = await supabase.from('notes').insert(batch);
+            if (error) throw new Error(error.message);
+            inserted += batch.length;
+        }
+        return inserted;
+    }
+
+    importPickBtn.addEventListener('click', function () {
+        if (importBusy) return;
+        importFile.value = '';
+        importFile.click();
+    });
+
+    importFile.addEventListener('change', function () {
+        var f = importFile.files && importFile.files[0];
+        if (!f) return;
+        importFileName.textContent = f.name;
+        var reader = new FileReader();
+        reader.onload = function () {
+            try {
+                pendingImport = parseImportJson(String(reader.result || ''));
+                importPanel.hidden = false;
+                importSummary.textContent = '已读取 ' + pendingImport.length + ' 条备份笔记。默认按 ID 合并导入，跳过线上已有的笔记。';
+                importOverwrite.checked = false;
+                importConfirm.checked = false;
+                importConfirmRow.hidden = true;
+                importRunBtn.disabled = false;
+                importRunBtn.textContent = '开始导入';
+            } catch (err) {
+                pendingImport = [];
+                importPanel.hidden = true;
+                toast('读取备份失败：' + ((err && err.message) || '文件格式不对'), 'err');
+            }
+        };
+        reader.onerror = function () { toast('读取文件失败', 'err'); };
+        reader.readAsText(f);
+    });
+
+    importOverwrite.addEventListener('change', function () {
+        importConfirmRow.hidden = !importOverwrite.checked;
+        if (!importOverwrite.checked) importConfirm.checked = false;
+    });
+
+    importRunBtn.addEventListener('click', async function () {
+        if (importBusy || !pendingImport.length) return;
+        var overwrite = importOverwrite.checked;
+        if (overwrite && !importConfirm.checked) {
+            toast('覆盖恢复需要先勾选确认', 'err');
+            return;
+        }
+        importBusy = true;
+        importRunBtn.disabled = true;
+        importRunBtn.textContent = '导入中…';
+        try {
+            var current = await notesForExport();
+            if (!overwrite) {
+                var existing = {};
+                current.forEach(function (n) { existing[String(n.id)] = true; });
+                var fresh = pendingImport.filter(function (n) { return !n.id || !existing[n.id]; });
+                var skipped = pendingImport.length - fresh.length;
+                if (!fresh.length) {
+                    toast('没有需要导入的新笔记（ID 都已存在）', 'err');
+                    return;
+                }
+                try {
+                    var nInserted = await insertImportBatches(fresh);
+                    toast('已合并导入 ' + nInserted + ' 条' + (skipped ? '，跳过已有 ' + skipped + ' 条' : ''), 'ok');
+                } catch (err) {
+                    throw new Error('导入失败：' + ((err && err.message) || '未知错误'));
+                }
+            } else {
+                var backupRows = current.map(importRowOf);
+                var del = await supabase.from('notes').delete().not('id', 'is', null);
+                if (del.error) throw new Error('清空失败：' + del.error.message);
+                try {
+                    var allInserted = await insertImportBatches(pendingImport);
+                    toast('已覆盖恢复 ' + allInserted + ' 条笔记', 'ok');
+                } catch (err2) {
+                    // 覆盖中途失败：把清空前的数据尽量写回去
+                    var rollbackMsg = '';
+                    try {
+                        await supabase.from('notes').delete().not('id', 'is', null);
+                        if (backupRows.length) await insertImportBatches(backupRows);
+                    } catch (err3) {
+                        rollbackMsg = '；回滚也失败了：' + ((err3 && err3.message) || '未知错误');
+                    }
+                    throw new Error('覆盖导入失败：' + ((err2 && err2.message) || '未知错误') + rollbackMsg);
+                }
+            }
+            await loadAdminNotes();
+            resetImportState();
+            closeExport();
+        } catch (err) {
+            toast((err && err.message) || '导入失败', 'err');
+            importRunBtn.disabled = false;
+            importRunBtn.textContent = '开始导入';
+        } finally {
+            importBusy = false;
+        }
+    });
+
     function openExport() {
         exportCount.textContent = String(allNotes.length);
+        if (pendingImport.length) {
+            importPanel.hidden = false;
+        }
         if (!exportDialog.open) {
             if (typeof exportDialog.showModal === 'function') exportDialog.showModal();
             else exportDialog.setAttribute('open', '');

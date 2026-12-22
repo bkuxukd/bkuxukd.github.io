@@ -2033,3 +2033,160 @@
       .sp-pat b { font-size: 0.78rem; }
       .sp-pat span { font-size: 0.66rem; letter-spacing: 0.02em; }
     }
+
+    /* ===== 常用工具置顶按钮 ===== */
+    .widget-pin {
+      margin: 0 0 0 auto;
+      padding: 0.16rem 0.55rem;
+      width: auto;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--pico-muted-color);
+      font-size: 0.72rem;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: none;
+    }
+    .widget-pin:hover,
+    .widget-pin:focus {
+      border-color: var(--pico-primary);
+      color: var(--pico-primary);
+      background: transparent;
+    }
+    .widget-pin.is-on {
+      border-color: var(--pico-primary);
+      color: var(--pico-primary);
+      background: rgba(1, 170, 255, 0.09);
+    }
+    .widget-rail .rail-item.is-fav::after {
+      content: " ★";
+      color: #e0a100;
+      font-size: 0.72em;
+    }
+
+    /* ===== 调音器：预设与目标空弦音 ===== */
+    .tuner-strings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0.65rem 0 0.15rem;
+    }
+    .tuner-str {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.04rem;
+      min-width: 3.1rem;
+      padding: 0.28rem 0.5rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      line-height: 1.25;
+      color: var(--pico-muted-color);
+      background: transparent;
+    }
+    .tuner-str b {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--pico-color);
+    }
+    .tuner-str.is-near {
+      border-color: var(--pico-primary);
+      background: rgba(1, 170, 255, 0.1);
+      color: var(--pico-primary);
+    }
+    .tuner-str.is-near b { color: var(--pico-primary); }
+
+    /* ===== 和弦速查：变调夹 / 移调助手 ===== */
+    .ch-capo {
+      margin-top: 1rem;
+      padding: 0.8rem 0.9rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      background: rgba(128, 128, 128, 0.05);
+    }
+    .ch-capo-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+    }
+    .ch-capo-head strong { font-size: 0.9rem; }
+    .ch-capo-head span { font-size: 0.74rem; color: var(--pico-muted-color); }
+    .ch-capo-apply { margin-left: auto; padding: 0.2rem 0.6rem; font-size: 0.74rem; }
+    .ch-capo .w-bar { margin-bottom: 0.45rem; }
+    .ch-capo .ch-capo-prog { display: block; width: 100%; margin-bottom: 0.35rem; white-space: normal; }
+    .ch-capo .ch-capo-prog input {
+      display: block;
+      width: 100%;
+      margin: 0.2rem 0 0;
+      padding: 0.4rem 0.55rem;
+      font-size: 0.85rem;
+    }
+    .ch-capo-out {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+      font-size: 0.82rem;
+    }
+    .ch-capo-sum {
+      width: 100%;
+      margin: 0 0 0.15rem;
+      font-size: 0.76rem;
+      color: var(--pico-muted-color);
+      line-height: 1.55;
+    }
+    .ch-capo-item {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.25rem;
+      padding: 0.2rem 0.45rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 6px;
+      background: var(--pico-card-background-color);
+      line-height: 1.35;
+    }
+    .ch-capo-item .from { color: var(--pico-muted-color); }
+    .ch-capo-item .to { color: var(--pico-primary); font-weight: 600; }
+    .ch-capo-item.is-bad { border-color: #e05555; color: #e05555; }
+
+    /* ===== 六线谱：精练模式 ===== */
+    .at-pres-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin: -0.35rem 0 1rem;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      background: rgba(128, 128, 128, 0.05);
+      font-size: 0.8rem;
+    }
+    .at-pres-bar[hidden] { display: none; }
+    .at-pres-bar .at-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      margin: 0;
+    }
+    .at-pres-bar .at-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin: 0;
+    }
+    .at-pres-hint {
+      font-size: 0.72rem;
+      color: var(--pico-muted-color);
+    }
+    @media (max-width: 640px) {
+      .widget-pin { padding: 0.14rem 0.48rem; font-size: 0.68rem; }
+      .ch-capo { padding: 0.65rem 0.6rem; }
+      .at-pres-bar { gap: 0.4rem; padding: 0.45rem 0.5rem; margin-top: -0.2rem; }
+    }

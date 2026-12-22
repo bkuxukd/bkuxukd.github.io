@@ -26,11 +26,10 @@
     // 正文字号：与 Notes 页工具栏共用同一档位与同一个本地记忆键
     var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
     var FONT_KEY = 'noteFontScale';
-    // 预览宽度三档：标准 / 宽 / 全宽
+    // 预览宽度两档：标准 / 宽
     var WIDTH_MODES = [
         { key: 'normal', label: '标准' },
-        { key: 'wide', label: '宽' },
-        { key: 'full', label: '全宽' }
+        { key: 'wide', label: '宽' }
     ];
     var WIDTH_KEY = 'bxd.noteModal.width';
 
@@ -39,7 +38,13 @@
         '  <div class="heat-modal-top">',
         '    <span class="heat-modal-meta" data-el="meta"></span>',
         '    <div class="heat-modal-actions">',
-        '      <button type="button" class="note-width-btn" data-el="widthbtn" aria-label="切换预览宽度">宽度：标准</button>',
+        '      <button type="button" class="note-width-btn" data-el="widthbtn" aria-label="切换预览宽度" title="切换预览宽度">',
+        '        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',
+        '          <path d="M4 12h16"></path>',
+        '          <path d="M8 8l-4 4 4 4"></path>',
+        '          <path d="M16 8l4 4-4 4"></path>',
+        '        </svg>',
+        '      </button>',
         '      <button type="button" class="heat-modal-close" data-el="close" aria-label="关闭">×</button>',
         '    </div>',
         '  </div>',
@@ -237,9 +242,7 @@
     function readWidthIndex() {
         var saved = '';
         try { saved = localStorage.getItem(WIDTH_KEY) || ''; } catch (e) {}
-        for (var i = 0; i < WIDTH_MODES.length; i++) {
-            if (WIDTH_MODES[i].key === saved) return i;
-        }
+        if (saved === 'wide' || saved === 'full') return 1;
         return 0;
     }
 
@@ -249,9 +252,10 @@
         var mode = WIDTH_MODES[idx] || WIDTH_MODES[0];
         if (mode.key === 'normal') dom.card.removeAttribute('data-width');
         else dom.card.setAttribute('data-width', mode.key);
-        dom.widthBtn.textContent = '宽度：' + mode.label;
-        dom.widthBtn.title = '点击切换预览宽度：标准 / 宽 / 全宽';
-        dom.widthBtn.setAttribute('aria-label', '切换预览宽度，当前：' + mode.label);
+        var wide = mode.key === 'wide';
+        var tip = '预览宽度：' + mode.label + '（点击切换到' + (wide ? '标准' : '宽') + '）';
+        dom.widthBtn.title = tip;
+        dom.widthBtn.setAttribute('aria-label', tip);
     }
 
     function applyWidthIndex(idx) {

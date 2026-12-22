@@ -18,8 +18,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-14">
-    <link rel="stylesheet" href="style.css?v=20261222-14">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-15">
+    <link rel="stylesheet" href="style.css?v=20261222-15">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-14" defer></script>
+    <script src="js/theme.js?v=20261222-15" defer></script>
 </head>
 <body class="container">
 
@@ -113,22 +113,30 @@
     </footer>
 
     <!-- 公开页只读，直接用 PostgREST，不装 supabase-js（省 58KB） -->
-    <script src="assets/vendor/purify.min.js?v=20261222-14"></script>
-    <script src="js/note-modal.js?v=20261222-14"></script>
+    <script src="assets/vendor/purify.min.js?v=20261222-15"></script>
+    <script src="js/note-modal.js?v=20261222-15"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
 
     // 薄薄一层 REST：返回 { data, error }，跟原来的调用形状保持一致
-    function apiGet(query) {
-        return fetch(SUPABASE_URL + '/rest/v1/' + query, {
+    // 跨境请求偶尔会卡住不动，这里加超时；网络类失败自动重试一次
+    function apiGetOnce(query, timeoutMs) {
+        var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var timer = 0;
+        if (ctrl) timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 12000);
+        function clearTimer() { if (timer) { clearTimeout(timer); timer = 0; } }
+        var opts = {
             headers: {
                 'apikey': SUPABASE_ANON_KEY,
                 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
             }
-        }).then(function (r) {
+        };
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch(SUPABASE_URL + '/rest/v1/' + query, opts).then(function (r) {
             return r.text().then(function (txt) {
+                clearTimer();
                 var body = null;
                 try { body = txt ? JSON.parse(txt) : null; } catch (e) { body = null; }
                 if (!r.ok) {
@@ -137,9 +145,22 @@
                     return { data: null, error: err };
                 }
                 return { data: body, error: null };
-            });
+            }, function (e) { clearTimer(); throw e; });
         }, function (e) {
-            return { data: null, error: { message: (e && e.message) || '网络不通' } };
+            clearTimer();
+            var aborted = ctrl && ctrl.signal && ctrl.signal.aborted;
+            return { data: null, error: { message: aborted ? '请求超时，请检查网络后重试' : ((e && e.message) || '网络不通') } };
+        });
+    }
+
+    function apiGet(query) {
+        return apiGetOnce(query, 12000).then(function (res) {
+            if (!res.error) return res;
+            var msg = String(res.error.message || '');
+            if (!/超时|网络|aborted|timeout|failed to fetch|networkerror|load failed/i.test(msg)) return res;
+            return new Promise(function (resolve) { setTimeout(resolve, 700); }).then(function () {
+                return apiGetOnce(query, 12000);
+            });
         });
     }
 
@@ -725,16 +746,20 @@
 
         apiGet('notes?select=content&id=eq.' + encodeURIComponent(note.id) + '&limit=1').then(function (res) {
             if (openingId !== key) return;   // 已经翻到别的笔记了，晚到的响应直接丢
-            var html;
             var row = res.data && res.data[0];
             if (res.error || !row) {
-                html = '<p>正文读取失败：' + escapeHtml((res.error && res.error.message) || '未知错误') + '</p>';
-            } else {
-                html = safeContentHtml(row.content) || '<p>（这条笔记还没有正文）</p>';
-                contentCache[key] = { t: stamp, html: html };
-                saveContentCache(contentCache);
+                var html = '<p>正文读取失败：' + escapeHtml((res.error && res.error.message) || '未知错误') + '</p>' +
+                    '<p><button type="button" class="note-copy-all" id="noteContentRetry">重新读取</button></p>';
+                NoteModal.setBody(html, function () {
+                    var retry = document.getElementById('noteContentRetry');
+                    if (retry) retry.addEventListener('click', function () { openNote(note); });
+                });
+                return;
             }
-            NoteModal.setBody(html);
+            var content = safeContentHtml(row.content) || '<p>（这条笔记还没有正文）</p>';
+            contentCache[key] = { t: stamp, html: content };
+            saveContentCache(contentCache);
+            NoteModal.setBody(content);
         });
     }
 
@@ -1034,9 +1059,18 @@
 
         if (error) {
             if (!cached) {
-                noteList.innerHTML = '<article class="empty-card"><p>加载笔记失败：' + escapeHtml(error.message) + '</p></article>';
+                var errMsg = escapeHtml(error.message || '网络不通');
+                noteList.innerHTML = '<article class="empty-card"><p>加载笔记失败：' + errMsg + '</p>' +
+                    '<p><button type="button" class="note-copy-all" id="noteRetryBtn">重新加载</button></p></article>';
+                var retryBtn = document.getElementById('noteRetryBtn');
+                if (retryBtn) {
+                    retryBtn.addEventListener('click', function () {
+                        noteList.innerHTML = '<article class="empty-card"><p>正在重新加载…</p></article>';
+                        loadNotes();
+                    });
+                }
                 if (currentView === 'tags') {
-                    tagGrid.innerHTML = '<article class="empty-card"><p>加载失败：' + escapeHtml(error.message) + '</p></article>';
+                    tagGrid.innerHTML = '<article class="empty-card"><p>加载失败：' + errMsg + '</p></article>';
                 }
             }
             return;
@@ -1266,7 +1300,7 @@
         loadNotes();
     }
     </script>
-    <script src="/js/site-search.js?v=20261222-14" defer></script>
-    <script src="/js/pwa.js?v=20261222-14" defer></script>
+    <script src="/js/site-search.js?v=20261222-15" defer></script>
+    <script src="/js/pwa.js?v=20261222-15" defer></script>
 </body>
 </html>

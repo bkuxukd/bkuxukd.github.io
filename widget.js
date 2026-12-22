@@ -6955,6 +6955,429 @@ var earReady = false;
             return tabApi;
         }
 
+        // ===================================================================
+        // 十三、键盘对照：音名 / 和弦 / 音程共用一个钢琴键盘
+        // ===================================================================
+        var keyboardApi = null;
+        function ensureKeyboard() {
+            if (keyboardApi) return keyboardApi;
+            keyboardApi = (function initKeyboard() {
+                var rootSel = document.getElementById('kbRoot');
+                var accSel = document.getElementById('kbAcc');
+                var typeField = document.getElementById('kbTypeField');
+                var typeSel = document.getElementById('kbType');
+                var instSel = document.getElementById('kbInst');
+                var playBtn = document.getElementById('kbPlay');
+                var titleEl = document.getElementById('kbTitle');
+                var subEl = document.getElementById('kbSub');
+                var chipsEl = document.getElementById('kbChips');
+                var board = document.getElementById('kbBoard');
+                var tipEl = document.getElementById('kbTip');
+                var card = document.getElementById('keyboardCard');
+                var tabBtns = card ? card.querySelectorAll('.kb-tab') : [];
+                if (!rootSel || !accSel || !typeSel || !instSel || !playBtn || !titleEl || !subEl || !chipsEl || !board) {
+                    return { stop: function () {} };
+                }
+
+                var LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+                var LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+                var WHITE_SET = { 0: 1, 2: 1, 4: 1, 5: 1, 7: 1, 9: 1, 11: 1 };
+                var KB_LO = 60;
+                var KB_HI = 84;
+                var WHITE_N = 15;
+                var DEFAULT_TIP = '点琴键也可以单独试听；绿色圆点是当前对照的音。';
+
+                // 只取能在 C4–C6 两个八度内完整摆下的和弦（九和弦会跨到键盘外）
+                var CHORD_LIST = CHORD.TYPES.filter(function (t) {
+                    var mx = 0;
+                    (t.ivs || [0]).forEach(function (v) { if (v > mx) mx = v; });
+                    return mx <= 12;
+                });
+                var INTERVAL_LIST = [
+                    { id: 'P1', label: '纯一度', st: 0, deg: 1 },
+                    { id: 'm2', label: '小二度', st: 1, deg: 2 },
+                    { id: 'M2', label: '大二度', st: 2, deg: 2 },
+                    { id: 'm3', label: '小三度', st: 3, deg: 3 },
+                    { id: 'M3', label: '大三度', st: 4, deg: 3 },
+                    { id: 'P4', label: '纯四度', st: 5, deg: 4 },
+                    { id: 'A4', label: '增四度', st: 6, deg: 4 },
+                    { id: 'd5', label: '减五度', st: 6, deg: 5 },
+                    { id: 'P5', label: '纯五度', st: 7, deg: 5 },
+                    { id: 'm6', label: '小六度', st: 8, deg: 6 },
+                    { id: 'M6', label: '大六度', st: 9, deg: 6 },
+                    { id: 'm7', label: '小七度', st: 10, deg: 7 },
+                    { id: 'M7', label: '大七度', st: 11, deg: 7 },
+                    { id: 'P8', label: '纯八度', st: 12, deg: 8 }
+                ];
+                var CHORD_MAP = {};
+                CHORD_LIST.forEach(function (t) { CHORD_MAP[t.id] = t; });
+                var INTERVAL_MAP = {};
+                INTERVAL_LIST.forEach(function (iv) { INTERVAL_MAP[iv.id] = iv; });
+
+                var saved = WState.get('keyboard') || {};
+                var mode = (saved.mode === 'chord' || saved.mode === 'interval') ? saved.mode : 'note';
+                var rootLi = parseInt(saved.root, 10);
+                if (isNaN(rootLi) || rootLi < 0 || rootLi > 6) rootLi = 0;
+                var acc = parseInt(saved.acc, 10);
+                if (isNaN(acc) || acc < -1 || acc > 1) acc = 0;
+                var chordId = CHORD_MAP[saved.chord] ? saved.chord : 'maj';
+                var intervalId = INTERVAL_MAP[saved.interval] ? saved.interval : 'P1';
+                var inst = (saved.inst === 'epiano' || saved.inst === 'organ') ? saved.inst : 'piano';
+
+                function accSym(a) {
+                    if (a === 0) return '';
+                    if (a === 1) return '♯';
+                    if (a === -1) return '♭';
+                    if (a === 2) return '♯♯';
+                    if (a === -2) return '♭♭';
+                    return a > 0 ? new Array(a + 1).join('♯') : new Array(-a + 1).join('♭');
+                }
+                function accCn(a) {
+                    if (a === 1) return '升';
+                    if (a === -1) return '降';
+                    if (a === 2) return '重升';
+                    if (a === -2) return '重降';
+                    return '';
+                }
+                function fullNameFromMidi(midi) {
+                    var pc = ((midi % 12) + 12) % 12;
+                    var names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+                    return names[pc] + (Math.floor(midi / 12) - 1);
+                }
+                // 按指定字母拼写一个 MIDI 音：用来保留升降号的理论写法（C♯ 的大三度是 E♯，不是 F）
+                function spellWithLetter(li, midi) {
+                    var nat = LETTER_PC[li];
+                    var pc = ((midi % 12) + 12) % 12;
+                    var diff = pc - nat;
+                    if (diff > 6) diff -= 12;
+                    if (diff < -6) diff += 12;
+                    var letter = LETTERS[li];
+                    var sym = letter + accSym(diff);
+                    var oct = Math.round((midi - nat - diff) / 12) - 1;
+                    return {
+                        li: li,
+                        letter: letter,
+                        acc: diff,
+                        midi: midi,
+                        sym: sym,
+                        cn: accCn(diff) + letter,
+                        oct: oct,
+                        full: sym + oct
+                    };
+                }
+
+                function rootNote() {
+                    var pc = ((LETTER_PC[rootLi] + acc) % 12 + 12) % 12;
+                    var midi = 60 + LETTER_PC[rootLi] + acc;
+                    while (midi < 60) midi += 12;
+                    while (midi > 71) midi -= 12;
+                    var sp = spellWithLetter(rootLi, midi);
+                    sp.pc = pc;
+                    return sp;
+                }
+
+                function buildChordNotes(root, type) {
+                    var rootM = root.midi;
+                    var out = [];
+                    for (var i = 0; i < type.ivs.length; i++) {
+                        var deg = type.degs[i] || (i + 1);
+                        var li = (root.li + deg - 1) % 7;
+                        out.push(spellWithLetter(li, rootM + type.ivs[i]));
+                    }
+                    return out;
+                }
+
+                function buildIntervalNotes(root, iv) {
+                    var rootM = root.midi;
+                    var li2 = (root.li + iv.deg - 1) % 7;
+                    return [root, spellWithLetter(li2, rootM + iv.st)];
+                }
+
+                function buildBoard() {
+                    board.innerHTML = '';
+                    var whiteIdx = 0;
+                    for (var m = KB_LO; m <= KB_HI; m++) {
+                        var pc = m % 12;
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        var isWhite = !!WHITE_SET[pc];
+                        btn.className = 'kb-key ' + (isWhite ? 'kb-white' : 'kb-black');
+                        btn.dataset.midi = String(m);
+                        btn.setAttribute('aria-label', fullNameFromMidi(m));
+                        var dot = document.createElement('span');
+                        dot.className = 'kb-dot';
+                        btn.appendChild(dot);
+                        var lab = document.createElement('span');
+                        lab.className = 'kb-key-label';
+                        btn.appendChild(lab);
+                        if (isWhite) {
+                            whiteIdx++;
+                        } else {
+                            btn.style.left = (whiteIdx / WHITE_N * 100) + '%';
+                        }
+                        board.appendChild(btn);
+                    }
+                }
+
+                function paintKeys(notes) {
+                    var map = {};
+                    notes.forEach(function (n) { map[String(n.midi)] = n.sym; });
+                    Array.prototype.forEach.call(board.querySelectorAll('.kb-key'), function (el) {
+                        var on = !!map[el.dataset.midi];
+                        el.classList.toggle('is-on', on);
+                        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+                        var lab = el.querySelector('.kb-key-label');
+                        if (lab) lab.textContent = on ? map[el.dataset.midi] : '';
+                    });
+                }
+
+                function renderChips(label, items) {
+                    chipsEl.innerHTML = '';
+                    var lab = document.createElement('span');
+                    lab.className = 'kb-chips-label';
+                    lab.textContent = label;
+                    chipsEl.appendChild(lab);
+                    items.forEach(function (it) {
+                        var chip = document.createElement('span');
+                        chip.className = 'kb-chip';
+                        chip.textContent = it.text;
+                        if (it.title) chip.title = it.title;
+                        chipsEl.appendChild(chip);
+                    });
+                }
+
+                function fillRootOptions() {
+                    rootSel.innerHTML = '';
+                    LETTERS.forEach(function (name, i) {
+                        var o = document.createElement('option');
+                        o.value = String(i);
+                        o.textContent = name;
+                        rootSel.appendChild(o);
+                    });
+                }
+
+                function fillTypeOptions() {
+                    typeSel.innerHTML = '';
+                    if (mode === 'chord') {
+                        CHORD_LIST.forEach(function (t) {
+                            var o = document.createElement('option');
+                            o.value = t.id;
+                            o.textContent = t.label + '和弦';
+                            typeSel.appendChild(o);
+                        });
+                        typeSel.value = chordId;
+                        typeField.hidden = false;
+                    } else if (mode === 'interval') {
+                        INTERVAL_LIST.forEach(function (iv) {
+                            var o = document.createElement('option');
+                            o.value = iv.id;
+                            o.textContent = iv.label;
+                            typeSel.appendChild(o);
+                        });
+                        typeSel.value = intervalId;
+                        typeField.hidden = false;
+                    } else {
+                        typeField.hidden = true;
+                    }
+                }
+
+                function saveKbState() {
+                    WState.set('keyboard', {
+                        mode: mode,
+                        root: rootLi,
+                        acc: acc,
+                        chord: chordId,
+                        interval: intervalId,
+                        inst: inst
+                    });
+                }
+
+                // ----- 发声：三种乐器音色，全部走全局音量 -----
+                function kbTone(c, midi, t, dur, gain, kind) {
+                    var f = 440 * Math.pow(2, (midi - 69) / 12);
+                    var g = c.createGain();
+                    g.connect(masterOut(c));
+                    if (kind === 'organ') {
+                        g.gain.setValueAtTime(0, t);
+                        g.gain.linearRampToValueAtTime(gain, t + 0.02);
+                        g.gain.setValueAtTime(gain, t + Math.max(0.05, dur - 0.1));
+                        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                        var o1 = c.createOscillator();
+                        o1.type = 'sawtooth';
+                        o1.frequency.value = f;
+                        var lp = c.createBiquadFilter();
+                        lp.type = 'lowpass';
+                        lp.frequency.value = 1600;
+                        o1.connect(lp); lp.connect(g);
+                        o1.start(t); o1.stop(t + dur + 0.04);
+                        var o2 = c.createOscillator();
+                        o2.type = 'sine';
+                        o2.frequency.value = f * 2;
+                        var g2 = c.createGain();
+                        g2.gain.value = 0.28;
+                        o2.connect(g2); g2.connect(g);
+                        o2.start(t); o2.stop(t + dur + 0.04);
+                    } else if (kind === 'epiano') {
+                        g.gain.setValueAtTime(0, t);
+                        g.gain.linearRampToValueAtTime(gain, t + 0.015);
+                        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                        var e1 = c.createOscillator();
+                        e1.type = 'sine'; e1.frequency.value = f; e1.connect(g);
+                        e1.start(t); e1.stop(t + dur + 0.03);
+                        var e2 = c.createOscillator();
+                        e2.type = 'triangle'; e2.frequency.value = f * 2;
+                        var eg = c.createGain(); eg.gain.value = 0.22;
+                        e2.connect(eg); eg.connect(g);
+                        e2.start(t); e2.stop(t + dur + 0.03);
+                        var e3 = c.createOscillator();
+                        e3.type = 'sine'; e3.frequency.value = f * 3;
+                        var eg2 = c.createGain(); eg2.gain.value = 0.08;
+                        e3.connect(eg2); eg2.connect(g);
+                        e3.start(t); e3.stop(t + dur + 0.03);
+                    } else {
+                        g.gain.setValueAtTime(0, t);
+                        g.gain.linearRampToValueAtTime(gain, t + 0.008);
+                        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * 0.45), t + 0.16);
+                        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                        var p1 = c.createOscillator();
+                        p1.type = 'triangle'; p1.frequency.value = f; p1.connect(g);
+                        p1.start(t); p1.stop(t + dur + 0.03);
+                        var p2 = c.createOscillator();
+                        p2.type = 'sine'; p2.frequency.value = f * 2;
+                        var pg = c.createGain(); pg.gain.value = 0.22;
+                        p2.connect(pg); pg.connect(g);
+                        p2.start(t); p2.stop(t + dur + 0.03);
+                        var p3 = c.createOscillator();
+                        p3.type = 'sine'; p3.frequency.value = f * 3;
+                        var pg2 = c.createGain(); pg2.gain.value = 0.06;
+                        p3.connect(pg2); pg2.connect(g);
+                        p3.start(t); p3.stop(t + dur + 0.03);
+                    }
+                }
+
+                function kbPlaySequence(midis, step, dur, gain) {
+                    if (!midis.length) return;
+                    var c = audioCtx();
+                    var t0 = c.currentTime + 0.04;
+                    for (var i = 0; i < midis.length; i++) {
+                        kbTone(c, midis[i], t0 + i * step, dur, gain, inst);
+                    }
+                }
+
+                var currentPlay = null;
+
+                function render() {
+                    var root = rootNote();
+                    var notes = [];
+                    var chipItems = [];
+                    var chipLabel = '音名：';
+                    if (mode === 'note') {
+                        var occ = [];
+                        for (var m = KB_LO; m <= KB_HI; m++) {
+                            if (m % 12 === root.pc) occ.push(spellWithLetter(rootLi, m));
+                        }
+                        notes = occ;
+                        chipItems = occ.map(function (n) { return { text: n.full, title: n.full }; });
+                        chipLabel = '出现位置：';
+                        titleEl.textContent = root.cn;
+                        subEl.textContent = root.sym + ' · ' + occ.map(function (n) { return n.full; }).join('、');
+                        currentPlay = { midis: occ.map(function (n) { return n.midi; }), step: 0.22, dur: 0.95, gain: 0.15 };
+                    } else if (mode === 'chord') {
+                        var type = CHORD_MAP[chordId] || CHORD_LIST[0];
+                        notes = buildChordNotes(root, type);
+                        chipItems = notes.map(function (n) { return { text: n.sym, title: n.full }; });
+                        chipLabel = '和弦的音：';
+                        titleEl.textContent = root.sym + ' ' + type.label + '和弦';
+                        subEl.textContent = '按法：' + notes.map(function (n) { return n.full; }).join(' · ');
+                        currentPlay = { midis: notes.map(function (n) { return n.midi; }), step: 0.03, dur: 1.5, gain: 0.085 };
+                    } else {
+                        var iv = INTERVAL_MAP[intervalId] || INTERVAL_LIST[0];
+                        notes = buildIntervalNotes(root, iv);
+                        chipItems = notes.map(function (n) { return { text: n.sym, title: n.full }; });
+                        chipLabel = '音程的音：';
+                        titleEl.textContent = root.sym + iv.label;
+                        subEl.textContent = '从 ' + notes[0].full + ' 到 ' + notes[1].full + ' · 相距 ' + iv.st + ' 个半音';
+                        currentPlay = { midis: [notes[0].midi, notes[1].midi], step: 0.48, dur: 0.95, gain: 0.16 };
+                    }
+                    paintKeys(notes);
+                    renderChips(chipLabel, chipItems);
+                    playBtn.textContent = mode === 'chord' ? '播放和弦' : (mode === 'interval' ? '播放音程' : '播放这些音');
+                    if (tipEl) tipEl.textContent = DEFAULT_TIP;
+                }
+
+                tabBtns.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var m = btn.dataset.mode;
+                        if (m !== 'note' && m !== 'chord' && m !== 'interval') return;
+                        if (m === mode) return;
+                        mode = m;
+                        Array.prototype.forEach.call(tabBtns, function (b) {
+                            var on = b.dataset.mode === mode;
+                            b.classList.toggle('is-active', on);
+                            b.setAttribute('aria-selected', on ? 'true' : 'false');
+                        });
+                        fillTypeOptions();
+                        saveKbState();
+                        render();
+                    });
+                });
+
+                rootSel.addEventListener('change', function () {
+                    rootLi = parseInt(rootSel.value, 10) || 0;
+                    saveKbState();
+                    render();
+                });
+                accSel.addEventListener('change', function () {
+                    acc = parseInt(accSel.value, 10) || 0;
+                    saveKbState();
+                    render();
+                });
+                typeSel.addEventListener('change', function () {
+                    if (mode === 'chord') chordId = typeSel.value;
+                    else if (mode === 'interval') intervalId = typeSel.value;
+                    saveKbState();
+                    render();
+                });
+                instSel.addEventListener('change', function () {
+                    inst = instSel.value;
+                    saveKbState();
+                });
+                playBtn.addEventListener('click', function () {
+                    if (!currentPlay) return;
+                    kbPlaySequence(currentPlay.midis, currentPlay.step, currentPlay.dur, currentPlay.gain);
+                    playBtn.blur();
+                });
+
+                board.addEventListener('click', function (e) {
+                    var el = e.target;
+                    while (el && el !== board && !(el.classList && el.classList.contains('kb-key'))) el = el.parentNode;
+                    if (!el || el === board) return;
+                    var midi = parseInt(el.dataset.midi, 10);
+                    if (isNaN(midi)) return;
+                    kbPlaySequence([midi], 0, 0.75, 0.16);
+                    el.classList.add('is-hit');
+                    setTimeout(function () { el.classList.remove('is-hit'); }, 260);
+                    if (tipEl) tipEl.textContent = '已试听 ' + fullNameFromMidi(midi);
+                });
+
+                fillRootOptions();
+                rootSel.value = String(rootLi);
+                accSel.value = String(acc);
+                instSel.value = inst;
+                Array.prototype.forEach.call(tabBtns, function (b) {
+                    var on = b.dataset.mode === mode;
+                    b.classList.toggle('is-active', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                fillTypeOptions();
+                buildBoard();
+                render();
+
+                return { stop: function () {} };
+            })();
+            return keyboardApi;
+        }
+
         // 把各工具卡底部的长说明收进「说明」折叠条
         (function initHintCollapse() {
             var hints = document.querySelectorAll('.widget-card > .widget-hint');
@@ -6986,6 +7409,7 @@ var earReady = false;
             interval: 'intervalCard',
             circle: 'circleCard',
             chord: 'chordCard',
+            keyboard: 'keyboardCard',
             scale: 'scaleCard',
             prog: 'progCard',
             tab: 'tabCard',
@@ -7003,6 +7427,7 @@ var earReady = false;
             interval: 'theory',
             circle: 'theory',
             chord: 'theory',
+            keyboard: 'theory',
             scale: 'theory',
             prog: 'theory',
             tab: 'utility',
@@ -7018,6 +7443,7 @@ var earReady = false;
             tuner: ensureTuner,
             circle: ensureCircle,
             chord: ensureChords,
+            keyboard: ensureKeyboard,
             prog: ensureProg,
             fret: ensureFret,
             ear: ensureEar,

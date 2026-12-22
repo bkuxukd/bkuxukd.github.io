@@ -17,7 +17,7 @@
     <link rel="manifest" href="site.webmanifest">
     <link rel="stylesheet" href="pico.min.css">
     <link rel="stylesheet" href="style.css?v=20261222-1">
-    <link rel="stylesheet" href="widget.css?v=20261222-2">
+    <link rel="stylesheet" href="widget.css?v=20261222-3">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -94,6 +94,7 @@
                             <button type="button" class="rail-item" data-panel="interval" aria-pressed="false">音程计算器</button>
                             <button type="button" class="rail-item" data-panel="circle" aria-pressed="false">五度圈</button>
                             <button type="button" class="rail-item" data-panel="chord" aria-pressed="false">和弦速查</button>
+                            <button type="button" class="rail-item" data-panel="keyboard" aria-pressed="false">键盘对照</button>
                             <button type="button" class="rail-item" data-panel="scale" aria-pressed="false">音阶指板</button>
                             <button type="button" class="rail-item" data-panel="prog" aria-pressed="false">和弦进行</button>
                         </div>
@@ -488,6 +489,60 @@
             </p>
         </section>
 
+<!-- ===== 键盘对照 ===== -->
+        <section class="widget-card" id="keyboardCard" hidden>
+            <div class="widget-head">
+                <h3>键盘对照</h3>
+                <p>音名、和弦、音程三种看法 · 在琴键上直接看位置并试听</p>
+            </div>
+
+            <div class="kb-tabs" role="tablist" aria-label="键盘对照模式">
+                <button type="button" class="kb-tab is-active" data-mode="note" role="tab" aria-selected="true">音名对照</button>
+                <button type="button" class="kb-tab" data-mode="chord" role="tab" aria-selected="false">和弦查找</button>
+                <button type="button" class="kb-tab" data-mode="interval" role="tab" aria-selected="false">音程查找</button>
+            </div>
+
+            <div class="kb-result">
+                <div class="kb-title" id="kbTitle" aria-live="polite">C</div>
+                <div class="kb-sub" id="kbSub"></div>
+            </div>
+
+            <div class="w-bar kb-bar">
+                <label class="w-field">根音
+                    <select id="kbRoot" aria-label="根音字母"></select>
+                </label>
+                <label class="w-field">升降
+                    <select id="kbAcc" aria-label="升降记号">
+                        <option value="-1">♭ 降</option>
+                        <option value="0" selected>♮ 还原</option>
+                        <option value="1">♯ 升</option>
+                    </select>
+                </label>
+                <label class="w-field" id="kbTypeField" hidden>类型
+                    <select id="kbType" aria-label="和弦或音程类型"></select>
+                </label>
+                <label class="w-field">乐器
+                    <select id="kbInst" aria-label="播放乐器">
+                        <option value="piano" selected>钢琴</option>
+                        <option value="epiano">电钢</option>
+                        <option value="organ">风琴</option>
+                    </select>
+                </label>
+                <button type="button" id="kbPlay" class="w-btn">播放这些音</button>
+            </div>
+
+            <div class="kb-chips" id="kbChips" aria-live="polite"></div>
+
+            <div class="kb-scroll">
+                <div class="kb-board" id="kbBoard" role="region" aria-label="钢琴键盘，范围 C4 到 C6"></div>
+            </div>
+            <p class="kb-tip" id="kbTip">点琴键也可以单独试听；绿色圆点是当前对照的音。</p>
+
+            <p class="widget-hint">
+                三种看法：音名对照把一个音在琴键上出现的所有位置都点亮（含升 / 降号）；和弦查找按根音和和弦类型点亮构成音，并列出每个音名；音程查找从根音向上算到指定音程，给出两个音的位置。键盘范围 C4–C6，黑键上的音会按你选的升降号拼写（例如 D♯ / E♭ 是同一个键，但音名不同）。「乐器」可切换钢琴、电钢、风琴；绿色圆点是当前对照音，点任意琴键可单独试听。各行设置会自动记在本机。
+            </p>
+        </section>
+
 <!-- ===== 音阶指板 ===== -->
         <section class="widget-card" id="scaleCard" hidden>
             <div class="widget-head">
@@ -879,6 +934,7 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="widget.js?v=20261222-2"></script>
+    <script src="widget.js?v=20261222-3"></script>
 </body>
 </html>
+

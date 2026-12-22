@@ -7068,6 +7068,844 @@ var earReady = false;
             return keyboardApi;
         }
 
+        // ===================================================================
+        // CAGED 把位
+        // ===================================================================
+        var cagedApi = null;
+        function ensureCaged() {
+            if (cagedApi) return cagedApi;
+            cagedApi = (function initCaged() {
+                var OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+                var FLAT_ROOTS = { 1: true, 3: true, 5: true, 6: true, 8: true, 10: true };
+                var TYPES = {
+                    major: { label: '大调音阶', ivs: [0, 2, 4, 5, 7, 9, 11], degs: ['1', '2', '3', '4', '5', '6', '7'], chord: [0, 4, 7] },
+                    minor: { label: '自然小调', ivs: [0, 2, 3, 5, 7, 8, 10], degs: ['1', '2', '♭3', '4', '5', '♭6', '♭7'], chord: [0, 3, 7] },
+                    majorPenta: { label: '大调五声', ivs: [0, 2, 4, 7, 9], degs: ['1', '2', '3', '5', '6'], chord: [0, 4, 7] },
+                    minorPenta: { label: '小调五声', ivs: [0, 3, 5, 7, 10], degs: ['1', '♭3', '4', '5', '♭7'], chord: [0, 3, 7] }
+                };
+                // s = 0 是一弦（高音 E），s = 5 是六弦（低音 E）；offs 表示相对锚弦根音品位的偏移
+                var SHAPES = [
+                    { id: 'C', label: 'C 型', anchor: 4, lo: -3, hi: 0 },
+                    { id: 'A', label: 'A 型', anchor: 4, lo: 0, hi: 2 },
+                    { id: 'G', label: 'G 型', anchor: 5, lo: -3, hi: 0 },
+                    { id: 'E', label: 'E 型', anchor: 5, lo: 0, hi: 2 },
+                    { id: 'D', label: 'D 型', anchor: 3, lo: 0, hi: 3 }
+                ];
+
+                var rootSel = document.getElementById('cgRoot');
+                var typeSel = document.getElementById('cgType');
+                var labelSel = document.getElementById('cgLabel');
+                var shapesBox = document.getElementById('cgShapes');
+                var bpmIn = document.getElementById('cgBpm');
+                var playBtn = document.getElementById('cgPlay');
+                var loopChk = document.getElementById('cgLoop');
+                var readoutEl = document.getElementById('cgReadout');
+                var nowEl = document.getElementById('cgNow');
+                var svg = document.getElementById('cgSvg');
+                if (!rootSel || !typeSel || !labelSel || !shapesBox || !bpmIn || !playBtn || !loopChk || !readoutEl || !nowEl || !svg) {
+                    return { stop: function () {} };
+                }
+
+                var saved = WState.get('caged') || {};
+                var rootPc = parseInt(saved.root, 10);
+                if (isNaN(rootPc) || rootPc < 0 || rootPc > 11) rootPc = 0;
+                var typeId = TYPES[saved.type] ? saved.type : 'major';
+                var shapeId = 'C';
+                if (!SHAPES.some(function (s) { return s.id === saved.shape; })) shapeId = 'C';
+                else shapeId = saved.shape;
+                var labelVal = saved.label === 'note' ? 'note' : 'deg';
+                var loopVal = saved.loop !== false;
+
+                var dotEls = [];
+                var labEls = [];
+                var seq = [];
+                var playing = false;
+                var timer = null;
+                var rafId = 0;
+                var audioAt = 0;
+                var nextStep = 0;
+                var pending = [];
+
+                function currentShape() {
+                    for (var i = 0; i < SHAPES.length; i++) if (SHAPES[i].id === shapeId) return SHAPES[i];
+                    return SHAPES[0];
+                }
+                function currentType() { return TYPES[typeId] || TYPES.major; }
+                function noteNamePc(pc) {
+                    return FLAT_ROOTS[rootPc] ? CHORD.FLAT_NAMES[pc] : CHORD.ROOT_NAMES[pc];
+                }
+                function shapeWindow(shape, rp) {
+                    var r = (rp - CHORD.STR_PC[shape.anchor] + 12) % 12;
+                    var lo = r + shape.lo;
+                    var hi = r + shape.hi;
+                    while (lo < 0) { r += 12; lo += 12; hi += 12; }
+                    return { anchor: r, lo: lo, hi: hi };
+                }
+                function levelInfo(pc) {
+                    var type = currentType();
+                    var iv = (pc - rootPc + 12) % 12;
+                    var idx = type.ivs.indexOf(iv);
+                    if (idx < 0) return { inScale: false, deg: '', root: false, chord: false };
+                    return {
+                        inScale: true,
+                        deg: type.degs[idx],
+                        root: iv === 0,
+                        chord: type.chord.indexOf(iv) >= 0
+                    };
+                }
+                function bpm() {
+                    var v = parseInt(bpmIn.value, 10);
+                    if (isNaN(v)) v = 70;
+                    return Math.max(30, Math.min(200, v));
+                }
+                function saveCaged() {
+                    WState.set('caged', {
+                        root: rootPc,
+                        type: typeId,
+                        shape: shapeId,
+                        label: labelSel.value,
+                        bpm: bpm(),
+                        loop: loopChk.checked
+                    });
+                }
+
+                function buildShapeButtons() {
+                    shapesBox.innerHTML = '';
+                    SHAPES.forEach(function (sh) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'caged-shape';
+                        b.dataset.shape = sh.id;
+                        b.setAttribute('role', 'tab');
+                        b.addEventListener('click', function () {
+                            if (shapeId === sh.id) return;
+                            shapeId = sh.id;
+                            rebuild(true);
+                        });
+                        shapesBox.appendChild(b);
+                    });
+                }
+                function syncShapeButtons() {
+                    Array.prototype.forEach.call(shapesBox.querySelectorAll('.caged-shape'), function (b) {
+                        var sh = SHAPES.filter(function (x) { return x.id === b.dataset.shape; })[0];
+                        var w = shapeWindow(sh, rootPc);
+                        var on = sh.id === shapeId;
+                        b.innerHTML = '<b>' + sh.label + '</b><span>' + w.lo + '–' + w.hi + ' 品</span>';
+                        b.classList.toggle('is-active', on);
+                        b.setAttribute('aria-selected', on ? 'true' : 'false');
+                    });
+                }
+
+                function buildBoard() {
+                    var sh = currentShape();
+                    var w = shapeWindow(sh, rootPc);
+                    var lo = w.lo, hi = w.hi;
+                    var hasOpen = lo === 0;
+                    var SX = 13;
+                    var OPEN_X = 25;
+                    var X0 = 45;
+                    var firstFret = hasOpen ? 1 : lo;
+                    var nfret = hi - firstFret + 1;
+                    var DX = nfret <= 3 ? 46 : 40;
+                    var Y0 = 26;
+                    var DY = 28;
+                    var rightEdge = X0 + nfret * DX;
+                    var bottom = Y0 + 5 * DY;
+                    var parts = [];
+                    var i, s, f;
+                    for (i = 0; i <= nfret; i++) {
+                        var x = X0 + i * DX;
+                        parts.push('<line class="' + (i === 0 && hasOpen ? 'fb-nut' : 'fb-line') +
+                            '" x1="' + x + '" y1="' + Y0 + '" x2="' + x + '" y2="' + bottom + '" />');
+                    }
+                    for (s = 0; s < 6; s++) {
+                        var cy = Y0 + s * DY;
+                        parts.push('<line class="fb-line" x1="' + ((hasOpen ? OPEN_X : X0) - 11) + '" y1="' + cy +
+                            '" x2="' + rightEdge + '" y2="' + cy + '" />');
+                        parts.push('<text class="fb-str" x="' + (SX / 2 + 1) + '" y="' + cy + '">' + (s + 1) + '</text>');
+                    }
+                    if (hasOpen) {
+                        parts.push('<text class="fb-num" x="' + OPEN_X + '" y="' + (bottom + 14) + '">0</text>');
+                    }
+                    for (f = firstFret; f <= hi; f++) {
+                        var fx = X0 + (f - firstFret + 0.5) * DX;
+                        parts.push('<text class="fb-num" x="' + fx + '" y="' + (bottom + 14) + '">' + f + '</text>');
+                    }
+                    var boxLeft = hasOpen ? OPEN_X - 12 : X0 - 5;
+                    parts.push('<rect class="caged-box" x="' + boxLeft + '" y="' + (Y0 - 13) +
+                        '" width="' + (rightEdge - boxLeft + 5) + '" height="' + (5 * DY + 20) + '"></rect>');
+                    dotEls = [];
+                    labEls = [];
+                    function addDot(s, f, cx, cy2) {
+                        var key = s + '-' + f;
+                        var midi = OPEN_MIDI[s] + f;
+                        var pc = midi % 12;
+                        var info = levelInfo(pc);
+                        var rad = info.root ? 10 : (info.chord ? 8.6 : (info.inScale ? 7.2 : 5.2));
+                        parts.push('<circle class="sc-dot caged-dot" data-s="' + s + '" data-f="' + f +
+                            '" data-midi="' + midi + '" data-k="' + key + '" tabindex="0" role="button"' +
+                            ' cx="' + cx + '" cy="' + cy2 + '" r="' + rad + '" />');
+                        parts.push('<text class="sc-lab caged-lab" data-lab="' + key + '" x="' + cx +
+                            '" y="' + cy2 + '"></text>');
+                    }
+                    for (s = 0; s < 6; s++) {
+                        var rowY = Y0 + s * DY;
+                        if (hasOpen) addDot(s, 0, OPEN_X, rowY);
+                        for (f = firstFret; f <= hi; f++) {
+                            addDot(s, f, X0 + (f - firstFret + 0.5) * DX, rowY);
+                        }
+                    }
+                    svg.innerHTML = parts.join('');
+                    svg.setAttribute('viewBox', '0 0 ' + (rightEdge + 20) + ' ' + (bottom + 24));
+                    dotEls = Array.prototype.slice.call(svg.querySelectorAll('.caged-dot'));
+                    labEls = Array.prototype.slice.call(svg.querySelectorAll('.caged-lab'));
+                    paintBoard();
+                }
+
+                function paintBoard() {
+                    var useNote = labelSel.value === 'note';
+                    dotEls.forEach(function (d, i) {
+                        var s = parseInt(d.getAttribute('data-s'), 10);
+                        var f = parseInt(d.getAttribute('data-f'), 10);
+                        var midi = OPEN_MIDI[s] + f;
+                        var pc = midi % 12;
+                        var info = levelInfo(pc);
+                        d.classList.toggle('is-in', info.inScale);
+                        d.classList.toggle('is-chord', info.inScale && info.chord && !info.root);
+                        d.classList.toggle('is-root', info.inScale && info.root);
+                        d.classList.toggle('is-out', !info.inScale);
+                        d.setAttribute('r', String(info.root ? 10 : (info.chord ? 8.6 : (info.inScale ? 7.2 : 5.2))));
+                        labEls[i].textContent = info.inScale ? (useNote ? noteNamePc(pc) : info.deg) : '';
+                        var where = (s + 1) + ' 弦 ' + (f === 0 ? '空弦' : f + ' 品');
+                        d.setAttribute('aria-label', where + '，' + noteNamePc(pc) +
+                            (info.inScale ? '，' + info.deg + ' 级' : '，不在当前音阶'));
+                    });
+                }
+
+                function renderReadout() {
+                    var sh = currentShape();
+                    var w = shapeWindow(sh, rootPc);
+                    var type = currentType();
+                    var chordNames = type.chord.map(function (iv) { return noteNamePc((rootPc + iv) % 12); }).join(' ');
+                    readoutEl.innerHTML = '<b>' + noteNamePc(rootPc) + ' ' + type.label + ' · ' + sh.label + '</b>' +
+                        '<span>把位框：' + w.lo + '–' + w.hi + ' 品</span>' +
+                        '<span>根音：' + noteNamePc(rootPc) + '</span>' +
+                        '<span>和弦音：' + chordNames + '</span>';
+                }
+
+                function buildSeq() {
+                    var w = shapeWindow(currentShape(), rootPc);
+                    var byMidi = {};
+                    for (var s = 0; s < 6; s++) {
+                        for (var f = w.lo; f <= w.hi; f++) {
+                            var midi = OPEN_MIDI[s] + f;
+                            if (!levelInfo(midi % 12).inScale) continue;
+                            if (!byMidi[midi]) byMidi[midi] = [];
+                            byMidi[midi].push({ s: s, f: f });
+                        }
+                    }
+                    return Object.keys(byMidi).map(Number).sort(function (a, b) { return a - b; }).map(function (m) {
+                        return { midi: m, pc: m % 12, deg: levelInfo(m % 12).deg, pos: byMidi[m] };
+                    });
+                }
+
+                function clearNow() {
+                    dotEls.forEach(function (d) { d.classList.remove('is-now'); });
+                }
+
+                function scheduler() {
+                    if (!playing) return;
+                    var c = audioCtx();
+                    var horizon = c.currentTime + 0.12;
+                    while (audioAt < horizon) {
+                        if (!loopChk.checked && nextStep >= seq.length) return;
+                        var item = seq[nextStep % seq.length];
+                        pluck(c, item.midi, audioAt, 0.13);
+                        pending.push({ t: audioAt, n: nextStep, item: item });
+                        audioAt += 60 / bpm();
+                        nextStep++;
+                    }
+                }
+                function uiLoop() {
+                    if (!playing) return;
+                    var now = audioCtx().currentTime;
+                    while (pending.length && pending[0].t <= now) {
+                        var ev = pending.shift();
+                        clearNow();
+                        dotEls.forEach(function (d) {
+                            if (parseInt(d.getAttribute('data-midi'), 10) === ev.item.midi) d.classList.add('is-now');
+                        });
+                        var oct = Math.floor(ev.item.midi / 12) - 1;
+                        var pos = ev.item.pos.map(function (p) {
+                            return (p.s + 1) + ' 弦 ' + (p.f === 0 ? '空弦' : p.f + ' 品');
+                        }).join(' / ');
+                        nowEl.textContent = '第 ' + ((ev.n % seq.length) + 1) + '/' + seq.length + ' 音 · ' +
+                            noteNamePc(ev.item.pc) + oct + ' · ' + ev.item.deg + ' 级 · ' + pos;
+                    }
+                    if (!loopChk.checked && nextStep >= seq.length && !pending.length) {
+                        stop(true);
+                        nowEl.textContent = '完成一遍 · 共 ' + seq.length + ' 个音';
+                        return;
+                    }
+                    rafId = requestAnimationFrame(uiLoop);
+                }
+                function start() {
+                    if (!seq.length) seq = buildSeq();
+                    if (!seq.length) return;
+                    wakeOn('caged');
+                    practiceTouch('caged');
+                    playing = true;
+                    playBtn.textContent = '■ 停止';
+                    playBtn.classList.add('is-playing');
+                    audioAt = audioCtx().currentTime + 0.08;
+                    nextStep = 0;
+                    pending = [];
+                    timer = setInterval(scheduler, 25);
+                    scheduler();
+                    rafId = requestAnimationFrame(uiLoop);
+                }
+                function stop(silent) {
+                    wakeOff('caged');
+                    playing = false;
+                    if (timer) { clearInterval(timer); timer = null; }
+                    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                    pending = [];
+                    clearNow();
+                    playBtn.textContent = '▶ 跟弹本把位';
+                    playBtn.classList.remove('is-playing');
+                    if (!silent && seq.length) nowEl.textContent = '已停止 · 本把位共 ' + seq.length + ' 个音';
+                }
+                function rebuild(save) {
+                    if (playing) stop(true);
+                    buildBoard();
+                    syncShapeButtons();
+                    renderReadout();
+                    seq = buildSeq();
+                    if (save) saveCaged();
+                    var w = shapeWindow(currentShape(), rootPc);
+                    nowEl.textContent = '把位框 ' + w.lo + '–' + w.hi + ' 品 · 共 ' + seq.length +
+                        ' 个音 · 点位置试听或按「跟弹本把位」';
+                }
+                function dotTap(s, f) {
+                    var midi = OPEN_MIDI[s] + f;
+                    var pc = midi % 12;
+                    var info = levelInfo(pc);
+                    var c = audioCtx();
+                    pluck(c, midi, c.currentTime + 0.02, 0.16);
+                    var oct = Math.floor(midi / 12) - 1;
+                    nowEl.textContent = (s + 1) + ' 弦 · ' + (f === 0 ? '空弦' : f + ' 品') + ' · ' +
+                        noteNamePc(pc) + oct +
+                        (info.inScale ? ' · ' + info.deg + ' 级' + (info.root ? '（根音）' : (info.chord ? '（和弦音）' : '')) : ' · 不在当前音阶');
+                }
+
+                svg.addEventListener('click', function (e) {
+                    if (playing) return;
+                    var t = e.target;
+                    if (!t || !t.classList || !t.classList.contains('caged-dot')) return;
+                    dotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10));
+                });
+                svg.addEventListener('keydown', function (e) {
+                    if (playing) return;
+                    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+                    var t = e.target;
+                    if (!t || !t.classList || !t.classList.contains('caged-dot')) return;
+                    e.preventDefault();
+                    dotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10));
+                });
+
+                rootSel.value = String(rootPc);
+                typeSel.value = typeId;
+                labelSel.value = labelVal;
+                var savedBpm = parseInt(saved.bpm, 10);
+                if (!isNaN(savedBpm)) bpmIn.value = String(Math.max(30, Math.min(200, savedBpm)));
+                bpmIn.value = String(bpm());
+                loopChk.checked = loopVal;
+
+                rootSel.addEventListener('change', function () {
+                    rootSel.blur();
+                    rootPc = parseInt(rootSel.value, 10) || 0;
+                    rebuild(true);
+                });
+                typeSel.addEventListener('change', function () {
+                    typeSel.blur();
+                    typeId = TYPES[typeSel.value] ? typeSel.value : 'major';
+                    rebuild(true);
+                });
+                labelSel.addEventListener('change', function () {
+                    labelSel.blur();
+                    paintBoard();
+                    saveCaged();
+                });
+                bpmIn.addEventListener('input', function () {
+                    if (bpmIn.value === '') return;
+                    saveCaged();
+                });
+                bpmIn.addEventListener('change', function () {
+                    bpmIn.value = String(bpm());
+                    saveCaged();
+                });
+                bindTapBpm(document.getElementById('cgTap'), bpmIn, 30, 200, function () {
+                    saveCaged();
+                });
+                loopChk.addEventListener('change', saveCaged);
+                playBtn.addEventListener('click', function () {
+                    if (playing) stop(false); else start();
+                    playBtn.blur();
+                });
+
+                buildShapeButtons();
+                syncShapeButtons();
+                renderReadout();
+                buildBoard();
+                seq = buildSeq();
+                var w0 = shapeWindow(currentShape(), rootPc);
+                nowEl.textContent = '把位框 ' + w0.lo + '–' + w0.hi + ' 品 · 共 ' + seq.length +
+                    ' 个音 · 点位置试听或按「跟弹本把位」';
+
+                return {
+                    stop: function () { stop(true); }
+                };
+            })();
+            return cagedApi;
+        }
+
+        // ===================================================================
+        // 录音回放
+        // ===================================================================
+        var recApi = null;
+        function ensureRec() {
+            if (recApi) return recApi;
+            recApi = (function initRec() {
+                var toggleBtn = document.getElementById('recToggle');
+                var timeEl = document.getElementById('recTime');
+                var maxSel = document.getElementById('recMax');
+                var statusEl = document.getElementById('recStatus');
+                var slotAEl = document.getElementById('recSlotA');
+                var slotBEl = document.getElementById('recSlotB');
+                var playABtn = document.getElementById('recPlayA');
+                var playBBtn = document.getElementById('recPlayB');
+                var playABBtn = document.getElementById('recPlayAB');
+                var stopBtn = document.getElementById('recStop');
+                var loopChk = document.getElementById('recLoop');
+                var listEl = document.getElementById('recList');
+                var emptyEl = document.getElementById('recEmpty');
+                var clearAllBtn = document.getElementById('recClearAll');
+                if (!toggleBtn || !timeEl || !maxSel || !statusEl || !slotAEl || !slotBEl || !playABtn || !playBBtn || !playABBtn || !stopBtn || !loopChk || !listEl || !emptyEl) {
+                    return { stop: function () {} };
+                }
+
+                var MAX_TAKES = 8;
+                var supported = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+                var takes = [];
+                var seqNo = 0;
+                var slotA = null;
+                var slotB = null;
+                var recorder = null;
+                var stream = null;
+                var chunks = [];
+                var isRecording = false;
+                var finishing = false;
+                var recStart = 0;
+                var recTimer = null;
+                var recAutoTimer = null;
+                var audio = null;
+                var playQueue = [];
+                var playLabels = [];
+                var playIdx = 0;
+                var playMode = '';
+                var playingId = null;
+                var switching = false;
+
+                function fmtTime(sec) {
+                    sec = Math.max(0, Math.round(sec));
+                    var m = Math.floor(sec / 60);
+                    var s = sec % 60;
+                    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+                }
+                function fmtClock(d) {
+                    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+                    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+                }
+                function maxSeconds() {
+                    var v = parseInt(maxSel.value, 10);
+                    return isNaN(v) ? 30 : v;
+                }
+                function getTake(id) {
+                    for (var i = 0; i < takes.length; i++) if (takes[i].id === id) return takes[i];
+                    return null;
+                }
+                function setStatus(msg) {
+                    statusEl.textContent = msg;
+                }
+                function pickMime() {
+                    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+                    var list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+                    for (var i = 0; i < list.length; i++) {
+                        try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+                    }
+                    return '';
+                }
+                function ensureAudio() {
+                    if (audio) return audio;
+                    audio = new Audio();
+                    audio.preload = 'auto';
+                    audio.volume = Math.max(0, Math.min(1, masterLevel()));
+                    audio.addEventListener('ended', onAudioEnded);
+                    onMasterChange(function (level) {
+                        if (audio) audio.volume = Math.max(0, Math.min(1, level));
+                    });
+                    return audio;
+                }
+                function updateRecTime() {
+                    if (!isRecording) return;
+                    var elapsed = (Date.now() - recStart) / 1000;
+                    timeEl.textContent = fmtTime(elapsed);
+                    if (elapsed >= maxSeconds()) stopRecording();
+                }
+                function updateButtons() {
+                    playABtn.disabled = !getTake(slotA) || isRecording;
+                    playBBtn.disabled = !getTake(slotB) || isRecording;
+                    playABBtn.disabled = !getTake(slotA) || !getTake(slotB) || isRecording;
+                    stopBtn.disabled = !playingId;
+                    if (clearAllBtn) clearAllBtn.disabled = isRecording || !takes.length;
+                    if (playingId === slotA && slotA) {
+                        playABtn.classList.add('is-playing');
+                    } else playABtn.classList.remove('is-playing');
+                    if (playingId === slotB && slotB) {
+                        playBBtn.classList.add('is-playing');
+                    } else playBBtn.classList.remove('is-playing');
+                    playABBtn.classList.toggle('is-playing', playMode === 'ab' && !!playingId);
+                }
+                function renderSlots() {
+                    var ta = getTake(slotA);
+                    var tb = getTake(slotB);
+                    slotAEl.classList.toggle('is-set', !!ta);
+                    slotBEl.classList.toggle('is-set', !!tb);
+                    slotAEl.innerHTML = '<b>A</b><span>' + (ta ? '第 ' + ta.n + ' 条 · ' + fmtTime(ta.dur) : '未选择') + '</span>';
+                    slotBEl.innerHTML = '<b>B</b><span>' + (tb ? '第 ' + tb.n + ' 条 · ' + fmtTime(tb.dur) : '未选择') + '</span>';
+                }
+                function renderList() {
+                    if (!takes.length) {
+                        listEl.innerHTML = '';
+                        emptyEl.hidden = false;
+                        updateButtons();
+                        return;
+                    }
+                    emptyEl.hidden = true;
+                    listEl.innerHTML = takes.map(function (t) {
+                        var isA = t.id === slotA;
+                        var isB = t.id === slotB;
+                        var on = t.id === playingId;
+                        return '<li class="rec-item' + (isA ? ' is-a' : '') + (isB ? ' is-b' : '') + (on ? ' is-playing' : '') + '" data-id="' + t.id + '">' +
+                            '<div class="rec-item-main"><b>第 ' + t.n + ' 条</b>' +
+                            '<span class="rec-item-meta">' + fmtTime(t.dur) + ' · ' + fmtClock(t.time) + '</span>' +
+                            (isA ? '<span class="rec-badge">A</span>' : '') + (isB ? '<span class="rec-badge">B</span>' : '') +
+                            '</div>' +
+                            '<div class="rec-item-actions">' +
+                            '<button type="button" class="w-btn rec-act" data-act="play">' + (on ? '■ 停止' : '▶ 播放') + '</button>' +
+                            '<button type="button" class="w-btn rec-act" data-act="a">设为 A</button>' +
+                            '<button type="button" class="w-btn rec-act" data-act="b">设为 B</button>' +
+                            '<button type="button" class="w-clear rec-act" data-act="del">删除</button>' +
+                            '</div></li>';
+                    }).join('');
+                    updateButtons();
+                }
+                function refreshAll() {
+                    renderSlots();
+                    renderList();
+                }
+
+                function stopPlayback(silent) {
+                    if (audio) {
+                        switching = true;
+                        try { audio.pause(); } catch (e) {}
+                        try { audio.currentTime = 0; } catch (e) {}
+                        switching = false;
+                    }
+                    playQueue = [];
+                    playLabels = [];
+                    playIdx = 0;
+                    playMode = '';
+                    playingId = null;
+                    renderList();
+                    updateButtons();
+                    if (!silent) setStatus(isRecording ? '录音中…' : '已停止播放');
+                }
+                function playCurrentQueue() {
+                    var a = ensureAudio();
+                    var id = playQueue[playIdx];
+                    var t = getTake(id);
+                    if (!t) { stopPlayback(); return; }
+                    playingId = id;
+                    a.src = t.url;
+                    try { a.currentTime = 0; } catch (e) {}
+                    var label = playLabels[playIdx] ? playLabels[playIdx] + ' · ' : '';
+                    setStatus('正在播放 ' + label + '第 ' + t.n + ' 条 · ' + fmtTime(t.dur));
+                    renderList();
+                    var p = a.play();
+                    if (p && p.catch) p.catch(function (err) {
+                        setStatus('播放失败：' + ((err && err.message) || '浏览器阻止了播放'));
+                        stopPlayback(true);
+                    });
+                }
+                function playTake(id, label) {
+                    if (isRecording) return;
+                    stopPlayback(true);
+                    playQueue = [id];
+                    playLabels = [label || ''];
+                    playIdx = 0;
+                    playMode = 'single';
+                    playCurrentQueue();
+                }
+                function playAB() {
+                    if (isRecording) return;
+                    if (!getTake(slotA) || !getTake(slotB)) return;
+                    stopPlayback(true);
+                    playQueue = [slotA, slotB];
+                    playLabels = ['A', 'B'];
+                    playIdx = 0;
+                    playMode = 'ab';
+                    playCurrentQueue();
+                }
+                function onAudioEnded() {
+                    if (switching) return;
+                    if (playMode === 'ab') {
+                        if (playIdx + 1 < playQueue.length) {
+                            playIdx++;
+                            playCurrentQueue();
+                        } else if (loopChk.checked) {
+                            playIdx = 0;
+                            playCurrentQueue();
+                        } else {
+                            stopPlayback();
+                        }
+                    } else if (playMode === 'single') {
+                        if (loopChk.checked) {
+                            try { audio.currentTime = 0; } catch (e) {}
+                            var p = audio.play();
+                            if (p && p.catch) p.catch(function () { stopPlayback(); });
+                        } else {
+                            stopPlayback();
+                        }
+                    }
+                }
+
+                function releaseStream() {
+                    if (stream) {
+                        try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+                    }
+                    stream = null;
+                    recorder = null;
+                }
+                function finishRecording() {
+                    if (finishing) return;
+                    finishing = true;
+                    isRecording = false;
+                    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+                    if (recAutoTimer) { clearTimeout(recAutoTimer); recAutoTimer = null; }
+                    maxSel.disabled = false;
+                    timeEl.classList.remove('is-rec');
+                    toggleBtn.textContent = '● 开始录音';
+                    toggleBtn.classList.remove('is-recording');
+                    toggleBtn.disabled = false;
+                    var dur = Math.max(0.1, (Date.now() - recStart) / 1000);
+                    var type = (recorder && recorder.mimeType) || (chunks[0] && chunks[0].type) || 'audio/webm';
+                    var blob = null;
+                    try { blob = new Blob(chunks, { type: type }); } catch (e) {}
+                    chunks = [];
+                    releaseStream();
+                    timeEl.textContent = '00:00';
+                    if (!blob || !blob.size) {
+                        setStatus('这一条没有录到声音，检查麦克风后再试');
+                        updateButtons();
+                        return;
+                    }
+                    if (takes.length >= MAX_TAKES) {
+                        var old = takes.pop();
+                        if (slotA === old.id) slotA = null;
+                        if (slotB === old.id) slotB = null;
+                        try { URL.revokeObjectURL(old.url); } catch (e) {}
+                    }
+                    var take = {
+                        id: 't' + (++seqNo),
+                        n: seqNo,
+                        url: URL.createObjectURL(blob),
+                        dur: dur,
+                        time: new Date()
+                    };
+                    takes.unshift(take);
+                    if (!slotA) slotA = take.id;
+                    else slotB = take.id;
+                    refreshAll();
+                    setStatus('已保存第 ' + take.n + ' 条（' + fmtTime(dur) + '）· 点条目回放，或设为 A / B 对比');
+                }
+                function startRecording() {
+                    if (isRecording) return;
+                    if (!supported) {
+                        setStatus('当前浏览器不支持网页录音（需要麦克风和 MediaRecorder）');
+                        return;
+                    }
+                    stopPlayback(true);
+                    toggleBtn.disabled = true;
+                    setStatus('正在请求麦克风权限…');
+                    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+                        stream = st;
+                        chunks = [];
+                        var mime = pickMime();
+                        try {
+                            recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+                        } catch (e) {
+                            try { recorder = new MediaRecorder(stream); } catch (e2) {
+                                releaseStream();
+                                toggleBtn.disabled = false;
+                                setStatus('无法初始化录音：' + ((e2 && e2.message) || '浏览器不支持'));
+                                return;
+                            }
+                        }
+                        recorder.ondataavailable = function (e) {
+                            if (e.data && e.data.size) chunks.push(e.data);
+                        };
+                        recorder.onerror = function () {
+                            chunks = [];
+                            finishRecording();
+                            setStatus('录音出错，已停止');
+                        };
+                        recorder.onstop = function () { finishRecording(); };
+                        recStart = Date.now();
+                        finishing = false;
+                        try { recorder.start(); } catch (e3) {
+                            releaseStream();
+                            toggleBtn.disabled = false;
+                            setStatus('无法开始录音：' + ((e3 && e3.message) || '未知错误'));
+                            return;
+                        }
+                        isRecording = true;
+                        toggleBtn.disabled = false;
+                        toggleBtn.textContent = '■ 停止录音';
+                        toggleBtn.classList.add('is-recording');
+                        maxSel.disabled = true;
+                        timeEl.classList.add('is-rec');
+                        timeEl.textContent = '00:00';
+                        setStatus('录音中… 最长 ' + maxSeconds() + ' 秒，点「停止录音」结束');
+                        recTimer = setInterval(updateRecTime, 200);
+                        recAutoTimer = setTimeout(function () {
+                            if (isRecording) stopRecording();
+                        }, maxSeconds() * 1000);
+                        updateButtons();
+                    }).catch(function (err) {
+                        toggleBtn.disabled = false;
+                        var name = err && err.name;
+                        if (name === 'NotAllowedError' || name === 'SecurityError') {
+                            setStatus('麦克风权限被拒绝：请在地址栏允许麦克风后重试');
+                        } else if (name === 'NotFoundError') {
+                            setStatus('没有找到可用的麦克风');
+                        } else {
+                            setStatus('无法打开麦克风：' + ((err && err.message) || '请检查权限和连接'));
+                        }
+                    });
+                }
+                function stopRecording() {
+                    if (!recorder || !isRecording) return;
+                    isRecording = false;
+                    toggleBtn.disabled = true;
+                    try { recorder.stop(); } catch (e) { finishRecording(); }
+                }
+                function deleteTake(id) {
+                    if (isRecording) return;
+                    if (playingId === id) stopPlayback(true);
+                    var keep = [];
+                    takes.forEach(function (t) {
+                        if (t.id === id) {
+                            try { URL.revokeObjectURL(t.url); } catch (e) {}
+                        } else keep.push(t);
+                    });
+                    takes = keep;
+                    if (slotA === id) slotA = null;
+                    if (slotB === id) slotB = null;
+                    refreshAll();
+                    setStatus('已删除这一条');
+                }
+                function clearAll() {
+                    if (isRecording) return;
+                    stopPlayback(true);
+                    takes.forEach(function (t) {
+                        try { URL.revokeObjectURL(t.url); } catch (e) {}
+                    });
+                    takes = [];
+                    slotA = null;
+                    slotB = null;
+                    refreshAll();
+                    setStatus('已清空全部录音');
+                }
+
+                toggleBtn.addEventListener('click', function () {
+                    if (isRecording) stopRecording();
+                    else startRecording();
+                });
+                playABtn.addEventListener('click', function () {
+                    if (!getTake(slotA)) return;
+                    if (playingId === slotA && playMode === 'single') stopPlayback();
+                    else playTake(slotA, 'A');
+                });
+                playBBtn.addEventListener('click', function () {
+                    if (!getTake(slotB)) return;
+                    if (playingId === slotB && playMode === 'single') stopPlayback();
+                    else playTake(slotB, 'B');
+                });
+                playABBtn.addEventListener('click', function () {
+                    if (playMode === 'ab' && playingId) stopPlayback();
+                    else playAB();
+                });
+                stopBtn.addEventListener('click', function () { stopPlayback(); });
+                if (clearAllBtn) clearAllBtn.addEventListener('click', clearAll);
+                listEl.addEventListener('click', function (e) {
+                    var btn = e.target && e.target.closest ? e.target.closest('button') : null;
+                    if (!btn) return;
+                    var li = btn.closest('.rec-item');
+                    var id = li && li.dataset.id;
+                    if (!id) return;
+                    var act = btn.dataset.act;
+                    if (act === 'play') {
+                        if (playingId === id && playMode === 'single') stopPlayback();
+                        else playTake(id);
+                    } else if (act === 'a') {
+                        if (isRecording) return;
+                        slotA = id;
+                        refreshAll();
+                        setStatus('第 ' + getTake(id).n + ' 条已设为 A');
+                    } else if (act === 'b') {
+                        if (isRecording) return;
+                        slotB = id;
+                        refreshAll();
+                        setStatus('第 ' + getTake(id).n + ' 条已设为 B');
+                    } else if (act === 'del') {
+                        deleteTake(id);
+                    }
+                });
+                maxSel.addEventListener('change', function () {
+                    setStatus(isRecording ? '' : '最长录音时长设为 ' + maxSeconds() + ' 秒');
+                });
+                window.addEventListener('beforeunload', function () {
+                    takes.forEach(function (t) { try { URL.revokeObjectURL(t.url); } catch (e) {} });
+                });
+
+                if (!supported) {
+                    toggleBtn.disabled = true;
+                    setStatus('当前浏览器不支持网页录音，请用新版 Chrome / Edge / Safari');
+                } else if (!window.isSecureContext) {
+                    setStatus('当前页面不是 HTTPS / localhost，浏览器可能不允许使用麦克风');
+                }
+                refreshAll();
+                return {
+                    stop: function () {
+                        if (isRecording) stopRecording();
+                        stopPlayback(true);
+                    }
+                };
+            })();
+            return recApi;
+        }
+
         // 把各工具卡底部的长说明收进「说明」折叠条
         (function initHintCollapse() {
             var hints = document.querySelectorAll('.widget-card > .widget-hint');
@@ -7091,6 +7929,7 @@ var earReady = false;
             drums: 'drumCard',
             metro: 'metroCard',
             scaleTrain: 'scaleTrainCard',
+            caged: 'cagedCard',
             staff: 'staffCard',
             fret: 'fretCard',
             ear: 'earCard',
@@ -7101,12 +7940,14 @@ var earReady = false;
             scale: 'scaleCard',
             prog: 'progCard',
             tab: 'tabCard',
-            tuner: 'tunerCard'
+            tuner: 'tunerCard',
+            rec: 'recCard'
         };
         var PANEL_GROUP = {
             drums: 'practice',
             metro: 'practice',
             scaleTrain: 'practice',
+            caged: 'practice',
             staff: 'practice',
             fret: 'practice',
             ear: 'practice',
@@ -7117,7 +7958,8 @@ var earReady = false;
             scale: 'theory',
             prog: 'theory',
             tab: 'utility',
-            tuner: 'utility'
+            tuner: 'utility',
+            rec: 'utility'
         };
         var currentPanel = 'drums';
         var activeGroup = 'practice';
@@ -7135,8 +7977,10 @@ var earReady = false;
             ear: ensureEar,
             scale: ensureScale,
             scaleTrain: ensureScaleTrain,
+            caged: ensureCaged,
             staff: ensureStaff,
-            tab: ensureTab
+            tab: ensureTab,
+            rec: ensureRec
         };
 
         // ===== 常用工具收藏与最近使用 =====
@@ -7282,9 +8126,11 @@ var earReady = false;
             if (name !== 'tuner' && tunerApi) tunerApi.stop();
             if (name !== 'scaleTrain' && scaleTrainApi) scaleTrainApi.stop();
             if (name !== 'scale' && scaleApi) scaleApi.stop();
+            if (name !== 'caged' && cagedApi) cagedApi.stop();
             if (name !== 'fret' && fretApi) fretApi.stop();
             if (name !== 'staff' && staffApi) staffApi.stop();
             if (name !== 'tab' && tabApi) tabApi.stop();
+            if (name !== 'rec' && recApi) recApi.stop();
 
             // 第一次点开哪个工具，才初始化哪个模块
             if (ENSURE_PANEL[name]) ENSURE_PANEL[name]();

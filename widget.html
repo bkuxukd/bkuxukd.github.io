@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-19">
-    <link rel="stylesheet" href="style.css?v=20261222-19">
-    <link rel="stylesheet" href="widget.css?v=20261222-19">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-20">
+    <link rel="stylesheet" href="style.css?v=20261222-20">
+    <link rel="stylesheet" href="widget.css?v=20261222-20">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-19" defer></script>
+    <script src="js/theme.js?v=20261222-20" defer></script>
 
 </head>
 <body class="container">
@@ -98,6 +98,7 @@
                             <button type="button" class="rail-item active" data-panel="drums" aria-pressed="true">鼓机</button>
                             <button type="button" class="rail-item" data-panel="metro" aria-pressed="false">节拍器</button>
                             <button type="button" class="rail-item" data-panel="scaleTrain" aria-pressed="false">音阶跟练</button>
+                            <button type="button" class="rail-item" data-panel="caged" aria-pressed="false">CAGED 把位</button>
                             <button type="button" class="rail-item" data-panel="staff" aria-pressed="false">五线谱认音</button>
                             <button type="button" class="rail-item" data-panel="fret" aria-pressed="false">指板速认</button>
                             <button type="button" class="rail-item" data-panel="ear" aria-pressed="false">练耳</button>
@@ -115,6 +116,7 @@
                             <span class="rail-group">辅助</span>
                             <button type="button" class="rail-item" data-panel="tab" aria-pressed="false">六线谱</button>
                             <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
+                            <button type="button" class="rail-item" data-panel="rec" aria-pressed="false">录音回放</button>
                         </div>
                     </nav>
                 </div>
@@ -294,6 +296,47 @@
 
             <p class="widget-hint">
                 指针到中间、音分在 ±5 内算准了。吉他六根空弦是 E2 A2 D3 G3 B3 E4；标准音 A4 一般用 440，跟乐队合奏时按对方定。勾「保持读数」后，声音停了读数会留住，方便腾出手来调弦。上方预设可切换标准吉他、降半音、Drop D、DADGAD、尤克里里和贝斯，弦名会跟着换，靠近哪根弦的读数会高亮对应那一根。设置会自动记在本机。
+            </p>
+        </section>
+
+        <!-- ===== 录音回放 ===== -->
+        <section class="widget-card" id="recCard" hidden>
+            <div class="widget-head">
+                <h3>录音回放</h3>
+                <p>录下练习片段 · 回放检查 · A / B 对比 · 只留在本机内存，不上传</p>
+            </div>
+
+            <div class="w-bar rec-bar">
+                <button type="button" id="recToggle" class="w-btn rec-toggle">● 开始录音</button>
+                <span class="rec-time" id="recTime">00:00</span>
+                <label class="w-field">最长
+                    <select id="recMax" aria-label="最长录音时长">
+                        <option value="15">15 秒</option>
+                        <option value="30" selected>30 秒</option>
+                        <option value="60">60 秒</option>
+                    </select>
+                </label>
+                <span class="rec-status" id="recStatus" aria-live="polite">点「开始录音」后允许麦克风权限</span>
+                <button type="button" id="recClearAll" class="w-clear" disabled>清空全部</button>
+            </div>
+
+            <div class="rec-ab">
+                <div class="rec-slot" id="recSlotA"><b>A</b><span>未选择</span></div>
+                <div class="rec-slot" id="recSlotB"><b>B</b><span>未选择</span></div>
+                <div class="w-bar rec-ab-bar">
+                    <button type="button" id="recPlayA" class="w-btn" disabled>▶ 听 A</button>
+                    <button type="button" id="recPlayB" class="w-btn" disabled>▶ 听 B</button>
+                    <button type="button" id="recPlayAB" class="w-btn" disabled>▶ A→B 连播</button>
+                    <button type="button" id="recStop" class="w-btn" disabled>■ 停止</button>
+                    <label class="w-field"><input type="checkbox" id="recLoop"> 循环</label>
+                </div>
+            </div>
+
+            <ul class="rec-list" id="recList"></ul>
+            <p class="rec-empty" id="recEmpty">还没有录音。点「开始录音」，允许麦克风后开始；录完可以在下面回放或设为 A / B。</p>
+
+            <p class="widget-hint">
+                录音用浏览器自带的 MediaRecorder，首次使用需要允许麦克风权限（仅 HTTPS 或 localhost 可用）；录到的声音只存在当前页面内存里，刷新页面或关闭标签页就清空，不会上传到服务器。每录一条会自动放进列表：第一条设为 A，之后最新一条设为 B；也可以在任意一条后面手动「设为 A / 设为 B」。「A→B 连播」会先播 A 再播 B，勾「循环」就反复对比；播放受右上角全局音量与静音控制。最多保留最近 8 条，最长时长可选 15 / 30 / 60 秒，到时间自动停止。
             </p>
         </section>
 
@@ -587,6 +630,67 @@
                 先从当前把位里最低的根音起，按选定的调式和八度向上排音，再把同一音高在指板上的位置一起点亮；选「下行」会倒过来从高往低走，「上下行」是先上行再原路下行（最高音只弹一次）。每个音占一拍，BPM 就是每分钟弹几个音；不勾「播放音高」时只响节拍，适合看着高亮自己找位置弹。勾「循环」会一遍遍重复，取消勾选则走完一遍自动停。换根音、调式、把位、八度或方向会重新排音并停止播放；指板范围外的位置会淡下去。设置会自动记在本机。
             </p>
         </section>
+        <!-- ===== CAGED 把位 ===== -->
+        <section class="widget-card" id="cagedCard" hidden>
+            <div class="widget-head">
+                <h3>CAGED 把位</h3>
+                <p>五个和弦指型框 · 根音高亮 · 叠加音阶与跟弹</p>
+            </div>
+
+            <div class="w-bar">
+                <label class="w-field">根音
+                    <select id="cgRoot" aria-label="CAGED 根音">
+                        <option value="0" selected>C</option>
+                        <option value="1">C♯ / D♭</option>
+                        <option value="2">D</option>
+                        <option value="3">D♯ / E♭</option>
+                        <option value="4">E</option>
+                        <option value="5">F</option>
+                        <option value="6">F♯ / G♭</option>
+                        <option value="7">G</option>
+                        <option value="8">G♯ / A♭</option>
+                        <option value="9">A</option>
+                        <option value="10">A♯ / B♭</option>
+                        <option value="11">B</option>
+                    </select>
+                </label>
+                <label class="w-field">内容
+                    <select id="cgType" aria-label="CAGED 音阶内容">
+                        <option value="major" selected>大调音阶 + 大三和弦</option>
+                        <option value="minor">自然小调 + 小三和弦</option>
+                        <option value="majorPenta">大调五声 + 大三和弦</option>
+                        <option value="minorPenta">小调五声 + 小三和弦</option>
+                    </select>
+                </label>
+                <label class="w-field">标记
+                    <select id="cgLabel" aria-label="CAGED 指板上的标记">
+                        <option value="deg" selected>级数</option>
+                        <option value="note">音名</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="caged-shapes" id="cgShapes" role="tablist" aria-label="CAGED 五个把位"></div>
+
+            <div class="w-bar">
+                <label class="w-field">BPM
+                    <input type="number" id="cgBpm" value="70" min="30" max="200" step="1" aria-label="CAGED 跟弹每分钟拍数">
+                </label>
+                <button type="button" id="cgTap" class="w-btn" title="按拍子连点几下，自动算出速度">Tap 测速</button>
+                <button type="button" id="cgPlay" class="w-btn">▶ 跟弹本把位</button>
+                <label class="w-field"><input type="checkbox" id="cgLoop" checked> 循环</label>
+            </div>
+
+            <div class="sc-readout" id="cgReadout"></div>
+            <div class="sc-wrap caged-wrap">
+                <svg class="fb-svg caged-svg" id="cgSvg" viewBox="0 0 300 200" role="img" aria-label="CAGED 把位指板"></svg>
+            </div>
+            <div class="sc-now" id="cgNow" aria-live="polite">选一个把位，点任意位置试听；绿色大圆点是根音，紫色是音阶里的其它音。</div>
+
+            <p class="widget-hint">
+                CAGED 把大调和弦的五个开放指型 C、A、G、E、D 搬到指板各处：五个按钮就是五个把位框，括号里写着该根音下这个框落在第几品到第几品。指板只显示当前框的范围，绿色大圆点是根音（1 级），紫色圆点是音阶音：稍大的同时属于当前和弦的 1、3、5 音，稍小的是经过音；不在音阶里的位置淡下去。点单个位置会响一声并在下方说明弦号、品位和级数；「跟弹本把位」按 BPM 在这个框里从低到高逐音点亮并播放，勾「循环」会反复走。设置自动记在本机。
+            </p>
+        </section>
         <!-- ===== 和弦进行练习 ===== -->
         <section class="widget-card" id="progCard" hidden>
             <div class="widget-head">
@@ -877,10 +981,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261222-19"></script>
-    <script src="widget.js?v=20261222-19"></script>
-    <script src="js/site-search.js?v=20261222-19" defer></script>
-    <script src="js/pwa.js?v=20261222-19" defer></script>
+    <script src="js/wake-lock.js?v=20261222-20"></script>
+    <script src="widget.js?v=20261222-20"></script>
+    <script src="js/site-search.js?v=20261222-20" defer></script>
+    <script src="js/pwa.js?v=20261222-20" defer></script>
 </body>
 </html>
 

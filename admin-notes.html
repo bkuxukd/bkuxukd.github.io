@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-16">
-    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261222-16">
-    <link rel="stylesheet" href="style.css?v=20261222-16">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-17">
+    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261222-17">
+    <link rel="stylesheet" href="style.css?v=20261222-17">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-16" defer></script>
+    <script src="js/theme.js?v=20261222-17" defer></script>
 </head>
 <body class="container admin-page">
 
@@ -82,6 +82,7 @@
                 </hgroup>
                 <div class="admin-actions">
                     <button type="button" id="newNoteBtn">新建笔记</button>
+                    <button type="button" id="tagManageBtn" class="outline">标签整理</button>
                     <button type="button" id="exportBtn" class="outline">导出备份</button>
                     <button type="button" id="logoutBtn" class="outline">登出</button>
                 </div>
@@ -142,7 +143,7 @@
                     <div id="editor"></div>
                 </div>
                 <div class="field-hint">
-                    <span>链接与图片均需 https:// 地址</span>
+                    <span>链接与图片均需 https:// 地址；正文写 [[笔记标题]] 可链到另一篇公开笔记</span>
                     <span id="charCount">0 字</span>
                 </div>
 
@@ -227,6 +228,66 @@
         </div>
     </dialog>
 
+    <!-- ===== 标签整理浮窗 ===== -->
+    <dialog id="tagDialog" class="editor-dialog tag-dialog" aria-labelledby="tagTitle">
+        <div class="editor-form">
+            <header class="editor-head">
+                <h3 id="tagTitle">标签整理</h3>
+                <button type="button" id="closeTagBtn" class="editor-close" aria-label="关闭标签整理">×</button>
+            </header>
+            <div class="editor-body">
+                <p class="export-lead">当前共 <strong id="tagTotal">0</strong> 个标签。重命名或合并会同步改所有用到该标签的笔记。</p>
+
+                <div class="tag-tool-card">
+                    <div class="tag-tool-row">
+                        <div>
+                            <label for="tagRenameFrom">重命名标签</label>
+                            <select id="tagRenameFrom"></select>
+                        </div>
+                        <div>
+                            <label for="tagRenameTo">新名字</label>
+                            <input type="text" id="tagRenameTo" maxlength="24" placeholder="例如 english" autocomplete="off">
+                        </div>
+                        <button type="button" id="tagRenameBtn">重命名</button>
+                    </div>
+                    <p class="field-hint"><span>新名字如果已经是现有标签，会自动合并过去</span></p>
+                </div>
+
+                <div class="tag-tool-card">
+                    <div class="tag-tool-row">
+                        <div>
+                            <label for="tagMergeFrom">合并标签</label>
+                            <select id="tagMergeFrom"></select>
+                        </div>
+                        <div>
+                            <label for="tagMergeTo">合并到</label>
+                            <select id="tagMergeTo"></select>
+                        </div>
+                        <button type="button" id="tagMergeBtn">合并</button>
+                    </div>
+                    <p class="field-hint"><span>合并后旧标签消失，相关笔记只保留目标标签</span></p>
+                </div>
+
+                <div class="tag-tool-card tag-clean-card">
+                    <div class="tag-clean-row">
+                        <div>
+                            <strong>清理空标签</strong>
+                            <p class="field-hint" id="tagCleanInfo">检查空值、重复和超长项</p>
+                        </div>
+                        <button type="button" id="tagCleanBtn" class="outline">清理空标签</button>
+                    </div>
+                </div>
+
+                <h4 class="tag-list-title">全部标签</h4>
+                <div id="tagManageList" class="tag-manage-list"></div>
+            </div>
+            <footer class="editor-foot">
+                <span class="editor-hint">点下方标签可填入重命名栏</span>
+                <button type="button" id="tagCloseBtn" class="outline">关闭</button>
+            </footer>
+        </div>
+    </dialog>
+
     <footer>
         <small>© 2026 bxd.info · Admin</small>
     </footer>
@@ -234,8 +295,8 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js?v=20261222-16"></script>
-    <script src="assets/vendor/quill.js?v=20261222-16"></script>
+    <script src="assets/vendor/supabase.js?v=20261222-17"></script>
+    <script src="assets/vendor/quill.js?v=20261222-17"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -297,6 +358,20 @@
     var tagSuggest = document.getElementById('tagSuggest');
     var closeExportBtn = document.getElementById('closeExportBtn');
     var exportCloseBtn = document.getElementById('exportCloseBtn');
+    var tagManageBtn = document.getElementById('tagManageBtn');
+    var tagDialog = document.getElementById('tagDialog');
+    var closeTagBtn = document.getElementById('closeTagBtn');
+    var tagCloseBtn = document.getElementById('tagCloseBtn');
+    var tagTotal = document.getElementById('tagTotal');
+    var tagRenameFrom = document.getElementById('tagRenameFrom');
+    var tagRenameTo = document.getElementById('tagRenameTo');
+    var tagRenameBtn = document.getElementById('tagRenameBtn');
+    var tagMergeFrom = document.getElementById('tagMergeFrom');
+    var tagMergeTo = document.getElementById('tagMergeTo');
+    var tagMergeBtn = document.getElementById('tagMergeBtn');
+    var tagCleanBtn = document.getElementById('tagCleanBtn');
+    var tagCleanInfo = document.getElementById('tagCleanInfo');
+    var tagManageList = document.getElementById('tagManageList');
 
     var allNotes = [];
     var editingId = '';
@@ -387,6 +462,225 @@
             out.push(t);
         });
         return out.slice(0, 8);
+    }
+
+    // ===== 标签整理：重命名 / 合并 / 清理空标签 =====
+    function getTagCounts() {
+        var counts = {};
+        (allNotes || []).forEach(function (n) {
+            normalizeTags(n.tags).forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
+        });
+        return counts;
+    }
+
+    function cleanNewTag(raw) {
+        var s = String(raw || '').trim().toLowerCase().replace(/^#+/, '');
+        if (!s) return '';
+        if (/[,，、;；\s]/.test(s)) return null;
+        return s.slice(0, 24);
+    }
+
+    function rawTagArray(v) {
+        return Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,，、;；\s]+/);
+    }
+
+    function tagCleanReport() {
+        var empty = 0, updates = [];
+        (allNotes || []).forEach(function (n) {
+            if (n.tags == null) return;
+            var raw = rawTagArray(n.tags);
+            raw.forEach(function (t) {
+                var s = String(t == null ? '' : t).trim().replace(/^#+/, '');
+                if (!s) empty++;
+            });
+            var next = normalizeTags(n.tags);
+            var cur = raw.map(function (t) { return String(t == null ? '' : t).trim(); });
+            var changed = !Array.isArray(n.tags) || JSON.stringify(cur) !== JSON.stringify(next);
+            if (changed) updates.push({ id: n.id, title: n.title, tags: next });
+        });
+        return { empty: empty, updates: updates };
+    }
+
+    function buildTagReplaceUpdates(from, to) {
+        var updates = [];
+        (allNotes || []).forEach(function (n) {
+            var cur = normalizeTags(n.tags);
+            if (cur.indexOf(from) < 0) return;
+            var next = [];
+            cur.forEach(function (t) {
+                var v = (t === from ? to : t);
+                if (next.indexOf(v) < 0) next.push(v);
+            });
+            next = normalizeTags(next);
+            if (JSON.stringify(next) !== JSON.stringify(cur)) {
+                updates.push({ id: n.id, title: n.title, tags: next });
+            }
+        });
+        return updates;
+    }
+
+    var tagBusy = false;
+    function setTagBusy(on) {
+        tagBusy = !!on;
+        [tagRenameBtn, tagMergeBtn, tagCleanBtn].forEach(function (b) { if (b) b.disabled = !!on; });
+        [tagRenameFrom, tagMergeFrom, tagMergeTo].forEach(function (s) { if (s) s.disabled = !!on; });
+        if (!on) renderTagManager();
+    }
+
+    function renderTagManager() {
+        if (!tagDialog) return;
+        var counts = getTagCounts();
+        var tags = Object.keys(counts).sort(function (a, b) {
+            if (counts[b] !== counts[a]) return counts[b] - counts[a];
+            return a.localeCompare(b, 'zh-Hans-CN');
+        });
+        if (tagTotal) tagTotal.textContent = String(tags.length);
+
+        function fillSelect(sel, fallback) {
+            if (!sel) return;
+            var prev = sel.value || fallback || '';
+            sel.innerHTML = '';
+            tags.forEach(function (t) {
+                var opt = document.createElement('option');
+                opt.value = t;
+                opt.textContent = '#' + t + '（' + counts[t] + ' 条）';
+                sel.appendChild(opt);
+            });
+            if (prev && tags.indexOf(prev) >= 0) sel.value = prev;
+        }
+        fillSelect(tagRenameFrom);
+        fillSelect(tagMergeFrom);
+        fillSelect(tagMergeTo);
+        if (tagMergeFrom && tagMergeTo && tagMergeFrom.value === tagMergeTo.value && tags.length > 1) {
+            for (var i = 0; i < tags.length; i++) {
+                if (tags[i] !== tagMergeFrom.value) { tagMergeTo.value = tags[i]; break; }
+            }
+        }
+
+        if (tagManageList) {
+            tagManageList.innerHTML = '';
+            if (!tags.length) {
+                var emptyP = document.createElement('p');
+                emptyP.className = 'tag-manage-empty';
+                emptyP.textContent = '还没有任何标签。';
+                tagManageList.appendChild(emptyP);
+            } else {
+                tags.forEach(function (t) {
+                    var chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'tag-manage-chip';
+                    chip.setAttribute('data-tag', t);
+                    chip.appendChild(document.createTextNode('#' + t));
+                    var cnt = document.createElement('span');
+                    cnt.textContent = counts[t] + ' 条';
+                    chip.appendChild(cnt);
+                    chip.addEventListener('click', function () {
+                        if (tagBusy) return;
+                        if (tagRenameFrom) tagRenameFrom.value = t;
+                        if (tagRenameTo) { tagRenameTo.value = t; tagRenameTo.focus(); tagRenameTo.select(); }
+                    });
+                    tagManageList.appendChild(chip);
+                });
+            }
+        }
+
+        var report = tagCleanReport();
+        if (tagCleanInfo) {
+            tagCleanInfo.textContent = '空标签 ' + report.empty + ' 个' +
+                (report.updates.length ? ' · ' + report.updates.length + ' 条笔记可整理' : ' · 暂无需要清理的项');
+        }
+        if (tagCleanBtn && !tagBusy) tagCleanBtn.disabled = report.updates.length === 0;
+        if (tagRenameBtn && !tagBusy) tagRenameBtn.disabled = !tags.length;
+        if (tagMergeBtn && !tagBusy) tagMergeBtn.disabled = tags.length < 2;
+    }
+
+    function invalidateLinkCache() {
+        try { localStorage.removeItem('bxd.cache.note-links.v1'); } catch (e) {}
+    }
+
+    async function applyTagUpdates(updates, successText) {
+        if (!updates.length) return;
+        setTagBusy(true);
+        var done = 0, lastErr = '';
+        for (var i = 0; i < updates.length; i++) {
+            var { error } = await supabase.from('notes').update({ tags: updates[i].tags }).eq('id', updates[i].id);
+            if (error) lastErr = error.message || '更新失败';
+            else done++;
+        }
+        invalidateLinkCache();
+        await loadAdminNotes();
+        setTagBusy(false);
+        if (done && !lastErr) toast(successText.replace('{n}', String(done)), 'ok');
+        else if (done) toast('已处理 ' + done + ' 条，部分失败：' + lastErr, 'err');
+        else toast('操作失败：' + (lastErr || '未知错误'), 'err');
+    }
+
+    function openTagDialog() {
+        renderTagManager();
+        if (!tagDialog) return;
+        if (!tagDialog.open) {
+            if (typeof tagDialog.showModal === 'function') tagDialog.showModal();
+            else tagDialog.setAttribute('open', '');
+        }
+        document.body.classList.add('dialog-open');
+    }
+
+    function closeTagDialog() {
+        if (!tagDialog) return;
+        if (tagDialog.open && typeof tagDialog.close === 'function') tagDialog.close();
+        else tagDialog.removeAttribute('open');
+        document.body.classList.remove('dialog-open');
+    }
+
+    if (tagDialog) {
+        tagDialog.addEventListener('cancel', function (e) { e.preventDefault(); });
+    }
+
+    if (tagManageBtn) tagManageBtn.addEventListener('click', openTagDialog);
+    if (closeTagBtn) closeTagBtn.addEventListener('click', closeTagDialog);
+    if (tagCloseBtn) tagCloseBtn.addEventListener('click', closeTagDialog);
+
+    if (tagRenameBtn) {
+        tagRenameBtn.addEventListener('click', function () {
+            var from = tagRenameFrom.value;
+            var to = cleanNewTag(tagRenameTo.value);
+            if (!from) { toast('先选一个标签', 'err'); return; }
+            if (to === null) { toast('标签名不能包含空格或分隔符', 'err'); return; }
+            if (!to) { toast('请填写新名字', 'err'); tagRenameTo.focus(); return; }
+            if (to === from) { toast('新旧标签相同', 'ok'); return; }
+            var counts = getTagCounts();
+            var updates = buildTagReplaceUpdates(from, to);
+            if (!updates.length) { toast('没有需要更新的笔记', 'err'); return; }
+            var tip = '把 #' + from + ' 重命名为 #' + to +
+                (counts[to] ? '（已有同名标签，会合并）' : '') +
+                '？\n将更新 ' + updates.length + ' 条笔记。';
+            if (!confirm(tip)) return;
+            applyTagUpdates(updates, '已重命名标签，更新 {n} 条笔记');
+        });
+    }
+
+    if (tagMergeBtn) {
+        tagMergeBtn.addEventListener('click', function () {
+            var from = tagMergeFrom.value;
+            var to = tagMergeTo.value;
+            if (!from || !to) { toast('请选择要合并的标签', 'err'); return; }
+            if (from === to) { toast('不能合并到同一个标签', 'err'); return; }
+            var counts = getTagCounts();
+            if (!counts[to]) { toast('目标标签不存在', 'err'); return; }
+            var updates = buildTagReplaceUpdates(from, to);
+            if (!updates.length) { toast('没有需要更新的笔记', 'err'); return; }
+            if (!confirm('把 #' + from + ' 合并到 #' + to + '？\n将更新 ' + updates.length + ' 条笔记，旧标签会消失。')) return;
+            applyTagUpdates(updates, '已合并标签，更新 {n} 条笔记');
+        });
+    }
+
+    if (tagCleanBtn) {
+        tagCleanBtn.addEventListener('click', function () {
+            var report = tagCleanReport();
+            if (!report.updates.length) { toast('没有需要清理的空标签', 'ok'); return; }
+            if (!confirm('清理 ' + report.updates.length + ' 条笔记里的空标签、重复项或超长项？')) return;
+            applyTagUpdates(report.updates, '已整理 {n} 条笔记的标签');
+        });
     }
 
     // ===== 轻提示（替代 alert） =====
@@ -695,6 +989,7 @@
         resetForm();
         closeEditor();
         toast(wasEditing ? '已更新笔记' : '已保存笔记', 'ok');
+        invalidateLinkCache();
         loadAdminNotes();
     });
 
@@ -1051,6 +1346,7 @@
         allNotes = data || [];
         renderAdminNotes();
         renderTagSuggest();
+        renderTagManager();
     }
 
     adminFilter.addEventListener('change', function () {
@@ -1075,6 +1371,7 @@
         }
         if (editingId === id) resetForm();
         toast('已删除', 'ok');
+        invalidateLinkCache();
         loadAdminNotes();
     }
 
@@ -1650,6 +1947,7 @@
                     throw new Error('覆盖导入失败：' + ((err2 && err2.message) || '未知错误') + rollbackMsg);
                 }
             }
+            invalidateLinkCache();
             await loadAdminNotes();
             resetImportState();
             closeExport();
@@ -1711,7 +2009,7 @@
     baseline = snapshot();
     checkSession();
     </script>
-    <script src="/js/site-search.js?v=20261222-16" defer></script>
-    <script src="/js/pwa.js?v=20261222-16" defer></script>
+    <script src="/js/site-search.js?v=20261222-17" defer></script>
+    <script src="/js/pwa.js?v=20261222-17" defer></script>
 </body>
 </html>

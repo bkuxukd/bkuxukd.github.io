@@ -282,9 +282,9 @@
 
     function copyWhole() {
         if (!current) return;
-        // 克隆一份再取文字，去掉代码块上的“复制”按钮，免得混进正文
+        // 克隆一份再取文字，去掉代码块上的“复制”按钮和文末附加区，免得混进正文
         var clone = dom.body.cloneNode(true);
-        Array.prototype.forEach.call(clone.querySelectorAll('.code-btn'), function (b) {
+        Array.prototype.forEach.call(clone.querySelectorAll('.code-btn, .note-extras'), function (b) {
             if (b.parentNode) b.parentNode.removeChild(b);
         });
         var bodyText = String(clone.textContent || '')
@@ -301,7 +301,7 @@
     function cloneBodyClean() {
         if (!dom || !dom.body) return null;
         var clone = dom.body.cloneNode(true);
-        Array.prototype.forEach.call(clone.querySelectorAll('.code-btn'), function (b) {
+        Array.prototype.forEach.call(clone.querySelectorAll('.code-btn, .note-extras'), function (b) {
             if (b.parentNode) b.parentNode.removeChild(b);
         });
         return clone;
@@ -619,6 +619,19 @@
         if (typeof after === 'function') after(dom.body);
     }
 
+    // 正文之后的附加区：相关笔记、反向引用等，由页面拼好 HTML 传进来。
+    // 放在正文容器末尾一起滚动，不参与朗读、复制全文与 Markdown 导出。
+    function setExtras(html) {
+        if (!dom || !dom.body) return;
+        var old = dom.body.querySelector('.note-extras');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        if (!html) return;
+        var box = document.createElement('div');
+        box.className = 'note-extras';
+        box.innerHTML = html;
+        dom.body.appendChild(box);
+    }
+
     function close() {
         if (!isOpen()) return;
         stop();
@@ -815,7 +828,7 @@
             if (!parent) return;
             var tag = String(parent.nodeName || '').toLowerCase();
             if (tag === 'script' || tag === 'style') return;
-            if (parent.closest && parent.closest('pre, code')) return;
+            if (parent.closest && parent.closest('pre, code, a, .note-extras, .note-inner-link')) return;
             var raw = node.nodeValue;
             if (!raw || !raw.trim()) return;
 
@@ -997,6 +1010,7 @@
     window.NoteModal = {
         open: open,
         setBody: setBody,
+        setExtras: setExtras,
         close: close,
         isOpen: isOpen,
         body: function () { return dom ? dom.body : null; }

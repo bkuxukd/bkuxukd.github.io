@@ -18,8 +18,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-16">
-    <link rel="stylesheet" href="style.css?v=20261222-16">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-17">
+    <link rel="stylesheet" href="style.css?v=20261222-17">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-16" defer></script>
+    <script src="js/theme.js?v=20261222-17" defer></script>
 </head>
 <body class="container">
 
@@ -113,8 +113,8 @@
     </footer>
 
     <!-- 公开页只读，直接用 PostgREST，不装 supabase-js（省 58KB） -->
-    <script src="assets/vendor/purify.min.js?v=20261222-16"></script>
-    <script src="js/note-modal.js?v=20261222-16"></script>
+    <script src="assets/vendor/purify.min.js?v=20261222-17"></script>
+    <script src="js/note-modal.js?v=20261222-17"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -707,6 +707,307 @@
 
     var contentCache = loadContentCache();
     var openingId = null;
+    var activeNote = null;      // 浮层里当前这篇，列表刷新后用来补内链与相关笔记
+
+    // ===== 笔记内链 [[标题]] =====
+    function normTitle(s) {
+        return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function findNoteById(id) {
+        id = String(id);
+        for (var i = 0; i < allNotes.length; i++) {
+            if (String(allNotes[i].id) === id) return allNotes[i];
+        }
+        return null;
+    }
+
+    function findNoteByTitle(raw) {
+        var k = normTitle(raw);
+        if (!k) return null;
+        for (var i = 0; i < allNotes.length; i++) {
+            if (normTitle(allNotes[i].title) === k) return allNotes[i];
+        }
+        return null;
+    }
+
+    // 在已消毒的正文里把 [[标题]] 换成链接；找不到同名公开笔记时保留原文并弱化显示
+    function resolveInnerLinksHtml(html) {
+        var s = String(html || '');
+        if (s.indexOf('[[') < 0) return s;
+        var box = document.createElement('div');
+        box.innerHTML = s;
+        var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null, false);
+        var nodes = [];
+        var n;
+        while ((n = walker.nextNode())) nodes.push(n);
+
+        nodes.forEach(function (node) {
+            var text = node.nodeValue || '';
+            if (text.indexOf('[[') < 0) return;
+            var parent = node.parentNode;
+            if (!parent) return;
+            if (parent.closest && parent.closest('a, code, pre, .note-extras')) return;
+
+            var re = /\[\[([^\[\]\n]{1,80})\]\]/g;
+            var frag = document.createDocumentFragment();
+            var last = 0, m, found = false;
+            while ((m = re.exec(text)) !== null) {
+                found = true;
+                if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+                var raw = m[1].replace(/\s+/g, ' ').trim();
+                var target = findNoteByTitle(raw);
+                if (target) {
+                    var a = document.createElement('a');
+                    a.className = 'note-inner-link';
+                    a.href = 'notes.html?note=' + encodeURIComponent(String(target.id));
+                    a.setAttribute('data-note-id', String(target.id));
+                    a.title = '打开《' + (target.title || raw) + '》';
+                    a.textContent = target.title || raw;
+                    frag.appendChild(a);
+                } else {
+                    var miss = document.createElement('span');
+                    miss.className = 'note-inner-link is-missing';
+                    miss.title = '没有找到标题为「' + raw + '」的公开笔记';
+                    miss.textContent = m[0];
+                    frag.appendChild(miss);
+                }
+                last = m.index + m[0].length;
+            }
+            if (!found) return;
+            if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+            parent.replaceChild(frag, node);
+        });
+        return box.innerHTML;
+    }
+
+    // ===== 链接索引：公开笔记之间谁引用了谁 =====
+    // 只在第一次打开笔记时取一次全部公开正文，算好反向引用表后缓存；不阻塞正文显示
+    var LINK_CACHE_KEY = 'bxd.cache.note-links.v1';
+    var LINK_CACHE_TTL = 10 * 60 * 1000;
+    var linkIndex = null;
+    var linkIndexSig = '';
+    var linkIndexLoading = false;
+    var linkIndexWaiters = [];
+
+    function listSignature() {
+        return allNotes.map(function (n) {
+            return [n.id, n.title || '', n.updated_at || '', n.created_at || ''].join('|');
+        }).sort().join('\n');
+    }
+
+    function extractWikiTitles(content) {
+        var s = String(content || '');
+        if (s.indexOf('[[') < 0) return [];
+        var box = document.createElement('div');
+        box.innerHTML = s;
+        var out = [], seen = {};
+        var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null, false);
+        var n;
+        while ((n = walker.nextNode())) {
+            var parent = n.parentNode;
+            if (parent && parent.closest && parent.closest('code, pre, a')) continue;
+            var text = n.nodeValue || '';
+            var re = /\[\[([^\[\]\n]{1,80})\]\]/g, m;
+            while ((m = re.exec(text)) !== null) {
+                var k = normTitle(m[1]);
+                if (!k || seen[k]) continue;
+                seen[k] = 1;
+                out.push(k);
+            }
+        }
+        return out;
+    }
+
+    function buildLinkIndex(rows) {
+        var byTitle = {};
+        (rows || []).forEach(function (row) {
+            var k = normTitle(row.title);
+            if (k && !byTitle[k]) byTitle[k] = row;
+        });
+        allNotes.forEach(function (n) {
+            var k = normTitle(n.title);
+            if (k && !byTitle[k]) byTitle[k] = n;
+        });
+
+        var back = {}, out = {};
+        (rows || []).forEach(function (row) {
+            var sid = String(row.id);
+            out[sid] = [];
+            extractWikiTitles(row.content).forEach(function (titleKey) {
+                var target = byTitle[titleKey];
+                if (!target) return;
+                var tid = String(target.id);
+                if (tid === sid || out[sid].indexOf(tid) >= 0) return;
+                out[sid].push(tid);
+                if (!back[tid]) back[tid] = [];
+                if (back[tid].indexOf(sid) < 0) back[tid].push(sid);
+            });
+        });
+        return { back: back, out: out };
+    }
+
+    function readLinkCache(sig) {
+        try {
+            var obj = JSON.parse(localStorage.getItem(LINK_CACHE_KEY) || 'null');
+            if (obj && obj.sig === sig && obj.index && (Date.now() - (obj.at || 0) < LINK_CACHE_TTL)) {
+                return obj.index;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function ensureLinkIndex(cb) {
+        var sig = listSignature();
+        if (!sig) { if (cb) cb(false); return; }
+        if (linkIndex && linkIndexSig === sig) { if (cb) cb(true); return; }
+        var cached = readLinkCache(sig);
+        if (cached) {
+            linkIndex = cached;
+            linkIndexSig = sig;
+            if (cb) cb(true);
+            return;
+        }
+        if (cb) linkIndexWaiters.push(cb);
+        if (linkIndexLoading) return;
+        linkIndexLoading = true;
+
+        apiGet('notes?select=id,title,content&is_public=eq.true').then(function (res) {
+            linkIndexLoading = false;
+            var ok = !res.error && !!res.data;
+            if (ok) {
+                linkIndex = buildLinkIndex(res.data);
+                linkIndexSig = sig;
+                try {
+                    localStorage.setItem(LINK_CACHE_KEY, JSON.stringify({ sig: sig, at: Date.now(), index: linkIndex }));
+                } catch (e) {}
+            }
+            var waiters = linkIndexWaiters.slice();
+            linkIndexWaiters = [];
+            waiters.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+        });
+    }
+
+    // ===== 相关笔记：共同标签 + 标题相近 + 引用关系 =====
+    var TITLE_STOP = ['笔记', '学习', '如何', '怎么', '一个', '我们', '什么', '工作', '使用', '介绍', '整理', '总结', '记录'];
+
+    function titleGrams(title) {
+        var str = String(title || '').toLowerCase().replace(/\[\[|\]\]/g, ' ');
+        var out = [], seen = {};
+        function add(g) {
+            if (!g || seen[g] || TITLE_STOP.indexOf(g) >= 0) return;
+            seen[g] = 1;
+            out.push(g);
+        }
+        (str.match(/[a-z0-9]{2,}/g) || []).forEach(add);
+        str.replace(/[^\u4e00-\u9fff]+/g, '|').split('|').forEach(function (run) {
+            for (var i = 0; i < run.length - 1; i++) add(run.slice(i, i + 2));
+        });
+        return out;
+    }
+
+    function relatedNotes(note) {
+        var curId = String(note.id);
+        var curTags = normalizeTags(note.tags);
+        var curCat = normalizeCategory(note.category);
+        var curGrams = titleGrams(note.title);
+        var linked = {};
+        if (linkIndex) {
+            ((linkIndex.out && linkIndex.out[curId]) || []).forEach(function (id) { linked[id] = '引用了这篇'; });
+            ((linkIndex.back && linkIndex.back[curId]) || []).forEach(function (id) {
+                linked[id] = linked[id] ? '互相关联' : '被这篇引用';
+            });
+        }
+
+        var list = [];
+        allNotes.forEach(function (n) {
+            var id = String(n.id);
+            if (id === curId) return;
+            var tags = normalizeTags(n.tags);
+            var shared = curTags.filter(function (t) { return tags.indexOf(t) >= 0; });
+            var grams = titleGrams(n.title);
+            var hits = curGrams.filter(function (g) { return grams.indexOf(g) >= 0; });
+            var sameCat = normalizeCategory(n.category) === curCat;
+            var score = shared.length * 4 + Math.min(hits.length, 4) * 1.5 + (sameCat ? 1 : 0) + (linked[id] ? 6 : 0);
+            if (score < 2) return;
+
+            var reason = [];
+            if (linked[id]) reason.push(linked[id]);
+            if (shared.length) {
+                reason.push('共同标签 ' + shared.slice(0, 2).map(function (t) { return '#' + t; }).join(' '));
+            }
+            if (hits.length && !shared.length) reason.push('标题相近');
+            if (!reason.length && sameCat) reason.push('同一个分类');
+
+            list.push({ note: n, score: score, reason: reason.join(' · '), time: noteTime(n) });
+        });
+        list.sort(function (a, b) {
+            if (b.score !== a.score) return b.score - a.score;
+            return b.time - a.time;
+        });
+        return list.slice(0, 4);
+    }
+
+    function backlinkNotes(note) {
+        if (!linkIndex || !linkIndex.back) return [];
+        var out = [];
+        (linkIndex.back[String(note.id)] || []).forEach(function (id) {
+            if (String(id) === String(note.id)) return;
+            var n = findNoteById(id);
+            if (n) out.push(n);
+        });
+        out.sort(function (a, b) { return noteTime(b) - noteTime(a); });
+        return out;
+    }
+
+    function extraLinkHtml(n, why) {
+        var id = String(n.id);
+        return '<li><a class="note-rel-link" data-note-id="' + escapeHtml(id) + '" href="notes.html?note=' +
+            encodeURIComponent(id) + '"><span class="note-rel-title">' + escapeHtml(n.title || '无标题') +
+            '</span>' + (why ? '<span class="note-rel-why">' + escapeHtml(why) + '</span>' : '') + '</a></li>';
+    }
+
+    function buildExtrasHtml(note) {
+        var html = '';
+        var rel = relatedNotes(note);
+        if (rel.length) {
+            html += '<section class="note-extra-block"><h4 class="note-extra-title">相关笔记</h4><ul class="note-rel-list">' +
+                rel.map(function (it) { return extraLinkHtml(it.note, it.reason); }).join('') + '</ul></section>';
+        }
+        var back = backlinkNotes(note);
+        if (back.length) {
+            html += '<section class="note-extra-block"><h4 class="note-extra-title">引用这篇的笔记 <span class="note-extra-count">' +
+                back.length + '</span></h4><ul class="note-rel-list">' +
+                back.map(function (n) { return extraLinkHtml(n, formatDate(lastTouch(n))); }).join('') + '</ul></section>';
+        }
+        return html;
+    }
+
+    function renderNoteExtras(note) {
+        if (!note || !NoteModal.isOpen()) return;
+        NoteModal.setExtras(buildExtrasHtml(note));
+        var sig = listSignature();
+        var ready = !!(linkIndex && linkIndexSig === sig);
+        if (ready) return;
+        var noteId = String(note.id);
+        ensureLinkIndex(function () {
+            if (!NoteModal.isOpen() || !activeNote || String(activeNote.id) !== noteId) return;
+            NoteModal.setExtras(buildExtrasHtml(activeNote));
+        });
+    }
+
+    // 内链与相关笔记在 Notes 页内直接切换，不刷新整页
+    document.addEventListener('click', function (e) {
+        var a = e.target && e.target.closest ? e.target.closest('a.note-inner-link, a.note-rel-link') : null;
+        if (!a || !NoteModal.isOpen()) return;
+        var id = a.getAttribute('data-note-id');
+        if (!id) return;
+        var target = findNoteById(id);
+        if (!target) return;   // 列表里暂时没有就交给 href 正常跳转
+        e.preventDefault();
+        e.stopPropagation();
+        openNote(target);
+    });
 
     function noteMeta(note) {
         return formatTime(note.created_at) + ' · ' + categoryLabel(note.category) +
@@ -717,6 +1018,7 @@
         var key = String(note.id);
         var stamp = lastTouch(note);   // 用最后改动时间当版本号
         openingId = key;
+        activeNote = note;
         setUrlNote(key);               // 地址栏记下这一篇，方便收藏和转给别人
 
         var hit = contentCache[key];
@@ -725,11 +1027,12 @@
                 title: note.title || '无标题',
                 meta: noteMeta(note),
                 keyword: currentKw,
-                html: hit.html
+                html: resolveInnerLinksHtml(hit.html)
             }, {
                 onClose: clearUrlNote,
                 linkUrl: noteLink(note)
             });
+            renderNoteExtras(note);
             return;
         }
 
@@ -759,7 +1062,9 @@
             var content = safeContentHtml(row.content) || '<p>（这条笔记还没有正文）</p>';
             contentCache[key] = { t: stamp, html: content };
             saveContentCache(contentCache);
-            NoteModal.setBody(content);
+            NoteModal.setBody(resolveInnerLinksHtml(content), function () {
+                renderNoteExtras(note);
+            });
         });
     }
 
@@ -1078,6 +1383,22 @@
         allNotes = data || [];
         writeCache(allNotes);
         paint(!cached);
+
+        // 直接带 ?note= 进来且没有本地列表时，正文可能先于列表打开；
+        // 列表回来后补一次内链解析和相关笔记
+        if (activeNote && NoteModal.isOpen()) {
+            var fresh = findNoteById(activeNote.id);
+            if (fresh) {
+                activeNote = fresh;
+                var openBody = NoteModal.body();
+                var openText = openBody ? (openBody.textContent || '') : '';
+                if (/\[\[[^\[\]\n]{1,80}\]\]/.test(openText)) {
+                    openNote(fresh);   // 正文已在本机缓存，重开不会多发请求
+                    return;
+                }
+                renderNoteExtras(fresh);
+            }
+        }
     }
 
     window.addEventListener('hashchange', function () {
@@ -1239,6 +1560,7 @@
         // 本地列表缓存里就有：网络都不用，正文命中缓存就是零请求
         var cachedList = readCache();
         if (cachedList) {
+            if (!allNotes.length) allNotes = cachedList;   // 让正文里的 [[标题]] 立刻能解析
             for (var i = 0; i < cachedList.length; i++) {
                 if (String(cachedList[i].id) === id) {
                     openNote(cachedList[i]);
@@ -1300,7 +1622,7 @@
         loadNotes();
     }
     </script>
-    <script src="/js/site-search.js?v=20261222-16" defer></script>
-    <script src="/js/pwa.js?v=20261222-16" defer></script>
+    <script src="/js/site-search.js?v=20261222-17" defer></script>
+    <script src="/js/pwa.js?v=20261222-17" defer></script>
 </body>
 </html>

@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-20">
-    <link rel="stylesheet" href="style.css?v=20261222-20">
-    <link rel="stylesheet" href="widget.css?v=20261222-20">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-21">
+    <link rel="stylesheet" href="style.css?v=20261222-21">
+    <link rel="stylesheet" href="widget.css?v=20261222-21">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-20" defer></script>
+    <script src="js/theme.js?v=20261222-21" defer></script>
 
 </head>
 <body class="container">
@@ -117,6 +117,7 @@
                             <button type="button" class="rail-item" data-panel="tab" aria-pressed="false">六线谱</button>
                             <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
                             <button type="button" class="rail-item" data-panel="rec" aria-pressed="false">录音回放</button>
+                            <button type="button" class="rail-item" data-panel="player" aria-pressed="false">A-B 播放器</button>
                         </div>
                     </nav>
                 </div>
@@ -337,6 +338,82 @@
 
             <p class="widget-hint">
                 录音用浏览器自带的 MediaRecorder，首次使用需要允许麦克风权限（仅 HTTPS 或 localhost 可用）；录到的声音只存在当前页面内存里，刷新页面或关闭标签页就清空，不会上传到服务器。每录一条会自动放进列表：第一条设为 A，之后最新一条设为 B；也可以在任意一条后面手动「设为 A / 设为 B」。「A→B 连播」会先播 A 再播 B，勾「循环」就反复对比；播放受右上角全局音量与静音控制。最多保留最近 8 条，最长时长可选 15 / 30 / 60 秒，到时间自动停止。
+            </p>
+        </section>
+
+        <!-- ===== A-B 播放器 ===== -->
+        <section class="widget-card pl-card" id="playerCard" hidden>
+            <div class="widget-head">
+                <h3>A-B 播放器</h3>
+                <p>播放本机 MP3 / M4A · 设 A / B 点循环 · 文件不上传</p>
+            </div>
+
+            <div class="pl-source">
+                <label class="pl-file-btn" for="plFile">选择音频文件</label>
+                <input type="file" id="plFile" accept=".mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,audio/*" multiple hidden>
+                <button type="button" id="plClearList" class="w-clear" disabled>清空列表</button>
+                <span class="pl-msg" id="plMsg" aria-live="polite">支持 MP3、M4A 等音频，可一次选多首；也可以把文件直接拖到这张卡片里</span>
+            </div>
+
+            <div class="pl-now">
+                <div class="pl-title" id="plTitle">还没有选择音频</div>
+                <div class="pl-sub" id="plSub">本地文件 · 只在本机播放 · 刷新页面后列表清空</div>
+            </div>
+
+            <div class="pl-seek-row">
+                <span class="pl-time" id="plCur">00:00</span>
+                <div class="pl-seek-wrap" id="plSeekWrap">
+                    <div class="pl-seek-track" aria-hidden="true">
+                        <div class="pl-seek-fill" id="plFill"></div>
+                        <div class="pl-ab-band" id="plAbBand" hidden></div>
+                    </div>
+                    <input type="range" id="plSeek" class="pl-seek" min="0" max="1000" step="1" value="0" aria-label="播放进度">
+                </div>
+                <span class="pl-time" id="plDur">00:00</span>
+            </div>
+
+            <div class="w-bar pl-transport">
+                <button type="button" id="plPrev" class="w-btn" disabled>⏮ 上一首</button>
+                <button type="button" id="plPlay" class="w-btn pl-play">▶ 播放</button>
+                <button type="button" id="plNext" class="w-btn" disabled>下一首 ⏭</button>
+                <label class="w-field">倍速
+                    <select id="plRate" aria-label="播放倍速">
+                        <option value="0.5">0.5×</option>
+                        <option value="0.7">0.7×</option>
+                        <option value="0.85">0.85×</option>
+                        <option value="1" selected>1.0×</option>
+                        <option value="1.25">1.25×</option>
+                        <option value="1.5">1.5×</option>
+                    </select>
+                </label>
+                <label class="w-field"><input type="checkbox" id="plListLoop" checked> 列表循环</label>
+            </div>
+
+            <div class="pl-ab-box">
+                <div class="w-bar pl-ab-bar">
+                    <button type="button" id="plSetA" class="w-btn" disabled>设 A 点</button>
+                    <button type="button" id="plSetB" class="w-btn" disabled>设 B 点</button>
+                    <label class="w-field pl-ab-toggle"><input type="checkbox" id="plABLoop" disabled> A-B 循环</label>
+                    <span class="pl-ab-info" id="plAbInfo">A — · B —</span>
+                    <button type="button" id="plClearAB" class="w-clear" disabled>清除 A/B</button>
+                </div>
+                <div class="w-bar pl-nudge">
+                    <span class="w-field">微调 A
+                        <button type="button" id="plAminus" class="w-btn pl-nudge-btn" disabled aria-label="A 点往前 0.5 秒">−0.5s</button>
+                        <button type="button" id="plAplus" class="w-btn pl-nudge-btn" disabled aria-label="A 点往后 0.5 秒">+0.5s</button>
+                    </span>
+                    <span class="w-field">微调 B
+                        <button type="button" id="plBminus" class="w-btn pl-nudge-btn" disabled aria-label="B 点往前 0.5 秒">−0.5s</button>
+                        <button type="button" id="plBplus" class="w-btn pl-nudge-btn" disabled aria-label="B 点往后 0.5 秒">+0.5s</button>
+                    </span>
+                </div>
+            </div>
+
+            <ul class="pl-list" id="plList"></ul>
+            <p class="pl-empty" id="plEmpty">还没有音频。点「选择音频文件」，或把 MP3 / M4A 拖到这张卡片里。</p>
+
+            <p class="widget-hint">
+                选择或拖入本机 MP3、M4A 等音频后即可播放，可一次选多首组成临时列表；文件只在当前页面里用 Blob 地址播放，不上传、不写入服务器，刷新页面或关闭标签页后列表清空。播放到 A 点之后点「设 A 点」、到 B 点之后点「设 B 点」，会自动开启 A-B 循环，播放超过 B 点就跳回 A 点；可用 ±0.5 秒微调，也能手动取消「A-B 循环」。点进度条可任意跳转，拖入新文件或切走工具面板会自动停声。倍速和列表循环记在本机，A/B 点会按「文件名 + 大小 + 修改时间」记在本机，下次重新选同一首会自动恢复。播放音量跟随右上角全局音量与静音；焦点不在输入框或按钮上时，空格播放/暂停，A 设 A 点，B 设 B 点，L 开关 A-B 循环。
             </p>
         </section>
 
@@ -981,10 +1058,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261222-20"></script>
-    <script src="widget.js?v=20261222-20"></script>
-    <script src="js/site-search.js?v=20261222-20" defer></script>
-    <script src="js/pwa.js?v=20261222-20" defer></script>
+    <script src="js/wake-lock.js?v=20261222-21"></script>
+    <script src="widget.js?v=20261222-21"></script>
+    <script src="js/site-search.js?v=20261222-21" defer></script>
+    <script src="js/pwa.js?v=20261222-21" defer></script>
 </body>
 </html>
 

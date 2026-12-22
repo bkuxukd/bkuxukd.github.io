@@ -7906,6 +7906,800 @@ var earReady = false;
             return recApi;
         }
 
+        // ===================================================================
+        // A-B 播放器（本地音频）：MP3/M4A 上传/拖入、列表播放、A-B 循环
+        // ===================================================================
+        var playerApi = null;
+
+        function ensurePlayer() {
+            if (playerApi) return playerApi;
+            playerApi = (function initPlayer() {
+                var card = document.getElementById('playerCard');
+                var fileInput = document.getElementById('plFile');
+                var clearListBtn = document.getElementById('plClearList');
+                var msgEl = document.getElementById('plMsg');
+                var titleEl = document.getElementById('plTitle');
+                var subEl = document.getElementById('plSub');
+                var curEl = document.getElementById('plCur');
+                var durEl = document.getElementById('plDur');
+                var fillEl = document.getElementById('plFill');
+                var abBand = document.getElementById('plAbBand');
+                var seek = document.getElementById('plSeek');
+                var prevBtn = document.getElementById('plPrev');
+                var playBtn = document.getElementById('plPlay');
+                var nextBtn = document.getElementById('plNext');
+                var rateSel = document.getElementById('plRate');
+                var listLoopChk = document.getElementById('plListLoop');
+                var setABtn = document.getElementById('plSetA');
+                var setBBtn = document.getElementById('plSetB');
+                var abLoopChk = document.getElementById('plABLoop');
+                var abInfo = document.getElementById('plAbInfo');
+                var clearABBtn = document.getElementById('plClearAB');
+                var aMinus = document.getElementById('plAminus');
+                var aPlus = document.getElementById('plAplus');
+                var bMinus = document.getElementById('plBminus');
+                var bPlus = document.getElementById('plBplus');
+                var listEl = document.getElementById('plList');
+                var emptyEl = document.getElementById('plEmpty');
+                if (!card || !fileInput || !playBtn || !seek || !listEl) {
+                    return { stop: function () {} };
+                }
+
+                var AB_KEY = 'bxd.player.ab.v1';
+                var tracks = [];
+                var currentId = null;
+                var seqNo = 0;
+                var audio = null;
+                var rafId = 0;
+                var abA = null;
+                var abB = null;
+                var abLoop = false;
+                var seekHeld = false;
+                var abStore = {};
+
+                try {
+                    var storedAb = JSON.parse(localStorage.getItem(AB_KEY) || '{}');
+                    if (storedAb && typeof storedAb === 'object' && !Array.isArray(storedAb)) abStore = storedAb;
+                } catch (e) { abStore = {}; }
+
+                function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+                function validPoint(v) {
+                    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+                }
+
+                function saveAbStore() {
+                    var keys = Object.keys(abStore);
+                    if (keys.length > 120) {
+                        keys.slice(0, keys.length - 120).forEach(function (k) { delete abStore[k]; });
+                    }
+                    try { localStorage.setItem(AB_KEY, JSON.stringify(abStore)); } catch (e) {}
+                }
+
+                function fingerprint(file) {
+                    return (file.name || '') + '|' + (file.size || 0) + '|' + (file.lastModified || 0);
+                }
+
+                function isAudioFile(file) {
+                    var name = (file && file.name ? file.name : '').toLowerCase();
+                    if (/\.(mp3|m4a|aac|wav|ogg|oga|flac|opus|weba)$/.test(name)) return true;
+                    return !!(file && file.type && file.type.indexOf('audio/') === 0);
+                }
+
+                function escapeHtml(str) {
+                    return String(str).replace(/[&<>"']/g, function (ch) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+                    });
+                }
+
+                function fmtSize(bytes) {
+                    var n = Number(bytes) || 0;
+                    if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+                    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB';
+                    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+                    return n + ' B';
+                }
+
+                function fmtClock(sec, tenth) {
+                    if (typeof sec !== 'number' || !isFinite(sec) || sec < 0) sec = 0;
+                    var m = Math.floor(sec / 60);
+                    var s = sec - m * 60;
+                    var mStr = (m < 10 ? '0' : '') + m;
+                    if (tenth) {
+                        var tx = (Math.floor(s * 10 + 1e-6) / 10).toFixed(1);
+                        if (parseFloat(tx) < 10) tx = '0' + tx;
+                        return mStr + ':' + tx;
+                    }
+                    var si = Math.floor(s + 1e-6);
+                    return mStr + ':' + (si < 10 ? '0' : '') + si;
+                }
+
+                function setMsg(text, warn) {
+                    if (!msgEl) return;
+                    msgEl.textContent = text || '';
+                    msgEl.classList.toggle('is-warn', !!warn);
+                }
+
+                function getTrack(id) {
+                    for (var i = 0; i < tracks.length; i++) {
+                        if (tracks[i].id === id) return tracks[i];
+                    }
+                    return null;
+                }
+
+                function currentTrack() {
+                    return currentId ? getTrack(currentId) : null;
+                }
+
+                function currentDuration() {
+                    var tr = currentTrack();
+                    if (tr && tr.dur > 0) return tr.dur;
+                    if (audio && isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+                    return 0;
+                }
+
+                function saveAbForTrack() {
+                    var tr = currentTrack();
+                    if (!tr) return;
+                    tr.abA = abA;
+                    tr.abB = abB;
+                    if (abA == null && abB == null) {
+                        delete abStore[tr.key];
+                    } else {
+                        abStore[tr.key] = { a: abA, b: abB };
+                    }
+                    saveAbStore();
+                }
+
+                function updateAbUi() {
+                    var tr = currentTrack();
+                    var has = !!tr;
+                    var hasBoth = has && abA != null && abB != null && abB > abA + 0.1;
+                    if (!hasBoth) {
+                        abLoop = false;
+                        abLoopChk.checked = false;
+                    }
+                    abLoopChk.disabled = !hasBoth;
+                    clearABBtn.disabled = !has || (abA == null && abB == null);
+                    aMinus.disabled = aPlus.disabled = !has || abA == null;
+                    bMinus.disabled = bPlus.disabled = !has || abB == null;
+                    abInfo.textContent = 'A ' + (has && abA != null ? fmtClock(abA, true) : '—') +
+                        ' · B ' + (has && abB != null ? fmtClock(abB, true) : '—');
+                    var dur = currentDuration();
+                    if (hasBoth && dur > 0) {
+                        var left = clamp(abA / dur * 100, 0, 100);
+                        var right = clamp(abB / dur * 100, 0, 100);
+                        abBand.hidden = false;
+                        abBand.style.left = left + '%';
+                        abBand.style.width = Math.max(0, right - left) + '%';
+                    } else {
+                        abBand.hidden = true;
+                    }
+                }
+
+                function updateUi() {
+                    var tr = currentTrack();
+                    var has = !!tr;
+                    var playing = !!(audio && audio.src && !audio.paused && !audio.ended);
+                    playBtn.textContent = playing ? '■ 暂停' : '▶ 播放';
+                    playBtn.classList.toggle('is-playing', playing);
+                    prevBtn.disabled = tracks.length < 2;
+                    nextBtn.disabled = tracks.length < 2;
+                    setABtn.disabled = !has;
+                    setBBtn.disabled = !has;
+                    if (clearListBtn) clearListBtn.disabled = !tracks.length;
+                    seek.disabled = !has;
+                    if (!has) {
+                        if (titleEl) titleEl.textContent = '还没有选择音频';
+                        if (subEl) subEl.textContent = '本地文件 · 只在本机播放 · 刷新页面后列表清空';
+                        curEl.textContent = '00:00';
+                        durEl.textContent = '00:00';
+                        fillEl.style.width = '0%';
+                        seek.value = '0';
+                    } else {
+                        var idx = tracks.indexOf(tr);
+                        if (titleEl) titleEl.textContent = tr.name || '未命名音频';
+                        if (subEl) {
+                            subEl.textContent = '第 ' + (idx + 1) + ' / ' + tracks.length + ' 首 · ' +
+                                fmtSize(tr.size) + (tr.dur > 0 ? ' · ' + fmtClock(tr.dur, false) : ' · 读取时长…');
+                        }
+                    }
+                    updateAbUi();
+                }
+
+                function updateTimeUi(t) {
+                    var dur = currentDuration();
+                    if (typeof t !== 'number' || !isFinite(t) || t < 0) t = 0;
+                    curEl.textContent = fmtClock(t, false);
+                    durEl.textContent = dur > 0 ? fmtClock(dur, false) : '00:00';
+                    var pct = dur > 0 ? clamp(t / dur * 100, 0, 100) : 0;
+                    fillEl.style.width = pct.toFixed(2) + '%';
+                    if (!seekHeld) seek.value = String(Math.round(pct * 10));
+                }
+
+                function renderList() {
+                    if (!tracks.length) {
+                        listEl.innerHTML = '';
+                        if (emptyEl) emptyEl.hidden = false;
+                        updateUi();
+                        return;
+                    }
+                    if (emptyEl) emptyEl.hidden = true;
+                    var html = '';
+                    for (var i = 0; i < tracks.length; i++) {
+                        var t = tracks[i];
+                        var cur = t.id === currentId;
+                        var playing = cur && audio && !audio.paused && !audio.ended;
+                        html += '<li class="pl-item' + (cur ? ' is-current' : '') + (playing ? ' is-playing' : '') + '" data-id="' + t.id + '">' +
+                            '<button type="button" class="pl-pick" data-act="pick">' +
+                            '<span class="pl-pick-title">' + (playing ? '♪ ' : '') + escapeHtml(t.name || '未命名音频') + '</span>' +
+                            '<span class="pl-pick-meta">' + (i + 1) + ' · ' +
+                            (t.error ? '无法读取' : (t.dur > 0 ? fmtClock(t.dur, false) : '读取中…')) +
+                            ' · ' + fmtSize(t.size) + '</span>' +
+                            '</button>' +
+                            '<button type="button" class="w-clear pl-del" data-act="del">移除</button>' +
+                            '</li>';
+                    }
+                    listEl.innerHTML = html;
+                    updateUi();
+                }
+
+                function applyRate() {
+                    var rate = parseFloat(rateSel.value);
+                    if (!isFinite(rate) || rate <= 0) rate = 1;
+                    if (!audio) return;
+                    try {
+                        audio.defaultPlaybackRate = rate;
+                        audio.playbackRate = rate;
+                        audio.preservesPitch = true;
+                        audio.webkitPreservesPitch = true;
+                        audio.mozPreservesPitch = true;
+                    } catch (e) {}
+                }
+
+                function stopRaf() {
+                    if (rafId) {
+                        cancelAnimationFrame(rafId);
+                        rafId = 0;
+                    }
+                }
+
+                function checkAbLoop() {
+                    if (!abLoop || abA == null || abB == null || !audio || audio.paused) return;
+                    var t = audio.currentTime || 0;
+                    if (t >= abB - 0.02 || t < abA - 0.25) {
+                        try { audio.currentTime = abA; } catch (e) {}
+                    }
+                }
+
+                function rafLoop() {
+                    rafId = 0;
+                    if (!audio || audio.paused) return;
+                    checkAbLoop();
+                    updateTimeUi(audio.currentTime || 0);
+                    rafId = requestAnimationFrame(rafLoop);
+                }
+
+                function startRaf() {
+                    if (!rafId && audio && !audio.paused) rafId = requestAnimationFrame(rafLoop);
+                }
+
+                function ensureAudio() {
+                    if (audio) return audio;
+                    audio = new Audio();
+                    audio.preload = 'metadata';
+                    audio.volume = clamp(masterLevel(), 0, 1);
+                    onMasterChange(function (level) {
+                        if (audio) audio.volume = clamp(level, 0, 1);
+                    });
+                    audio.addEventListener('loadedmetadata', function () {
+                        var tr = currentTrack();
+                        if (tr && isFinite(audio.duration) && audio.duration > 0) {
+                            tr.dur = audio.duration;
+                            tr.error = false;
+                            if (abA != null && abA >= tr.dur) abA = null;
+                            if (abB != null && abB > tr.dur) abB = tr.dur;
+                            if (abA != null && abB != null && abB <= abA + 0.1) abB = null;
+                            saveAbForTrack();
+                        }
+                        applyRate();
+                        updateTimeUi(audio.currentTime || 0);
+                        renderList();
+                    });
+                    audio.addEventListener('timeupdate', function () {
+                        checkAbLoop();
+                        updateTimeUi(audio.currentTime || 0);
+                    });
+                    audio.addEventListener('play', function () {
+                        updateUi();
+                        renderList();
+                        startRaf();
+                    });
+                    audio.addEventListener('pause', function () {
+                        stopRaf();
+                        updateUi();
+                        renderList();
+                    });
+                    audio.addEventListener('ended', function () {
+                        stopRaf();
+                        onEnded();
+                    });
+                    audio.addEventListener('error', function () {
+                        var tr = currentTrack();
+                        if (tr) tr.error = true;
+                        stopRaf();
+                        setMsg('无法播放这个文件，可能不是浏览器支持的音频格式', true);
+                        renderList();
+                    });
+                    return audio;
+                }
+
+                function selectTrack(id, autoplay) {
+                    var tr = getTrack(id);
+                    if (!tr) return;
+                    if (currentId && currentId !== id) saveAbForTrack();
+                    currentId = id;
+                    abA = validPoint(tr.abA);
+                    abB = validPoint(tr.abB);
+                    if (abA != null && abB != null && abB <= abA + 0.1) abB = null;
+                    abLoop = false;
+                    abLoopChk.checked = false;
+                    var a = ensureAudio();
+                    a.pause();
+                    a.src = tr.url;
+                    try { a.load(); } catch (e) {}
+                    applyRate();
+                    updateTimeUi(0);
+                    renderList();
+                    setMsg('已载入：' + (tr.name || '音频') + (autoplay ? '' : '；点「播放」开始'));
+                    if (autoplay) play();
+                }
+
+                function play() {
+                    var tr = currentTrack();
+                    if (!tr) {
+                        if (tracks.length) {
+                            selectTrack(tracks[0].id, true);
+                        } else {
+                            setMsg('请先选择或拖入音频文件', true);
+                        }
+                        return;
+                    }
+                    var a = ensureAudio();
+                    if (!a.src) {
+                        a.src = tr.url;
+                        try { a.load(); } catch (e) {}
+                    }
+                    applyRate();
+                    if (abLoop && abA != null && abB != null) {
+                        var t = a.currentTime || 0;
+                        if (t < abA - 0.25 || t >= abB - 0.02) {
+                            try { a.currentTime = abA; } catch (e) {}
+                        }
+                    }
+                    var p = a.play();
+                    if (p && p.catch) {
+                        p.catch(function (err) {
+                            if (err && err.name === 'NotAllowedError') {
+                                setMsg('浏览器阻止了播放，请再点一次「播放」', true);
+                            } else {
+                                setMsg('播放失败：' + ((err && err.message) || '文件可能不受支持'), true);
+                            }
+                            updateUi();
+                            renderList();
+                        });
+                    }
+                }
+
+                function togglePlay() {
+                    if (audio && audio.src && !audio.paused) {
+                        audio.pause();
+                    } else {
+                        play();
+                    }
+                }
+
+                function stepTrack(delta) {
+                    if (!tracks.length) return;
+                    var tr = currentTrack();
+                    var idx = tr ? tracks.indexOf(tr) : -1;
+                    var wasPlaying = !!(audio && audio.src && !audio.paused);
+                    var nextIdx = (idx + delta + tracks.length) % tracks.length;
+                    selectTrack(tracks[nextIdx].id, wasPlaying);
+                }
+
+                function onEnded() {
+                    var tr = currentTrack();
+                    if (!tr) {
+                        updateUi();
+                        return;
+                    }
+                    var idx = tracks.indexOf(tr);
+                    var nextIdx = -1;
+                    if (listLoopChk.checked) {
+                        nextIdx = (idx + 1) % tracks.length;
+                    } else if (idx + 1 < tracks.length) {
+                        nextIdx = idx + 1;
+                    }
+                    if (nextIdx >= 0 && tracks[nextIdx]) {
+                        if (tracks[nextIdx].id === tr.id) {
+                            try { audio.currentTime = 0; } catch (e) {}
+                            play();
+                        } else {
+                            selectTrack(tracks[nextIdx].id, true);
+                        }
+                    } else {
+                        updateUi();
+                        renderList();
+                        setMsg('播放结束');
+                    }
+                }
+
+                function probeTrack(track) {
+                    var probe = new Audio();
+                    var done = false;
+                    function finish(ok) {
+                        if (done) return;
+                        done = true;
+                        track.loading = false;
+                        if (ok && isFinite(probe.duration) && probe.duration > 0) {
+                            track.dur = probe.duration;
+                        } else if (!ok) {
+                            track.error = true;
+                        }
+                        if (track.dur > 0) {
+                            if (track.abA != null && track.abA >= track.dur) track.abA = null;
+                            if (track.abB != null && track.abB > track.dur) track.abB = track.dur;
+                            if (track.abA != null && track.abB != null && track.abB <= track.abA + 0.1) track.abB = null;
+                        }
+                        if (track.id === currentId) {
+                            if (audio && audio.src === track.url) {
+                                updateTimeUi(audio.currentTime || 0);
+                            }
+                        }
+                        renderList();
+                        try {
+                            probe.removeAttribute('src');
+                            probe.load();
+                        } catch (e) {}
+                    }
+                    probe.preload = 'metadata';
+                    probe.addEventListener('loadedmetadata', function () { finish(true); });
+                    probe.addEventListener('error', function () { finish(false); });
+                    probe.src = track.url;
+                    try { probe.load(); } catch (e) { finish(false); }
+                }
+
+                function addFiles(fileList) {
+                    var arr = Array.prototype.slice.call(fileList || []);
+                    if (!arr.length) return;
+                    var added = [];
+                    var rejected = [];
+                    arr.forEach(function (file) {
+                        if (!isAudioFile(file)) {
+                            rejected.push(file.name || '文件');
+                            return;
+                        }
+                        var key = fingerprint(file);
+                        var saved = abStore[key] && typeof abStore[key] === 'object' ? abStore[key] : {};
+                        var track = {
+                            id: 'p' + (++seqNo),
+                            name: file.name || ('音频 ' + seqNo),
+                            file: file,
+                            url: URL.createObjectURL(file),
+                            dur: 0,
+                            size: file.size || 0,
+                            key: key,
+                            abA: validPoint(saved.a),
+                            abB: validPoint(saved.b),
+                            error: false,
+                            loading: true
+                        };
+                        if (track.abA != null && track.abB != null && track.abB <= track.abA + 0.1) track.abB = null;
+                        tracks.push(track);
+                        added.push(track);
+                    });
+                    var notice = '';
+                    var noticeWarn = false;
+                    if (rejected.length) {
+                        notice = '已跳过不支持的文件：' + rejected.slice(0, 3).join('、') + (rejected.length > 3 ? '…' : '');
+                        noticeWarn = true;
+                    } else if (added.length) {
+                        notice = '已加入 ' + added.length + ' 首音频' + (tracks.length > added.length ? '，列表共 ' + tracks.length + ' 首' : '');
+                    }
+                    added.forEach(probeTrack);
+                    if (!currentId && tracks.length) {
+                        selectTrack(tracks[0].id, false);
+                    } else {
+                        renderList();
+                    }
+                    if (notice) setMsg(notice, noticeWarn);
+                }
+
+                function removeTrack(id) {
+                    var tr = getTrack(id);
+                    if (!tr) return;
+                    var wasCurrent = id === currentId;
+                    var wasPlaying = !!(audio && audio.src && !audio.paused);
+                    if (wasCurrent) saveAbForTrack();
+                    if (wasCurrent && audio) audio.pause();
+                    var idx = tracks.indexOf(tr);
+                    tracks.splice(idx, 1);
+                    try { URL.revokeObjectURL(tr.url); } catch (e) {}
+                    if (wasCurrent) {
+                        currentId = null;
+                        abA = null;
+                        abB = null;
+                        abLoop = false;
+                        abLoopChk.checked = false;
+                        if (audio) {
+                            try {
+                                audio.removeAttribute('src');
+                                audio.load();
+                            } catch (e) {}
+                        }
+                        if (tracks.length) {
+                            selectTrack(tracks[Math.min(idx, tracks.length - 1)].id, wasPlaying);
+                        } else {
+                            renderList();
+                            updateTimeUi(0);
+                        }
+                    } else {
+                        renderList();
+                    }
+                    setMsg(tracks.length ? '已移除：' + (tr.name || '音频') : '列表已清空');
+                }
+
+                function clearAll() {
+                    if (!tracks.length) return;
+                    if (audio) {
+                        audio.pause();
+                        try {
+                            audio.removeAttribute('src');
+                            audio.load();
+                        } catch (e) {}
+                    }
+                    tracks.forEach(function (t) {
+                        try { URL.revokeObjectURL(t.url); } catch (e) {}
+                    });
+                    tracks = [];
+                    currentId = null;
+                    abA = null;
+                    abB = null;
+                    abLoop = false;
+                    abLoopChk.checked = false;
+                    renderList();
+                    updateTimeUi(0);
+                    setMsg('列表已清空');
+                }
+
+                function setPointAtCurrent(which) {
+                    var tr = currentTrack();
+                    if (!tr || !audio) return;
+                    var t = audio.currentTime || 0;
+                    if (which === 'a') {
+                        if (abB != null && t >= abB - 0.25) {
+                            setMsg('A 点需要设在 B 点前面；请先调整 B 点或把进度往前拖', true);
+                            return;
+                        }
+                        abA = Math.round(Math.max(0, t) * 100) / 100;
+                        if (abB != null && abB - abA < 0.2) abB = null;
+                        if (abB == null) abLoop = false;
+                        saveAbForTrack();
+                        setMsg('已设 A 点：' + fmtClock(abA, true) + (abB != null ? '；再设 B 点后会自动开启 A-B 循环' : ''));
+                    } else {
+                        var autoA = abA == null;
+                        if (autoA) abA = 0;
+                        if (t <= abA + 0.2) {
+                            setMsg('B 点需要在 A 点之后；把播放位置往后拖一点再设 B 点', true);
+                            return;
+                        }
+                        abB = Math.round(Math.min(t, tr.dur > 0 ? tr.dur : t) * 100) / 100;
+                        abLoop = true;
+                        abLoopChk.checked = true;
+                        saveAbForTrack();
+                        setMsg((autoA ? 'A 点自动设为 00:00.0；' : '') + '已设 B 点：' + fmtClock(abB, true) + '，A-B 循环已开启');
+                    }
+                    updateUi();
+                }
+
+                function nudgePoint(which, delta) {
+                    var tr = currentTrack();
+                    if (!tr) return;
+                    var maxDur = currentDuration();
+                    if (which === 'a') {
+                        if (abA == null) return;
+                        var na = Math.max(0, abA + delta);
+                        if (abB != null && na >= abB - 0.2) na = Math.max(0, abB - 0.2);
+                        abA = Math.round(na * 100) / 100;
+                    } else {
+                        if (abB == null) return;
+                        var nb = abB + delta;
+                        if (maxDur > 0) nb = Math.min(maxDur, nb);
+                        if (abA != null && nb <= abA + 0.2) nb = maxDur > 0 ? Math.min(maxDur, abA + 0.2) : abA + 0.2;
+                        nb = Math.max(0, nb);
+                        abB = Math.round(nb * 100) / 100;
+                    }
+                    saveAbForTrack();
+                    updateUi();
+                    setMsg((which === 'a' ? 'A' : 'B') + ' 点已微调到 ' + fmtClock(which === 'a' ? abA : abB, true));
+                }
+
+                function clearAB() {
+                    abA = null;
+                    abB = null;
+                    abLoop = false;
+                    abLoopChk.checked = false;
+                    saveAbForTrack();
+                    updateUi();
+                    setMsg('已清除 A/B 点');
+                }
+
+                function toggleAbLoop() {
+                    if (abA == null || abB == null || abB <= abA + 0.1) {
+                        setMsg('先设好 A 点和 B 点，再开启 A-B 循环', true);
+                        return;
+                    }
+                    abLoop = !abLoop;
+                    abLoopChk.checked = abLoop;
+                    setMsg(abLoop ? ('A-B 循环已开启：' + fmtClock(abA, true) + ' → ' + fmtClock(abB, true)) : 'A-B 循环已关闭');
+                }
+
+                // 初始读取本机偏好
+                var savedPrefs = WState.get('player') || {};
+                if (savedPrefs && typeof savedPrefs === 'object') {
+                    if (typeof savedPrefs.rate === 'string' && rateSel.querySelector('option[value="' + savedPrefs.rate + '"]')) {
+                        rateSel.value = savedPrefs.rate;
+                    }
+                    if (savedPrefs.listLoop === false) listLoopChk.checked = false;
+                }
+                function savePrefs() {
+                    WState.set('player', { rate: rateSel.value, listLoop: !!listLoopChk.checked });
+                }
+
+                // ===== 事件绑定 =====
+                fileInput.addEventListener('change', function () {
+                    addFiles(fileInput.files);
+                    fileInput.value = '';
+                });
+                if (clearListBtn) clearListBtn.addEventListener('click', clearAll);
+                playBtn.addEventListener('click', togglePlay);
+                prevBtn.addEventListener('click', function () { stepTrack(-1); });
+                nextBtn.addEventListener('click', function () { stepTrack(1); });
+                rateSel.addEventListener('change', function () {
+                    applyRate();
+                    savePrefs();
+                    setMsg('播放速度：' + rateSel.value + '×');
+                });
+                listLoopChk.addEventListener('change', savePrefs);
+
+                setABtn.addEventListener('click', function () { setPointAtCurrent('a'); setABtn.blur(); });
+                setBBtn.addEventListener('click', function () { setPointAtCurrent('b'); setBBtn.blur(); });
+                abLoopChk.addEventListener('change', function () {
+                    if (abLoopChk.checked && (abA == null || abB == null || abB <= abA + 0.1)) {
+                        abLoopChk.checked = false;
+                        abLoop = false;
+                        setMsg('先设好 A 点和 B 点，再开启 A-B 循环', true);
+                        return;
+                    }
+                    abLoop = abLoopChk.checked;
+                    setMsg(abLoop ? ('A-B 循环已开启：' + fmtClock(abA, true) + ' → ' + fmtClock(abB, true)) : 'A-B 循环已关闭');
+                });
+                clearABBtn.addEventListener('click', clearAB);
+                aMinus.addEventListener('click', function () { nudgePoint('a', -0.5); aMinus.blur(); });
+                aPlus.addEventListener('click', function () { nudgePoint('a', 0.5); aPlus.blur(); });
+                bMinus.addEventListener('click', function () { nudgePoint('b', -0.5); bMinus.blur(); });
+                bPlus.addEventListener('click', function () { nudgePoint('b', 0.5); bPlus.blur(); });
+
+                seek.addEventListener('pointerdown', function () { seekHeld = true; });
+                window.addEventListener('pointerup', function () { seekHeld = false; });
+                window.addEventListener('pointercancel', function () { seekHeld = false; });
+                seek.addEventListener('input', function () {
+                    var tr = currentTrack();
+                    if (!tr || !audio) return;
+                    var dur = currentDuration();
+                    if (!dur) return;
+                    var t = (parseFloat(seek.value) || 0) / 1000 * dur;
+                    if (abLoop && abA != null && abB != null) {
+                        if (t < abA) t = abA;
+                        else if (t >= abB) t = Math.max(abA, abB - 0.05);
+                    }
+                    try { audio.currentTime = t; } catch (e) {}
+                    updateTimeUi(t);
+                });
+                seek.addEventListener('change', function () {
+                    seekHeld = false;
+                    var tr = currentTrack();
+                    if (!tr || !audio) return;
+                    var dur = currentDuration();
+                    if (!dur) return;
+                    var t = (parseFloat(seek.value) || 0) / 1000 * dur;
+                    if (abLoop && abA != null && abB != null) {
+                        if (t < abA) t = abA;
+                        else if (t >= abB) t = Math.max(abA, abB - 0.05);
+                    }
+                    try { audio.currentTime = t; } catch (e) {}
+                    updateTimeUi(t);
+                });
+
+                listEl.addEventListener('click', function (e) {
+                    var target = e.target;
+                    var btn = target && target.closest ? target.closest('[data-act]') : null;
+                    if (!btn) return;
+                    var li = btn.closest('.pl-item');
+                    var id = li && li.getAttribute('data-id');
+                    if (!id) return;
+                    if (btn.getAttribute('data-act') === 'del') {
+                        removeTrack(id);
+                        return;
+                    }
+                    if (id === currentId) {
+                        togglePlay();
+                    } else {
+                        selectTrack(id, true);
+                    }
+                });
+
+                // 拖入文件
+                ['dragenter', 'dragover'].forEach(function (evt) {
+                    card.addEventListener(evt, function (e) {
+                        if (!e.dataTransfer) return;
+                        e.preventDefault();
+                        try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+                        card.classList.add('is-dragover');
+                    });
+                });
+                card.addEventListener('dragleave', function (e) {
+                    if (!e.relatedTarget || !card.contains(e.relatedTarget)) card.classList.remove('is-dragover');
+                });
+                card.addEventListener('drop', function (e) {
+                    e.preventDefault();
+                    card.classList.remove('is-dragover');
+                    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                        addFiles(e.dataTransfer.files);
+                    }
+                });
+
+                // 面板内快捷键：A 设 A，B 设 B，L 开关 A-B（空格由底部全局监听处理）
+                document.addEventListener('keydown', function (e) {
+                    if (typeof currentPanel === 'undefined' || currentPanel !== 'player') return;
+                    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+                    var t = e.target;
+                    if (t && t.closest && t.closest('input, textarea, select, button, a, summary, [contenteditable="true"]')) return;
+                    var k = (e.key || '').toLowerCase();
+                    if (k === 'a') {
+                        e.preventDefault();
+                        setPointAtCurrent('a');
+                    } else if (k === 'b') {
+                        e.preventDefault();
+                        setPointAtCurrent('b');
+                    } else if (k === 'l') {
+                        e.preventDefault();
+                        toggleAbLoop();
+                    }
+                });
+
+                window.addEventListener('beforeunload', function () {
+                    tracks.forEach(function (t) {
+                        try { URL.revokeObjectURL(t.url); } catch (e) {}
+                    });
+                });
+
+                renderList();
+                updateUi();
+
+                return {
+                    stop: function () {
+                        stopRaf();
+                        if (audio && !audio.paused) audio.pause();
+                        updateUi();
+                        renderList();
+                    }
+                };
+            })();
+            return playerApi;
+        }
+
         // 把各工具卡底部的长说明收进「说明」折叠条
         (function initHintCollapse() {
             var hints = document.querySelectorAll('.widget-card > .widget-hint');
@@ -7941,7 +8735,8 @@ var earReady = false;
             prog: 'progCard',
             tab: 'tabCard',
             tuner: 'tunerCard',
-            rec: 'recCard'
+            rec: 'recCard',
+            player: 'playerCard'
         };
         var PANEL_GROUP = {
             drums: 'practice',
@@ -7959,7 +8754,8 @@ var earReady = false;
             prog: 'theory',
             tab: 'utility',
             tuner: 'utility',
-            rec: 'utility'
+            rec: 'utility',
+            player: 'utility'
         };
         var currentPanel = 'drums';
         var activeGroup = 'practice';
@@ -7980,7 +8776,8 @@ var earReady = false;
             caged: ensureCaged,
             staff: ensureStaff,
             tab: ensureTab,
-            rec: ensureRec
+            rec: ensureRec,
+            player: ensurePlayer
         };
 
         // ===== 常用工具收藏与最近使用 =====
@@ -8131,6 +8928,7 @@ var earReady = false;
             if (name !== 'staff' && staffApi) staffApi.stop();
             if (name !== 'tab' && tabApi) tabApi.stop();
             if (name !== 'rec' && recApi) recApi.stop();
+            if (name !== 'player' && playerApi) playerApi.stop();
 
             // 第一次点开哪个工具，才初始化哪个模块
             if (ENSURE_PANEL[name]) ENSURE_PANEL[name]();
@@ -8178,6 +8976,7 @@ var earReady = false;
             else if (currentPanel === 'metro') btn = document.getElementById('metroPlay');
             else if (currentPanel === 'scaleTrain') btn = document.getElementById('sgPlay');
             else if (currentPanel === 'prog') btn = document.getElementById('progPlay');
+            else if (currentPanel === 'player') btn = document.getElementById('plPlay');
             if (!btn) return;
             e.preventDefault();
             btn.click();

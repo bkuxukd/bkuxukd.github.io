@@ -1,5 +1,5 @@
 ﻿# 扫 tabs 目录，生成 tabs/index.json
-# 用法：双击项目根的「更新谱库.bat」，或在这里右键「使用 PowerShell 运行」
+# 用法：双击 tools 目录的「更新谱库.bat」，或在这里右键「使用 PowerShell 运行」
 
 $ErrorActionPreference = 'Stop'
 

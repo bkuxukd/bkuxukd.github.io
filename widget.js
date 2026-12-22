@@ -366,6 +366,7 @@
         (function initBackup() {
             var KEYS = [
                 'bxd.widget.v1', 'bxd.master.v1', 'theme', 'noteFontScale',
+                'bxd.noteModal.width',
                 'bxd.notes.favs.v1', 'bxd.notes.sort', 'bxd.practice.v1',
                 'bxd.tabs.meta.v1', 'bxd.prog.saved.v1'
             ];

@@ -486,6 +486,50 @@ header nav li {
 [data-theme="dark"] .heat-modal-card {
   box-shadow: 0 24px 64px -22px rgba(0, 0, 0, 0.9);
 }
+/* PC 预览宽度三档 */
+.heat-modal-card[data-width="wide"] {
+  width: min(48rem, 92vw);
+}
+.heat-modal-card[data-width="full"] {
+  width: min(72rem, 94vw);
+}
+.heat-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+.note-width-btn {
+  width: auto;
+  margin: 0;
+  padding: 0.16rem 0.55rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pico-muted-color);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.note-width-btn:hover {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+}
+.note-width-btn:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .heat-modal-card,
+  .heat-modal-card[data-width="wide"],
+  .heat-modal-card[data-width="full"] {
+    width: min(30rem, 100%);
+  }
+  .note-width-btn { display: none; }
+}
 @keyframes heatModalIn {
   from { opacity: 0; transform: translateY(8px) scale(0.99); }
   to { opacity: 1; transform: none; }

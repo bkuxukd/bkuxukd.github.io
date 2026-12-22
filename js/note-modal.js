@@ -26,12 +26,22 @@
     // 正文字号：与 Notes 页工具栏共用同一档位与同一个本地记忆键
     var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
     var FONT_KEY = 'noteFontScale';
+    // 预览宽度三档：标准 / 宽 / 全宽
+    var WIDTH_MODES = [
+        { key: 'normal', label: '标准' },
+        { key: 'wide', label: '宽' },
+        { key: 'full', label: '全宽' }
+    ];
+    var WIDTH_KEY = 'bxd.noteModal.width';
 
     var TEMPLATE = [
         '<div class="heat-modal-card" role="dialog" aria-modal="true" aria-labelledby="noteModalTitle">',
         '  <div class="heat-modal-top">',
         '    <span class="heat-modal-meta" data-el="meta"></span>',
-        '    <button type="button" class="heat-modal-close" data-el="close" aria-label="关闭">×</button>',
+        '    <div class="heat-modal-actions">',
+        '      <button type="button" class="note-width-btn" data-el="widthbtn" aria-label="切换预览宽度">宽度：标准</button>',
+        '      <button type="button" class="heat-modal-close" data-el="close" aria-label="关闭">×</button>',
+        '    </div>',
         '  </div>',
         '  <h3 class="heat-modal-title" id="noteModalTitle" data-el="title"></h3>',
         '  <div class="note-modal-tools">',
@@ -92,7 +102,9 @@
 
         dom = {
             root: root,
+            card: root.querySelector('.heat-modal-card'),
             meta: root.querySelector('[data-el="meta"]'),
+            widthBtn: root.querySelector('[data-el="widthbtn"]'),
             close: root.querySelector('[data-el="close"]'),
             title: root.querySelector('[data-el="title"]'),
             copy: root.querySelector('[data-el="copy"]'),
@@ -120,6 +132,7 @@
 
     function bind() {
         dom.close.addEventListener('click', close);
+        dom.widthBtn.addEventListener('click', cycleWidth);
         dom.root.addEventListener('click', function (e) {
             if (e.target === dom.root) close();
         });
@@ -217,6 +230,42 @@
         var idx = readFontIndex();
         document.documentElement.style.setProperty('--note-scale', FONT_SCALES[idx]);
         syncFontButtons(idx);
+    }
+
+    // ---------- 预览宽度（PC 三档切换） ----------
+
+    function readWidthIndex() {
+        var saved = '';
+        try { saved = localStorage.getItem(WIDTH_KEY) || ''; } catch (e) {}
+        for (var i = 0; i < WIDTH_MODES.length; i++) {
+            if (WIDTH_MODES[i].key === saved) return i;
+        }
+        return 0;
+    }
+
+    function syncWidthButton(idx) {
+        if (!dom || !dom.card || !dom.widthBtn) return;
+        if (typeof idx !== 'number') idx = readWidthIndex();
+        var mode = WIDTH_MODES[idx] || WIDTH_MODES[0];
+        if (mode.key === 'normal') dom.card.removeAttribute('data-width');
+        else dom.card.setAttribute('data-width', mode.key);
+        dom.widthBtn.textContent = '宽度：' + mode.label;
+        dom.widthBtn.title = '点击切换预览宽度：标准 / 宽 / 全宽';
+        dom.widthBtn.setAttribute('aria-label', '切换预览宽度，当前：' + mode.label);
+    }
+
+    function applyWidthIndex(idx) {
+        var mode = WIDTH_MODES[idx] || WIDTH_MODES[0];
+        try { localStorage.setItem(WIDTH_KEY, mode.key); } catch (e) {}
+        syncWidthButton(idx);
+    }
+
+    function cycleWidth() {
+        applyWidthIndex((readWidthIndex() + 1) % WIDTH_MODES.length);
+    }
+
+    function syncWidthFromStore() {
+        syncWidthButton(readWidthIndex());
     }
 
     // ---------- 复制全文 ----------
@@ -526,6 +575,7 @@
         closeCb = (opts && opts.onClose) || null;
         d.link.hidden = !linkUrl;
         syncFontFromStore();
+        syncWidthFromStore();
 
         d.meta.textContent = current.meta || '';
         d.title.textContent = current.title || '无标题';

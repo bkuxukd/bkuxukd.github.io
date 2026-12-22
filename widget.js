@@ -5763,6 +5763,8 @@ var earReady = false;
             var countingIn = false;
             var countInTimer = 0;
             var countGain = null;
+            var LOCAL_FILE = location.protocol === 'file:';
+            var LOCAL_FILE_TIP = '当前是直接打开本地文件（file://），浏览器不允许这种方式加载六线谱音源，所以无法试听和读取谱库。请双击 tools 里的「本地预览.bat」用本地服务打开，或使用线上 bxd.info。';
 
             function cancelCountIn() {
                 if (countInTimer) { clearTimeout(countInTimer); countInTimer = 0; }
@@ -6331,6 +6333,15 @@ var earReady = false;
             function loadLib() {
                 if (libStarted || !libBox || !libList || !libMeta) return;
                 libStarted = true;
+                if (LOCAL_FILE) {
+                    var localHint = document.createElement('li');
+                    localHint.className = 'at-lib-hint';
+                    localHint.textContent = '直接双击本地网页时，浏览器不让页面读取 tabs 目录和音源，所以谱库列表和试听都用不了。请双击 tools\\本地预览.bat 用本地服务打开，或者用线上 bxd.info；也可以继续点「选择谱文件」或「载入示例」看谱。';
+                    libList.appendChild(localHint);
+                    libMeta.textContent = '本地文件模式';
+                    libBox.hidden = false;
+                    return;
+                }
                 fetch('tabs/index.json', { cache: 'no-store' })
                     .then(function (r) {
                         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -6412,6 +6423,10 @@ var earReady = false;
 
             playBtn.addEventListener('click', function () {
                 if (!api) return;
+                if (LOCAL_FILE) {
+                    status(LOCAL_FILE_TIP, true);
+                    return;
+                }
                 if (countingIn) {
                     cancelCountIn();
                     playBtn.textContent = '播放';

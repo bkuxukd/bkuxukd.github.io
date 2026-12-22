@@ -5726,7 +5726,6 @@ var earReady = false;
             if (tabApi) return tabApi;
             tabApi = (function initTab() {
             var fileInput = document.getElementById('atFile');
-            var sampleBtn = document.getElementById('atSample');
             var playBtn = document.getElementById('atPlay');
             var stopBtn = document.getElementById('atStop');
             var speedSel = document.getElementById('atSpeed');
@@ -6336,7 +6335,7 @@ var earReady = false;
                 if (LOCAL_FILE) {
                     var localHint = document.createElement('li');
                     localHint.className = 'at-lib-hint';
-                    localHint.textContent = '直接双击本地网页时，浏览器不让页面读取 tabs 目录和音源，所以谱库列表和试听都用不了。请双击 tools\\本地预览.bat 用本地服务打开，或者用线上 bxd.info；也可以继续点「选择谱文件」或「载入示例」看谱。';
+                    localHint.textContent = '直接双击本地网页时，浏览器不让页面读取 tabs 目录和音源，所以谱库列表和试听都用不了。请双击 tools\\本地预览.bat 用本地服务打开，或者用线上 bxd.info；也可以继续点「选择谱文件」看谱。';
                     libList.appendChild(localHint);
                     libMeta.textContent = '本地文件模式';
                     libBox.hidden = false;
@@ -6391,34 +6390,9 @@ var earReady = false;
                     .catch(function () { /* 没建索引就不显示这一块 */ });
             }
 
-            var SAMPLE = [
-                '\\title "示例 · 音阶练习"',
-                '\\subtitle "bxd.info"',
-                '\\tempo 88',
-                '\\tuning e5 b4 g4 d4 a3 e3',
-                '.',
-                ':4 0.6 1.6 3.6 0.5 | 2.5 3.5 0.4 2.4 |',
-                '3.4 0.3 2.3 1.2 | 3.2 0.2 1.2 0.1 |',
-                '3.1.1'
-            ].join('\n');
-
-            function withApi(fn) {
-                if (api) { fn(); return; }
-                loadEngine(function () {
-                    if (boot()) fn();
-                });
-            }
-
             fileInput.addEventListener('change', function () {
                 loadFile(fileInput.files && fileInput.files[0]);
                 fileInput.value = '';
-            });
-
-            sampleBtn.addEventListener('click', function () {
-                withApi(function () {
-                    status('正在排版示例…');
-                    api.tex(SAMPLE);
-                });
             });
 
             playBtn.addEventListener('click', function () {

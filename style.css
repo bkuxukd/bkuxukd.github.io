@@ -2930,6 +2930,11 @@ footer {
 .link-ac {
   position: absolute;
   z-index: 40;
+  /* Pico 会在 button 上重定义 --pico-color（按钮文字反色），
+     这里先在容器上取主题正文色，避免候选项按钮继承成白色 */
+  --link-ac-text: var(--pico-color);
+  --link-ac-muted: var(--pico-muted-color);
+  --link-ac-primary: var(--pico-primary);
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
@@ -2957,7 +2962,7 @@ footer {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--pico-color);
+  color: var(--link-ac-text);
   font-size: 0.8rem;
   font-weight: 400;
   line-height: 1.45;
@@ -2967,27 +2972,27 @@ footer {
 .link-ac-item:hover,
 .link-ac-item.is-active {
   background: rgba(148, 163, 184, 0.16);
-  color: var(--pico-color);
+  color: var(--link-ac-text);
   outline: none;
 }
 .link-ac-title {
   min-width: 0;
-  color: var(--pico-color);
+  color: var(--link-ac-text);
   overflow-wrap: anywhere;
 }
 .link-ac-item:hover .link-ac-title,
 .link-ac-item.is-active .link-ac-title {
-  color: var(--pico-primary);
+  color: var(--link-ac-primary);
 }
 .link-ac-meta {
   flex: 0 0 auto;
   font-size: 0.68rem;
-  color: var(--pico-muted-color);
+  color: var(--link-ac-muted);
 }
 .link-ac-empty {
   padding: 0.45rem 0.55rem;
   font-size: 0.76rem;
-  color: var(--pico-muted-color);
+  color: var(--link-ac-muted);
   white-space: nowrap;
 }
 

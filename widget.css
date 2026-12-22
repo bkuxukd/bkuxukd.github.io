@@ -14,6 +14,12 @@
       --at-accent: #9d8be8;
       --at-paper: #15131d;
       --at-edge: #3a3546;
+      /* Widget 页暗色下把辅助文字和边框稍微提亮，小字和分隔线更容易辨认 */
+      --pico-muted-color: #96a0b3;
+      --pico-muted-border-color: #2b3342;
+      --widget-ok: #7bd88c;
+      --widget-bad: #ff938a;
+      --widget-accent-ink: #17141f;
     }
 
     /* ===== 左右分栏：左侧工具导航 + 右侧功能面板 ===== */
@@ -2261,4 +2267,125 @@
       .widget-backup .backup-msg { flex-basis: 100%; }
       .at-lib-tools input[type="search"] { flex-basis: 100%; }
       .prog-save-bar .prog-msg { flex-basis: 100%; }
+    }
+
+    /* ===== 暗色模式：各组件配色统一微调 ===== */
+    /* 浅紫 / 浅绿实心控件在暗色下已变亮，文字改用深色墨色，避免白字发虚 */
+    [data-theme="dark"] .iv-note.is-on,
+    [data-theme="dark"] .piano .pk.is-target,
+    [data-theme="dark"] .ch-pc.is-root,
+    [data-theme="dark"] .strum-slot.is-now,
+    [data-theme="dark"] .at-btn.is-main,
+    [data-theme="dark"] .at-btn.is-main:hover,
+    [data-theme="dark"] .at-btn.is-main:focus {
+      color: var(--widget-accent-ink);
+    }
+    [data-theme="dark"] .c5-svg g.seg.is-on text { fill: var(--widget-accent-ink); }
+    [data-theme="dark"] .sc-lab { fill: var(--widget-accent-ink); }
+
+    /* 五度圈 / 和弦 / 和弦进行：悬停与当前步在深色底上略提亮 */
+    [data-theme="dark"] .c5-svg .seg-bg.is-alt { fill: rgba(255, 255, 255, 0.045); }
+    [data-theme="dark"] .c5-svg .seg-bg:hover { fill: rgba(157, 139, 232, 0.24); }
+    [data-theme="dark"] .ch-pc.is-on { background: rgba(157, 139, 232, 0.20); color: #c9beff; }
+    [data-theme="dark"] .ch-capo,
+    [data-theme="dark"] .at-pres-bar { background: rgba(255, 255, 255, 0.035); }
+    [data-theme="dark"] .ch-capo-item.is-bad { border-color: var(--widget-bad); color: var(--widget-bad); }
+    [data-theme="dark"] .prog-cell.is-now { background: rgba(157, 139, 232, 0.18); }
+    [data-theme="dark"] .prog-cell.is-bad {
+      border-color: var(--widget-bad);
+      border-left-color: var(--widget-bad);
+      color: var(--widget-bad);
+    }
+
+    /* 播放中的按钮：给一点青色底，和静止状态区分开 */
+    [data-theme="dark"] .w-btn.is-playing { background: rgba(1, 170, 255, 0.12); }
+    [data-theme="dark"] .widget-pin.is-on { background: rgba(1, 170, 255, 0.14); }
+
+    /* 正误反馈统一用更亮的绿 / 红，保证在深色底上的可读性 */
+    [data-theme="dark"] .fb-key.is-right,
+    [data-theme="dark"] .ear-opt.is-right,
+    [data-theme="dark"] .ear-feed.is-right,
+    [data-theme="dark"] .st-feed.is-right,
+    [data-theme="dark"] .widget-backup .backup-msg.ok,
+    [data-theme="dark"] .prog-save-bar .prog-msg.ok {
+      color: var(--widget-ok);
+    }
+    [data-theme="dark"] .fb-key.is-right,
+    [data-theme="dark"] .ear-opt.is-right {
+      border-color: var(--widget-ok);
+      background: rgba(123, 216, 140, 0.12);
+    }
+    [data-theme="dark"] .widget-sound-bar .w-btn[aria-pressed="true"],
+    [data-theme="dark"] .fb-key.is-wrong,
+    [data-theme="dark"] .ear-opt.is-wrong,
+    [data-theme="dark"] .ear-feed.is-wrong,
+    [data-theme="dark"] .st-feed.is-wrong,
+    [data-theme="dark"] .widget-backup .backup-msg.err,
+    [data-theme="dark"] .prog-save-bar .prog-msg.err {
+      color: var(--widget-bad);
+    }
+    [data-theme="dark"] .fb-key.is-wrong,
+    [data-theme="dark"] .ear-opt.is-wrong {
+      border-color: var(--widget-bad);
+      background: rgba(255, 147, 138, 0.12);
+    }
+    [data-theme="dark"] .fb-dot.is-ok { fill: #63c46a; stroke: #63c46a; }
+    [data-theme="dark"] .fb-dot.is-wrong { fill: var(--widget-bad); stroke: var(--widget-bad); }
+    [data-theme="dark"] .fb-dot.is-sol {
+      fill: rgba(99, 196, 106, 0.22);
+      stroke: #63c46a;
+    }
+    [data-theme="dark"] .fb-dot.is-sol.is-ok { fill: #63c46a; stroke: #63c46a; }
+    [data-theme="dark"] .drum-mute:hover { border-color: var(--widget-bad); color: var(--widget-bad); }
+    [data-theme="dark"] .drum-mute.is-muted {
+      background: #a84743;
+      border-color: #a84743;
+      color: #fff;
+    }
+
+    /* 键盘对照：暗色下白键压成深灰，不再是一整块刺眼的白色 */
+    [data-theme="dark"] .kb-tabs { background: rgba(255, 255, 255, 0.035); }
+    [data-theme="dark"] .kb-tab.is-active { background: rgba(99, 196, 106, 0.14); color: #8be29a; }
+    [data-theme="dark"] .kb-chip { background: #63c46a; color: #101611; }
+    [data-theme="dark"] .kb-white {
+      border-color: #4d5565;
+      border-bottom-color: #343b48;
+      background: linear-gradient(#434a58, #313744);
+    }
+    [data-theme="dark"] .kb-white:hover { background: linear-gradient(#3c5a45, #29422f); }
+    [data-theme="dark"] .kb-black {
+      border-color: #06070a;
+      border-bottom-color: #000;
+      background: linear-gradient(#262b33, #0a0c10);
+    }
+    [data-theme="dark"] .kb-white.is-on {
+      background: linear-gradient(#3a7d48, #22502e);
+      border-color: #63c46a;
+    }
+    [data-theme="dark"] .kb-black.is-on {
+      background: linear-gradient(#357a43, #14361d);
+      border-color: #63c46a;
+    }
+    [data-theme="dark"] .kb-white .kb-key-label { color: #b6f2c2; }
+    [data-theme="dark"] .kb-white.is-hit:not(.is-on) .kb-key-label { color: #d6dde6; }
+    [data-theme="dark"] .kb-key:focus-visible { outline-color: #8be29a; }
+    [data-theme="dark"] .kb-dot { background: #63c46a; box-shadow: 0 0 0 2px rgba(99, 196, 106, 0.24); }
+    [data-theme="dark"] .kb-black .kb-dot { background: #7bd88c; box-shadow: 0 0 0 1.5px rgba(123, 216, 140, 0.26); }
+
+    /* 六线谱：主按钮和暗色谱纸边缘 */
+    [data-theme="dark"] .at-stage { border-color: var(--at-edge); }
+    [data-theme="dark"] .at-btn.outline { color: var(--pico-primary-hover); }
+    [data-theme="dark"] .at-lib-item .mt { color: #8f99aa; }
+
+    /* 手机端当前工具 / 分组选中态：暗色下不用亮青底配白字 */
+    @media (max-width: 640px) {
+      [data-theme="dark"] .widget-rail .rail-item.active {
+        border-color: rgba(1, 170, 255, 0.55);
+        background: rgba(1, 170, 255, 0.16);
+        color: var(--pico-primary-hover);
+      }
+      [data-theme="dark"] .rail-mobile-groups .rail-group-chip.active {
+        background: rgba(1, 170, 255, 0.14);
+        color: var(--pico-primary-hover);
+      }
     }

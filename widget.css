@@ -1215,10 +1215,14 @@
     .sc-dot.is-in {
       fill: var(--iv-accent);
       stroke: var(--iv-accent);
+      stroke-opacity: 1;
+      opacity: 1;
     }
     .sc-dot.is-root {
       fill: var(--drum-on);
       stroke: var(--drum-on);
+      stroke-opacity: 1;
+      opacity: 1;
     }
     .sc-dot.is-out {
       opacity: 0.16;

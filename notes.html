@@ -18,8 +18,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css">
-    <link rel="stylesheet" href="style.css?v=20261222-1">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-7">
+    <link rel="stylesheet" href="style.css?v=20261222-7">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-1" defer></script>
+    <script src="js/theme.js?v=20261222-7" defer></script>
 </head>
 <body class="container">
 
@@ -60,7 +60,7 @@
         <section>
             <hgroup>
                 <h2>Notes</h2>
-                <p>按最近改动排序的公开笔记 · 只读浏览，发布请前往管理员后台</p>
+                <p>公开笔记 · 支持收藏置顶与排序，只读浏览，发布请前往管理员后台</p>
             </hgroup>
             <div class="view-switch" role="tablist" aria-label="切换笔记视图">
                 <button type="button" class="view-btn active" id="viewList" role="tab" aria-selected="true" data-view="list">列表</button>
@@ -78,6 +78,14 @@
         <section id="toolbarSection">
             <div class="notes-toolbar">
                 <div id="catFilter" class="cat-filter" aria-label="按分类筛选笔记"></div>
+                <label class="note-sort" for="noteSort">
+                    <span class="note-tools-label">排序</span>
+                    <select id="noteSort" aria-label="笔记排序方式">
+                        <option value="updated">最近改动</option>
+                        <option value="created">创建时间</option>
+                        <option value="title">标题</option>
+                    </select>
+                </label>
                 <div class="note-tools" aria-label="调整正文字号">
                     <span class="note-tools-label">字号</span>
                     <button type="button" id="fontMinus" class="font-btn" aria-label="缩小文字">A−</button>
@@ -105,8 +113,8 @@
     </footer>
 
     <!-- 公开页只读，直接用 PostgREST，不装 supabase-js（省 58KB） -->
-    <script src="assets/vendor/purify.min.js"></script>
-    <script src="js/note-modal.js?v=20261222-1"></script>
+    <script src="assets/vendor/purify.min.js?v=20261222-7"></script>
+    <script src="js/note-modal.js?v=20261222-7"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -162,6 +170,44 @@
     var searchMeta = document.getElementById('searchMeta');
     var viewListBtn = document.getElementById('viewList');
     var viewTagsBtn = document.getElementById('viewTags');
+    var noteSort = document.getElementById('noteSort');
+    var FAVS_KEY = 'bxd.notes.favs.v1';
+    var SORT_KEY = 'bxd.notes.sort';
+
+    function readFavs() {
+        try {
+            var arr = JSON.parse(localStorage.getItem(FAVS_KEY) || '[]');
+            return Array.isArray(arr) ? arr.map(String) : [];
+        } catch (e) { return []; }
+    }
+
+    function writeFavs(arr) {
+        try { localStorage.setItem(FAVS_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    function readSortPref() {
+        try {
+            var v = localStorage.getItem(SORT_KEY) || 'updated';
+            return (v === 'created' || v === 'title') ? v : 'updated';
+        } catch (e) { return 'updated'; }
+    }
+
+    function noteTime(note) {
+        var raw = note.updated_at || note.created_at || '';
+        var t = new Date(raw).getTime();
+        return isNaN(t) ? 0 : t;
+    }
+
+    var favIds = readFavs();
+    var currentSort = readSortPref();
+
+    function toggleFav(id) {
+        id = String(id);
+        var idx = favIds.indexOf(id);
+        if (idx >= 0) favIds.splice(idx, 1); else favIds.unshift(id);
+        writeFavs(favIds);
+        renderNotes();
+    }
 
     var allNotes = [];
     var filteredNotes = [];
@@ -768,6 +814,21 @@
 
         var right = document.createElement('span');
         right.className = 'note-meta-right';
+        var isFav = favIds.indexOf(String(note.id)) >= 0;
+        var favBtn = document.createElement('button');
+        favBtn.type = 'button';
+        favBtn.className = 'note-fav-btn' + (isFav ? ' is-on' : '');
+        favBtn.textContent = isFav ? '★' : '☆';
+        favBtn.title = isFav ? '取消收藏' : '收藏并置顶';
+        favBtn.setAttribute('aria-label', isFav ? '取消收藏这篇笔记' : '收藏并置顶这篇笔记');
+        favBtn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+        favBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleFav(note.id);
+        });
+        favBtn.addEventListener('keydown', function (e) { e.stopPropagation(); });
+        right.appendChild(favBtn);
         var catTag = document.createElement('span');
         catTag.className = 'cat-tag ' + categoryClass(note.category);
         catTag.textContent = categoryLabel(note.category);
@@ -796,7 +857,7 @@
 
         // 整卡可点：正文不在列表里铺开，点开后在浮层里读
         article.addEventListener('click', function (e) {
-            if (e.target.closest && e.target.closest('.tag-chip')) return;
+            if (e.target.closest && e.target.closest('.tag-chip, .note-fav-btn')) return;
             openNote(note);
         });
         article.addEventListener('keydown', function (e) {
@@ -811,6 +872,18 @@
 
     function renderNotes() {
         filteredNotes = allNotes.filter(passes);
+        filteredNotes.sort(function (a, b) {
+            var fa = favIds.indexOf(String(a.id)) >= 0 ? 0 : 1;
+            var fb = favIds.indexOf(String(b.id)) >= 0 ? 0 : 1;
+            if (fa !== fb) return fa - fb;
+            if (currentSort === 'title') {
+                return String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hans-CN');
+            }
+            if (currentSort === 'created') {
+                return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            }
+            return noteTime(b) - noteTime(a);
+        });
 
         var totalPages = Math.max(1, Math.ceil(filteredNotes.length / PAGE_SIZE));
         if (currentPage > totalPages) currentPage = totalPages;
@@ -1192,6 +1265,16 @@
         openNote(row);
     }
 
+    if (noteSort) {
+        noteSort.value = currentSort;
+        noteSort.addEventListener('change', function () {
+            currentSort = noteSort.value;
+            try { localStorage.setItem(SORT_KEY, currentSort); } catch (e) {}
+            currentPage = 1;
+            renderNotes();
+        });
+    }
+
     loadFontScale();
     applyFontScale();
     setView(pickInitialView(), true);
@@ -1204,5 +1287,7 @@
         loadNotes();
     }
     </script>
+    <script src="/js/site-search.js?v=20261222-7" defer></script>
+    <script src="/js/pwa.js?v=20261222-7" defer></script>
 </body>
 </html>

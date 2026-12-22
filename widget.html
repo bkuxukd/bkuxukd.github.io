@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css">
-    <link rel="stylesheet" href="style.css?v=20261222-1">
-    <link rel="stylesheet" href="widget.css?v=20261222-4">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-7">
+    <link rel="stylesheet" href="style.css?v=20261222-7">
+    <link rel="stylesheet" href="widget.css?v=20261222-7">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-1" defer></script>
+    <script src="js/theme.js?v=20261222-7" defer></script>
 
 </head>
 <body class="container">
@@ -69,6 +69,21 @@
                 <input type="range" id="masterVol" min="0" max="100" step="1" value="80" aria-label="全局音量">
                 <span class="sound-val" id="masterVolVal">80%</span>
                 <button type="button" id="masterMute" class="w-btn" aria-pressed="false">静音</button>
+            </div>
+            <div class="widget-meta-bar">
+                <div class="practice-overview" id="practiceOverview" aria-label="练习记录总览">
+                    <span class="po-title">本机练习</span>
+                    <span class="po-item">今日 <strong id="poCount">0</strong> 次</span>
+                    <span class="po-item">正确率 <strong id="poAcc">—</strong></span>
+                    <span class="po-item">连续 <strong id="poStreak">0</strong> 天</span>
+                    <button type="button" id="poClear" class="w-clear" title="清空本机练习统计">清空</button>
+                </div>
+                <div class="widget-backup" aria-label="设置备份">
+                    <button type="button" id="widgetExportBtn" class="w-btn">导出设置备份</button>
+                    <label class="btn-like" for="widgetImportFile">导入备份</label>
+                    <input type="file" id="widgetImportFile" accept="application/json,.json" hidden>
+                    <span class="backup-msg" id="widgetBackupMsg" aria-live="polite"></span>
+                </div>
             </div>
             <div class="widget-shell">
                 <div class="widget-nav">
@@ -433,6 +448,11 @@
                 <button type="button" id="kbPlay" class="w-btn">播放这些音</button>
             </div>
 
+            <div class="kb-input-row">
+                <button type="button" id="kbMidi" class="w-btn">连接 MIDI 键盘</button>
+                <span class="kb-input-hint" id="kbMidiStatus">电脑键盘：A W S E D F T G Y H U J K O L P ; 可直接弹奏</span>
+            </div>
+
             <div class="kb-chips" id="kbChips" aria-live="polite"></div>
 
             <div class="kb-scroll">
@@ -619,6 +639,18 @@
                 <button type="button" id="progUp" class="w-btn" title="整串和弦升半音，后缀保留">♯ 升半音</button>
             </div>
 
+            <div class="w-bar prog-save-bar">
+                <label class="w-field">我的进行
+                    <select id="progSaved" aria-label="已保存的和弦进行">
+                        <option value="">选择已保存的进行…</option>
+                    </select>
+                </label>
+                <button type="button" id="progSaveBtn" class="w-btn">保存当前</button>
+                <button type="button" id="progDeleteBtn" class="w-btn">删除</button>
+                <button type="button" id="progShareBtn" class="w-btn">复制分享链接</button>
+                <span class="w-field prog-msg" id="progShareMsg" aria-live="polite"></span>
+            </div>
+
             <div class="prog-meta" id="progMeta"></div>
 
             <div class="prog-strip" id="progStrip"></div>
@@ -769,6 +801,15 @@
                     <span class="t">谱库</span>
                     <span class="m" id="atLibMeta"></span>
                 </div>
+                <div class="at-lib-tools">
+                    <input type="search" id="atLibSearch" placeholder="搜标题、歌手、难度…" aria-label="搜索谱库" autocomplete="off">
+                    <select id="atLibFilter" aria-label="筛选谱库">
+                        <option value="all">全部</option>
+                        <option value="fav">我的收藏</option>
+                        <option value="recent">最近练过</option>
+                    </select>
+                    <select id="atLibDiff" aria-label="按难度筛选" hidden></select>
+                </div>
                 <ul id="atLibList" class="at-lib-list"></ul>
             </section>
 
@@ -836,7 +877,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="widget.js?v=20261222-4"></script>
+    <script src="js/wake-lock.js?v=20261222-7"></script>
+    <script src="widget.js?v=20261222-7"></script>
+    <script src="js/site-search.js?v=20261222-7" defer></script>
+    <script src="js/pwa.js?v=20261222-7" defer></script>
 </body>
 </html>
 

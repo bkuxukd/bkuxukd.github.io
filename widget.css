@@ -2089,3 +2089,172 @@
       .kb-bar .w-field { font-size: 0.78rem; }
       .kb-bar select { font-size: 0.78rem; padding: 0.28rem 1.5rem 0.28rem 0.45rem; }
     }
+
+    /* ===== 顶部：练习总览与设置备份 ===== */
+    .widget-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.8rem;
+      margin: 0 0 0.85rem;
+    }
+    .practice-overview,
+    .widget-backup {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.7rem;
+      font-size: 0.78rem;
+      color: var(--pico-muted-color);
+    }
+    .practice-overview .po-title {
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .practice-overview .po-item strong {
+      color: var(--pico-color);
+      font-weight: 600;
+    }
+    .practice-overview .w-clear {
+      padding: 0.16rem 0.42rem;
+      font-size: 0.72rem;
+    }
+    .widget-backup .w-btn,
+    .widget-backup .btn-like {
+      display: inline-flex;
+      align-items: center;
+      margin: 0;
+      padding: 0.24rem 0.6rem;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      width: auto;
+    }
+    .widget-backup .btn-like:hover,
+    .widget-backup .w-btn:hover {
+      border-color: var(--pico-primary);
+      color: var(--pico-primary);
+    }
+    .widget-backup .backup-msg {
+      font-size: 0.74rem;
+      color: var(--pico-muted-color);
+    }
+    .widget-backup .backup-msg.ok { color: #2f9e6b; }
+    .widget-backup .backup-msg.err { color: #d64545; }
+
+    /* ===== 键盘对照：QWERTY / MIDI 输入 ===== */
+    .kb-input-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem 0.7rem;
+      margin: 0.55rem 0 0.2rem;
+    }
+    .kb-input-row .w-btn {
+      margin: 0;
+      padding: 0.26rem 0.62rem;
+      font-size: 0.78rem;
+    }
+    .kb-input-hint {
+      font-size: 0.74rem;
+      color: var(--pico-muted-color);
+      line-height: 1.55;
+    }
+
+    /* ===== 和弦进行：保存与分享 ===== */
+    .prog-save-bar .prog-msg {
+      font-size: 0.74rem;
+      color: var(--pico-muted-color);
+    }
+    .prog-save-bar .prog-msg.ok { color: #2f9e6b; }
+    .prog-save-bar .prog-msg.err { color: #d64545; }
+
+    /* ===== 六线谱曲库：搜索、筛选与收藏 ===== */
+    .at-lib-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.45rem;
+      margin: 0 0 0.5rem;
+    }
+    .at-lib-tools input[type="search"] {
+      flex: 1 1 11rem;
+      min-width: 0;
+      width: auto;
+      margin: 0;
+      padding: 0.28rem 0.5rem;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      border: 1px solid var(--at-edge);
+      border-radius: 7px;
+      background: transparent;
+      color: inherit;
+      box-shadow: none;
+    }
+    .at-lib-tools select {
+      width: auto;
+      margin: 0;
+      padding: 0.26rem 1.55rem 0.26rem 0.5rem;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      border: 1px solid var(--at-edge);
+      border-radius: 7px;
+      background-color: transparent;
+      color: inherit;
+      box-shadow: none;
+    }
+    .at-lib-list li.at-lib-li {
+      display: flex;
+      align-items: stretch;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+    .at-lib-li .at-lib-item {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: auto;
+    }
+    .at-lib-li .at-lib-item .mt {
+      max-width: 48%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .at-lib-star {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.9rem;
+      margin: 0;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--pico-muted-color);
+      font-size: 0.92rem;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: none;
+    }
+    .at-lib-star:hover { border-color: var(--at-edge); color: var(--pico-primary); }
+    .at-lib-star.is-on { color: #d99a1e; }
+    [data-theme="dark"] .at-lib-star.is-on { color: #f2c14e; }
+    .at-lib-empty {
+      grid-column: 1 / -1;
+      font-size: 0.78rem;
+      color: var(--pico-muted-color);
+      padding: 0.45rem 0.1rem;
+      list-style: none;
+    }
+    @media (max-width: 640px) {
+      .widget-meta-bar { align-items: flex-start; }
+      .widget-backup .backup-msg { flex-basis: 100%; }
+      .at-lib-tools input[type="search"] { flex-basis: 100%; }
+      .prog-save-bar .prog-msg { flex-basis: 100%; }
+    }

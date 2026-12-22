@@ -231,6 +231,225 @@
         })();
 
         // ===================================================================
+        // 练习时屏幕常亮：各工具按需登记，全部停下后释放
+        // ===================================================================
+        function wakeOn(key) {
+            if (window.BxdWake) window.BxdWake.add(key);
+        }
+        function wakeOff(key) {
+            if (window.BxdWake) window.BxdWake.remove(key);
+        }
+
+        // ===================================================================
+        // 练习记录总览（本机存储）：今日练习次数、今日正确率、连续练习天数
+        // ===================================================================
+        var Practice = (function () {
+            var KEY = 'bxd.practice.v1';
+            var MAX_DAYS = 90;
+            var data = { days: {} };
+            var lastTouch = {};
+            var TOUCH_GAP = 10 * 60 * 1000;
+
+            try {
+                var raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+                if (raw && typeof raw === 'object' && raw.days && typeof raw.days === 'object') {
+                    data = raw;
+                }
+            } catch (e) {}
+
+            function pad(n) { return n < 10 ? '0' + n : '' + n; }
+            function dayKey(d) {
+                d = d || new Date();
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+            }
+            function shiftDay(key, delta) {
+                var p = key.split('-');
+                var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+                d.setDate(d.getDate() + delta);
+                return d;
+            }
+            function save() {
+                var keys = Object.keys(data.days || {}).sort();
+                if (keys.length > MAX_DAYS) {
+                    var keep = keys.slice(keys.length - MAX_DAYS);
+                    var next = {};
+                    keep.forEach(function (k) { next[k] = data.days[k]; });
+                    data.days = next;
+                }
+                try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+            }
+            function ensureDay() {
+                var k = dayKey();
+                if (!data.days[k] || typeof data.days[k] !== 'object') {
+                    data.days[k] = { count: 0, total: 0, correct: 0, tools: {} };
+                }
+                var day = data.days[k];
+                if (typeof day.count !== 'number') day.count = 0;
+                if (typeof day.total !== 'number') day.total = 0;
+                if (typeof day.correct !== 'number') day.correct = 0;
+                if (!day.tools || typeof day.tools !== 'object') day.tools = {};
+                return day;
+            }
+            function hasPractice(day) {
+                return !!(day && ((day.count || 0) > 0 || (day.total || 0) > 0));
+            }
+            function summary() {
+                var today = data.days[dayKey()] || null;
+                var count = today ? (today.count || 0) : 0;
+                var total = today ? (today.total || 0) : 0;
+                var correct = today ? (today.correct || 0) : 0;
+                var acc = total > 0 ? Math.round(correct / total * 100) : null;
+
+                var cursor = new Date();
+                if (!hasPractice(today)) cursor.setDate(cursor.getDate() - 1);
+                var streak = 0;
+                var guard = 0;
+                while (guard < 3660) {
+                    guard++;
+                    var d = data.days[dayKey(cursor)];
+                    if (!hasPractice(d)) break;
+                    streak++;
+                    cursor.setDate(cursor.getDate() - 1);
+                }
+                return { count: count, total: total, correct: correct, acc: acc, streak: streak };
+            }
+            function paint() {
+                var s = summary();
+                var c = document.getElementById('poCount');
+                var a = document.getElementById('poAcc');
+                var st = document.getElementById('poStreak');
+                if (c) c.textContent = String(s.count);
+                if (a) a.textContent = s.acc === null ? '—' : (s.acc + '%');
+                if (st) st.textContent = String(s.streak);
+            }
+
+            var clearBtn = document.getElementById('poClear');
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    if (!window.confirm('清空本机的练习统计？今日次数、正确率和连续天数都会归零。')) return;
+                    data = { days: {} };
+                    lastTouch = {};
+                    save();
+                    paint();
+                });
+            }
+            paint();
+
+            return {
+                touch: function (tool) {
+                    var now = Date.now();
+                    if (lastTouch[tool] && now - lastTouch[tool] < TOUCH_GAP) return;
+                    lastTouch[tool] = now;
+                    var day = ensureDay();
+                    day.count++;
+                    day.tools[tool] = (day.tools[tool] || 0) + 1;
+                    save();
+                    paint();
+                },
+                answer: function (tool, ok) {
+                    var day = ensureDay();
+                    day.total++;
+                    if (ok) day.correct++;
+                    save();
+                    paint();
+                },
+                summary: summary,
+                paint: paint
+            };
+        })();
+        function practiceTouch(tool) { Practice.touch(tool); }
+        function practiceAnswer(tool, ok) { Practice.answer(tool, !!ok); }
+
+        // ===================================================================
+        // 设置与收藏备份：跨电脑迁移 Widget 偏好、主题、收藏、练习记录
+        // ===================================================================
+        (function initBackup() {
+            var KEYS = [
+                'bxd.widget.v1', 'bxd.master.v1', 'theme', 'noteFontScale',
+                'bxd.notes.favs.v1', 'bxd.notes.sort', 'bxd.practice.v1',
+                'bxd.tabs.meta.v1', 'bxd.prog.saved.v1'
+            ];
+            var exportBtn = document.getElementById('widgetExportBtn');
+            var importFile = document.getElementById('widgetImportFile');
+            var msgEl = document.getElementById('widgetBackupMsg');
+            function say(msg, kind) {
+                if (!msgEl) return;
+                msgEl.textContent = msg || '';
+                msgEl.className = 'backup-msg' + (kind ? ' ' + kind : '');
+            }
+            if (exportBtn) {
+                exportBtn.addEventListener('click', function () {
+                    var payload = {
+                        app: 'bxd.info',
+                        kind: 'widget-backup',
+                        version: 1,
+                        exportedAt: new Date().toISOString(),
+                        data: {}
+                    };
+                    var n = 0;
+                    KEYS.forEach(function (k) {
+                        try {
+                            var v = localStorage.getItem(k);
+                            if (v !== null) { payload.data[k] = v; n++; }
+                        } catch (e) {}
+                    });
+                    try {
+                        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+                        var url = URL.createObjectURL(blob);
+                        var a = document.createElement('a');
+                        var d = new Date();
+                        var stamp = d.getFullYear() + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + (d.getDate() < 10 ? '0' : '') + d.getDate();
+                        a.href = url;
+                        a.download = 'bxd-backup-' + stamp + '.json';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+                        say('已导出 ' + n + ' 项设置', 'ok');
+                    } catch (e) {
+                        say('导出失败：浏览器不支持下载', 'err');
+                    }
+                });
+            }
+            if (importFile) {
+                importFile.addEventListener('change', function () {
+                    var file = importFile.files && importFile.files[0];
+                    if (!file) return;
+                    var reader = new FileReader();
+                    reader.onload = function () {
+                        try {
+                            var obj = JSON.parse(String(reader.result || ''));
+                            if (!obj || obj.app !== 'bxd.info' || obj.kind !== 'widget-backup' || !obj.data || typeof obj.data !== 'object') {
+                                throw new Error('bad format');
+                            }
+                            var n = 0;
+                            KEYS.forEach(function (k) {
+                                if (Object.prototype.hasOwnProperty.call(obj.data, k) && typeof obj.data[k] === 'string') {
+                                    try { localStorage.setItem(k, obj.data[k]); n++; } catch (e) {}
+                                }
+                            });
+                            if (!n) {
+                                say('备份里没有可导入的设置项', 'err');
+                                importFile.value = '';
+                                return;
+                            }
+                            say('已导入 ' + n + ' 项设置，正在刷新…', 'ok');
+                            setTimeout(function () { location.reload(); }, 600);
+                        } catch (e) {
+                            say('导入失败：不是有效的备份文件', 'err');
+                        }
+                        importFile.value = '';
+                    };
+                    reader.onerror = function () {
+                        say('导入失败：文件读不出来', 'err');
+                        importFile.value = '';
+                    };
+                    reader.readAsText(file, 'utf-8');
+                });
+            }
+        })();
+
+        // ===================================================================
         // 一、鼓机
         // ===================================================================
         var drumsApi = (function initDrums() {
@@ -726,6 +945,8 @@
 
             function start() {
                 var c = audioCtx();
+                wakeOn('drums');
+                practiceTouch('drums');
                 playing = true;
                 currentStep = 0;
                 queue = [];
@@ -738,6 +959,7 @@
             }
 
             function stop() {
+                wakeOff('drums');
                 playing = false;
                 if (timer) clearInterval(timer);
                 timer = null;
@@ -1051,6 +1273,8 @@
 
             function start() {
                 var c = audioCtx();
+                wakeOn('metro');
+                practiceTouch('metro');
                 playing = true;
                 idx = 0;
                 countInLeft = countInBox.checked ? num() : 0;
@@ -1064,6 +1288,7 @@
             }
 
             function stop() {
+                wakeOff('metro');
                 playing = false;
                 countInLeft = 0;
                 if (timer) clearInterval(timer);
@@ -1699,6 +1924,7 @@
             }
 
             function stop() {
+                wakeOff('tuner');
                 if (!stream && !timer) return;
                 if (timer) {
                     clearInterval(timer);
@@ -1746,6 +1972,8 @@
                     toggleBtn.textContent = '■ 停止';
                     toggleBtn.classList.add('is-playing');
                     centsEl.textContent = '正在听…';
+                    wakeOn('tuner');
+                    practiceTouch('tuner');
                     timer = setInterval(tick, 70);
                 }).catch(function (err) {
                     toggleBtn.disabled = false;
@@ -2831,6 +3059,12 @@
             var metaEl = document.getElementById('progMeta');
             var stripEl = document.getElementById('progStrip');
             var strumEl = document.getElementById('progStrum');
+            var savedSel = document.getElementById('progSaved');
+            var saveBtn = document.getElementById('progSaveBtn');
+            var delBtn = document.getElementById('progDeleteBtn');
+            var shareBtn = document.getElementById('progShareBtn');
+            var shareMsg = document.getElementById('progShareMsg');
+            var PROG_LIST_KEY = 'bxd.prog.saved.v1';
 
             // 每项 8 个八分位：D 下扫、U 上扫、A 分解、'' 不弹
             var PATTERNS = [
@@ -2898,6 +3132,121 @@ var pending = [];
                     drums: drumsChk.checked,
                     key: curKeyPc()
                 });
+            }
+
+            function currentProgSnapshot() {
+                return {
+                    text: textIn.value,
+                    bpm: bpm(),
+                    beats: beatsSel.value,
+                    pat: patIdx,
+                    loop: loopChk.checked,
+                    drums: drumsChk.checked,
+                    key: curKeyPc()
+                };
+            }
+
+            var savedProgs = [];
+            try {
+                var rawSaved = JSON.parse(localStorage.getItem(PROG_LIST_KEY) || '[]');
+                if (Array.isArray(rawSaved)) {
+                    savedProgs = rawSaved.filter(function (p) { return p && typeof p === 'object' && p.id && p.text != null; });
+                }
+            } catch (e) { savedProgs = []; }
+
+            function persistSavedProgs() {
+                try { localStorage.setItem(PROG_LIST_KEY, JSON.stringify(savedProgs)); } catch (e) {}
+            }
+
+            var shareMsgTimer = 0;
+            function sayProg(msg, kind) {
+                if (!shareMsg) return;
+                if (shareMsgTimer) clearTimeout(shareMsgTimer);
+                shareMsg.textContent = msg || '';
+                shareMsg.className = 'w-field prog-msg' + (kind ? ' ' + kind : '');
+                if (msg) {
+                    shareMsgTimer = setTimeout(function () {
+                        shareMsg.textContent = '';
+                        shareMsg.className = 'w-field prog-msg';
+                    }, 2800);
+                }
+            }
+
+            function renderSavedOptions(selId) {
+                if (!savedSel) return;
+                savedSel.innerHTML = '';
+                var o0 = document.createElement('option');
+                o0.value = '';
+                o0.textContent = savedProgs.length ? '选择已保存的进行…' : '还没有保存的进行';
+                savedSel.appendChild(o0);
+                savedProgs.forEach(function (p) {
+                    var o = document.createElement('option');
+                    o.value = String(p.id);
+                    o.textContent = p.name || '未命名进行';
+                    savedSel.appendChild(o);
+                });
+                if (selId) savedSel.value = String(selId);
+            }
+
+            function applyProgSnapshot(p) {
+                if (!p) return;
+                if (playing) stop();
+                textIn.value = p.text != null ? String(p.text) : '';
+                var b = parseInt(p.bpm, 10);
+                bpmIn.value = isNaN(b) ? '80' : String(Math.min(220, Math.max(30, b)));
+                if (p.beats && Array.prototype.some.call(beatsSel.options, function (o) { return o.value === String(p.beats); })) {
+                    beatsSel.value = String(p.beats);
+                }
+                if (typeof p.pat === 'number' && p.pat >= 0 && p.pat < PATTERNS.length) {
+                    patIdx = p.pat;
+                    patSel.value = String(patIdx);
+                }
+                if (typeof p.loop === 'boolean') loopChk.checked = p.loop;
+                if (typeof p.drums === 'boolean') drumsChk.checked = p.drums;
+                if (typeof p.key === 'number' && p.key >= 0 && p.key < 12) {
+                    keySel.value = String(p.key);
+                }
+                lastKeyPc = curKeyPc();
+                renderStrip();
+                renderStrum();
+                renderMeta();
+                saveProg();
+            }
+
+            function copyProgLink(url) {
+                var done = function (ok) {
+                    if (ok) {
+                        sayProg('已复制分享链接', 'ok');
+                    } else {
+                        try { window.prompt('自动复制没成功，请手动复制下面的分享链接：', url); } catch (e) {}
+                        sayProg('已生成分享链接', 'err');
+                    }
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(function () { done(true); }, function () {
+                        var ta = document.createElement('textarea');
+                        ta.value = url;
+                        ta.style.position = 'fixed';
+                        ta.style.top = '-1000px';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        var ok = false;
+                        try { ok = document.execCommand('copy'); } catch (e) {}
+                        document.body.removeChild(ta);
+                        done(ok);
+                    });
+                    return;
+                }
+                var ta = document.createElement('textarea');
+                ta.value = url;
+                ta.style.position = 'fixed';
+                ta.style.top = '-1000px';
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = false;
+                try { ok = document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(ta);
+                done(ok);
             }
 
             function transposeToken(tok, delta, names) {
@@ -3075,6 +3424,8 @@ function startOverlay() {
             function start() {
                 renderStrip();
                 if (!chords.length) return;
+                wakeOn('prog');
+                practiceTouch('prog');
                 playing = true;
                 playBtn.textContent = '■ 停止';
                 playBtn.classList.add('is-playing');
@@ -3088,6 +3439,7 @@ function startOverlay() {
             }
 
             function stop() {
+                wakeOff('prog');
                 playing = false;
                 stopOverlay();
                 if (timer) { clearInterval(timer); timer = null; }
@@ -3127,6 +3479,32 @@ function startOverlay() {
             if (typeof savedProg.key === 'number' && savedProg.key >= 0 && savedProg.key < 12) {
                 keySel.value = String(savedProg.key);
             }
+
+            // 分享链接里的参数优先于本机上次设置
+            try {
+                var sp = new URLSearchParams(location.search);
+                if (sp.has('prog')) {
+                    textIn.value = sp.get('prog') || '';
+                    var sb = parseInt(sp.get('bpm'), 10);
+                    if (!isNaN(sb)) bpmIn.value = String(Math.min(220, Math.max(30, sb)));
+                    var sbeats = sp.get('beats');
+                    if (sbeats && Array.prototype.some.call(beatsSel.options, function (o) { return o.value === sbeats; })) {
+                        beatsSel.value = sbeats;
+                    }
+                    var spat = parseInt(sp.get('pat'), 10);
+                    if (!isNaN(spat) && spat >= 0 && spat < PATTERNS.length) {
+                        patIdx = spat;
+                        patSel.value = String(patIdx);
+                    }
+                    var skey = parseInt(sp.get('key'), 10);
+                    if (!isNaN(skey) && skey >= 0 && skey < 12) keySel.value = String(skey);
+                    if (sp.get('loop') === '1') loopChk.checked = true;
+                    if (sp.get('loop') === '0') loopChk.checked = false;
+                    if (sp.get('drums') === '1') drumsChk.checked = true;
+                    if (sp.get('drums') === '0') drumsChk.checked = false;
+                    sayProg('已从分享链接载入进行', 'ok');
+                }
+            } catch (e) {}
 
             var lastKeyPc = curKeyPc();
 
@@ -3204,6 +3582,76 @@ function startOverlay() {
             downBtn.addEventListener('click', function () {
                 writeKey(lastKeyPc - 1, -1);
             });
+
+            if (savedSel) {
+                savedSel.addEventListener('change', function () {
+                    var id = savedSel.value;
+                    if (!id) return;
+                    for (var i = 0; i < savedProgs.length; i++) {
+                        if (String(savedProgs[i].id) === id) {
+                            applyProgSnapshot(savedProgs[i]);
+                            sayProg('已载入「' + (savedProgs[i].name || '未命名进行') + '」', 'ok');
+                            return;
+                        }
+                    }
+                });
+            }
+            if (saveBtn) {
+                saveBtn.addEventListener('click', function () {
+                    var def = String(textIn.value || '').trim().slice(0, 24) || '我的进行';
+                    var name = window.prompt('给这个进行起个名字：', def);
+                    if (name === null) return;
+                    name = String(name).trim() || '未命名进行';
+                    var snap = currentProgSnapshot();
+                    snap.id = 'p' + Date.now();
+                    snap.name = name;
+                    snap.savedAt = Date.now();
+                    savedProgs.unshift(snap);
+                    if (savedProgs.length > 30) savedProgs.length = 30;
+                    persistSavedProgs();
+                    renderSavedOptions(snap.id);
+                    sayProg('已保存「' + name + '」', 'ok');
+                });
+            }
+            if (delBtn) {
+                delBtn.addEventListener('click', function () {
+                    var id = savedSel ? savedSel.value : '';
+                    if (!id) { sayProg('先在下拉里选一个要删除的进行', 'err'); return; }
+                    for (var i = 0; i < savedProgs.length; i++) {
+                        if (String(savedProgs[i].id) === id) {
+                            var nm = savedProgs[i].name || '未命名进行';
+                            if (!window.confirm('删除已保存的进行「' + nm + '」？')) return;
+                            savedProgs.splice(i, 1);
+                            persistSavedProgs();
+                            renderSavedOptions('');
+                            sayProg('已删除「' + nm + '」', 'ok');
+                            return;
+                        }
+                    }
+                });
+            }
+            if (shareBtn) {
+                shareBtn.addEventListener('click', function () {
+                    var snap = currentProgSnapshot();
+                    var sp = new URLSearchParams();
+                    sp.set('prog', snap.text || '');
+                    sp.set('bpm', String(snap.bpm));
+                    sp.set('beats', String(snap.beats));
+                    sp.set('pat', String(snap.pat));
+                    sp.set('key', String(snap.key));
+                    sp.set('loop', snap.loop ? '1' : '0');
+                    sp.set('drums', snap.drums ? '1' : '0');
+                    var url = location.origin + location.pathname + '?' + sp.toString() + '#prog';
+                    copyProgLink(url);
+                });
+            }
+            try {
+                var shareParams = new URLSearchParams(location.search);
+                if (shareParams.has('prog')) {
+                    saveProg();
+                }
+            } catch (e) {}
+            renderSavedOptions('');
 
             renderStrip();
             renderStrum();
@@ -3544,6 +3992,8 @@ function startOverlay() {
                         if (st.streak > st.best) st.best = st.streak;
                         delete st.wrong[earTarget.pc];
                         st.recent = st.recent.filter(function (x) { return x !== targetName; });
+                        practiceTouch('fret');
+                        practiceAnswer('fretEar', true);
                     } else {
                         st.right++;
                         delete st.wrong[earTarget.pc];
@@ -3569,6 +4019,8 @@ function startOverlay() {
                         st.streak = 0;
                         st.wrong[earTarget.pc] = (st.wrong[earTarget.pc] || 0) + 1;
                         saveFretStats();
+                        practiceTouch('fret');
+                        practiceAnswer('fretEar', false);
                     }
                     wrongDots[s + '-' + f] = true;
                     statusEl.textContent = '那里是 ' + CHORD.ROOT_NAMES[pc] + '，不是目标音' +
@@ -3602,6 +4054,8 @@ function startOverlay() {
                 var name = CHORD.ROOT_NAMES[want];
 
                 st.total++;
+                practiceTouch('fret');
+                practiceAnswer('fret', ok);
                 if (ok) {
                     st.right++;
                     st.streak++;
@@ -4053,6 +4507,8 @@ var earReady = false;
                 var key = keyOfTarget(kind, q.target);
 
                 st.total++;
+                practiceTouch('ear');
+                practiceAnswer('ear', ok);
                 if (ok) {
                     st.right++;
                     st.streak++;
@@ -4363,6 +4819,7 @@ var earReady = false;
             }
 
             function stopSeq(silent) {
+                wakeOff('scale');
                 seqTimers.forEach(function (t) { clearTimeout(t); });
                 seqTimers = [];
                 if (seqNowTimer) { clearTimeout(seqNowTimer); seqNowTimer = null; }
@@ -4385,6 +4842,8 @@ var earReady = false;
                     return;
                 }
                 seqDir = dir;
+                wakeOn('scale');
+                practiceTouch('scale');
                 (dir === 'asc' ? ascBtn : descBtn).classList.add('is-playing');
                 var mode = getMode();
                 var rootMidi = 48 + rootPc;
@@ -4789,6 +5248,8 @@ var earReady = false;
             function start() {
                 if (!seq.length) refreshSeq();
                 if (!seq.length) return;
+                wakeOn('scaleTrain');
+                practiceTouch('scaleTrain');
                 playing = true;
                 playBtn.textContent = '■ 停止';
                 playBtn.classList.add('is-playing');
@@ -4801,6 +5262,7 @@ var earReady = false;
             }
 
             function stop(silent) {
+                wakeOff('scaleTrain');
                 playing = false;
                 if (timer) { clearInterval(timer); timer = null; }
                 if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -5160,6 +5622,8 @@ var earReady = false;
                         streak++;
                         if (streak > best) best = streak;
                         recent = recent.filter(function (x) { return x !== label; });
+                        practiceTouch('staff');
+                        practiceAnswer('staff', true);
                     } else {
                         right++;
                         addRecent(label);
@@ -5184,6 +5648,8 @@ var earReady = false;
                         streak = 0;
                         saveStaffStats();
                         updateStat();
+                        practiceTouch('staff');
+                        practiceAnswer('staff', false);
                     }
                     btn.classList.add('is-wrong');
                     feedEl.className = 'st-feed is-wrong';
@@ -5630,6 +6096,12 @@ var earReady = false;
                     paused = e.state === alphaTab.synth.PlayerState.Paused;
                     playBtn.textContent = playing ? '暂停' : '播放';
                     playBtn.classList.toggle('is-main', !playing);
+                    if (playing) {
+                        wakeOn('tab');
+                        practiceTouch('tab');
+                    } else {
+                        wakeOff('tab');
+                    }
                     if (!playing) syncPresHint();
                 });
 
@@ -5694,6 +6166,48 @@ var earReady = false;
             var libBox = document.getElementById('atLib');
             var libList = document.getElementById('atLibList');
             var libMeta = document.getElementById('atLibMeta');
+            var libSearch = document.getElementById('atLibSearch');
+            var libFilter = document.getElementById('atLibFilter');
+            var libDiff = document.getElementById('atLibDiff');
+            var TAB_META_KEY = 'bxd.tabs.meta.v1';
+            var libItems = [];
+            var libCurrent = '';
+
+            function loadTabMeta() {
+                try {
+                    var raw = JSON.parse(localStorage.getItem(TAB_META_KEY) || 'null');
+                    if (raw && typeof raw === 'object') {
+                        return {
+                            favs: Array.isArray(raw.favs) ? raw.favs.map(String) : [],
+                            recent: (raw.recent && typeof raw.recent === 'object') ? raw.recent : {}
+                        };
+                    }
+                } catch (e) {}
+                return { favs: [], recent: {} };
+            }
+            var tabMeta = loadTabMeta();
+            function saveTabMeta() {
+                try { localStorage.setItem(TAB_META_KEY, JSON.stringify(tabMeta)); } catch (e) {}
+            }
+            function toggleTabFav(name) {
+                var i = tabMeta.favs.indexOf(name);
+                if (i >= 0) tabMeta.favs.splice(i, 1); else tabMeta.favs.unshift(name);
+                saveTabMeta();
+                renderLibList();
+            }
+            function markTabPractice(name) {
+                if (!name) return;
+                tabMeta.recent[name] = Date.now();
+                saveTabMeta();
+            }
+            function fmtRecent(ts) {
+                if (!ts) return '';
+                var d = new Date(ts);
+                if (isNaN(d.getTime())) return '';
+                var m = d.getMonth() + 1;
+                var day = d.getDate();
+                return (m < 10 ? '0' + m : m) + '/' + (day < 10 ? '0' + day : day);
+            }
 
             function fmtSize(n) {
                 if (!n) return '';
@@ -5701,15 +6215,106 @@ var earReady = false;
                 return Math.max(1, Math.round(n / 1024)) + ' KB';
             }
 
-            function markCurrent(btn) {
-                var all = libList.querySelectorAll('.at-lib-item');
-                for (var i = 0; i < all.length; i++) {
-                    all[i].classList.toggle('is-current', all[i] === btn);
+            function renderLibList() {
+                if (!libList) return;
+                libList.innerHTML = '';
+                if (!libItems.length) {
+                    var hint = document.createElement('li');
+                    hint.className = 'at-lib-hint';
+                    hint.innerHTML = '还没有谱。把 <code>.gp5</code> / <code>.gpx</code> / <code>.gp</code> 放进 <code>tabs/</code> 目录，跑一次「更新谱库.bat」。';
+                    libList.appendChild(hint);
+                    if (libMeta) libMeta.textContent = '0 首';
+                    return;
+                }
+                var q = libSearch ? libSearch.value.toLowerCase().trim() : '';
+                var words = q ? q.split(/\s+/) : [];
+                var filter = libFilter ? libFilter.value : 'all';
+                var diff = (libDiff && !libDiff.hidden) ? libDiff.value : '';
+                var favs = tabMeta.favs || [];
+                var recent = tabMeta.recent || {};
+
+                var shown = libItems.filter(function (it) {
+                    var hay = [it.title, it.artist, it.difficulty, it.format, it.file].join(' ').toLowerCase();
+                    for (var i = 0; i < words.length; i++) {
+                        if (hay.indexOf(words[i]) < 0) return false;
+                    }
+                    if (diff && String(it.difficulty) !== diff) return false;
+                    if (filter === 'fav' && favs.indexOf(it.file) < 0) return false;
+                    if (filter === 'recent' && !recent[it.file]) return false;
+                    return true;
+                });
+                if (filter === 'recent') {
+                    shown.sort(function (a, b) { return (recent[b.file] || 0) - (recent[a.file] || 0); });
+                }
+
+                shown.forEach(function (it) {
+                    var name = it.file;
+                    var isFav = favs.indexOf(name) >= 0;
+                    var li = document.createElement('li');
+                    li.className = 'at-lib-li';
+
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'at-lib-item' + (name === libCurrent ? ' is-current' : '');
+                    b.title = '打开 ' + name;
+
+                    var nm = document.createElement('span');
+                    nm.className = 'nm';
+                    nm.textContent = it.title || name.replace(/\.[^.]+$/, '');
+
+                    var mt = document.createElement('span');
+                    mt.className = 'mt';
+                    var parts = [];
+                    if (it.artist) parts.push(it.artist);
+                    if (it.format) parts.push(String(it.format).toUpperCase());
+                    if (it.difficulty) parts.push(it.difficulty);
+                    if (it.size) parts.push(fmtSize(it.size));
+                    if (recent[name]) parts.push('练过 ' + fmtRecent(recent[name]));
+                    mt.textContent = parts.join(' · ');
+                    mt.title = mt.textContent;
+
+                    b.appendChild(nm);
+                    b.appendChild(mt);
+                    b.addEventListener('click', function () { openFromLib(name, b); });
+
+                    var star = document.createElement('button');
+                    star.type = 'button';
+                    star.className = 'at-lib-star' + (isFav ? ' is-on' : '');
+                    star.textContent = isFav ? '★' : '☆';
+                    star.title = isFav ? '取消收藏' : '收藏这首谱';
+                    star.setAttribute('aria-label', isFav ? '取消收藏 ' + name : '收藏 ' + name);
+                    star.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleTabFav(name);
+                    });
+
+                    li.appendChild(b);
+                    li.appendChild(star);
+                    libList.appendChild(li);
+                });
+
+                if (!shown.length) {
+                    var empty = document.createElement('li');
+                    empty.className = 'at-lib-empty';
+                    empty.textContent = '没有符合条件的谱，换个关键词或筛选条件试试。';
+                    libList.appendChild(empty);
+                }
+                if (libMeta) {
+                    var filtering = !!(q || diff || filter !== 'all');
+                    libMeta.textContent = filtering ? (shown.length + ' / ' + libItems.length + ' 首') : (libItems.length + ' 首');
                 }
             }
 
+            if (libSearch) libSearch.addEventListener('input', renderLibList);
+            if (libFilter) libFilter.addEventListener('change', renderLibList);
+            if (libDiff) libDiff.addEventListener('change', renderLibList);
+
             function openFromLib(name, btn) {
-                markCurrent(btn);
+                libCurrent = name;
+                markTabPractice(name);
+                renderLibList();
+                practiceTouch('tab');
                 status('正在取 ' + name + '…');
                 fetch('tabs/' + encodeURIComponent(name))
                     .then(function (r) {
@@ -5732,47 +6337,43 @@ var earReady = false;
                     })
                     .then(function (data) {
                         var items = (data && data.items) || [];
-                        libList.innerHTML = '';
-
-                        if (!items.length) {
-                            // 索引建了但里面没谱，也说一声，别让人以为这功能没做
-                            var hint = document.createElement('li');
-                            hint.className = 'at-lib-hint';
-                            hint.innerHTML = '还没有谱。把 <code>.gp5</code> / <code>.gpx</code> / <code>.gp</code> 放进 <code>tabs/</code> 目录，跑一次「更新谱库.bat」。';
-                            libList.appendChild(hint);
-                            libMeta.textContent = '0 首';
-                            libBox.hidden = false;
-                            return;
-                        }
-
+                        libItems = [];
                         items.forEach(function (it) {
-                            var name = (typeof it === 'string') ? it : it.file;
+                            var name = (typeof it === 'string') ? it : (it && it.file);
                             if (!name) return;
-
-                            var li = document.createElement('li');
-                            var b = document.createElement('button');
-                            b.type = 'button';
-                            b.className = 'at-lib-item';
-                            b.title = '打开 ' + name;
-
-                            var nm = document.createElement('span');
-                            nm.className = 'nm';
-                            nm.textContent = name.replace(/\.[^.]+$/, '');
-
-                            var mt = document.createElement('span');
-                            mt.className = 'mt';
-                            var f = (it && it.format) ? String(it.format).toUpperCase() : '';
-                            var sz = (it && it.size) ? fmtSize(it.size) : '';
-                            mt.textContent = [f, sz].filter(Boolean).join(' · ');
-
-                            b.appendChild(nm);
-                            b.appendChild(mt);
-                            b.addEventListener('click', function () { openFromLib(name, b); });
-
-                            li.appendChild(b);
-                            libList.appendChild(li);
+                            libItems.push({
+                                file: name,
+                                title: (it && it.title) ? String(it.title) : name.replace(/\.[^.]+$/, ''),
+                                artist: (it && it.artist) ? String(it.artist) : '',
+                                difficulty: (it && it.difficulty) ? String(it.difficulty) : '',
+                                format: (it && it.format) ? String(it.format) : ((name.match(/\.([^.]+)$/) || ['', ''])[1]),
+                                size: (it && it.size) || 0
+                            });
                         });
-                        libMeta.textContent = items.length + ' 首';
+
+                        if (libDiff) {
+                            var diffs = [];
+                            libItems.forEach(function (it) {
+                                if (it.difficulty && diffs.indexOf(it.difficulty) < 0) diffs.push(it.difficulty);
+                            });
+                            libDiff.innerHTML = '';
+                            if (diffs.length) {
+                                var allOpt = document.createElement('option');
+                                allOpt.value = '';
+                                allOpt.textContent = '全部难度';
+                                libDiff.appendChild(allOpt);
+                                diffs.forEach(function (v) {
+                                    var o = document.createElement('option');
+                                    o.value = v;
+                                    o.textContent = v;
+                                    libDiff.appendChild(o);
+                                });
+                                libDiff.hidden = false;
+                            } else {
+                                libDiff.hidden = true;
+                            }
+                        }
+                        renderLibList();
                         libBox.hidden = false;
                     })
                     .catch(function () { /* 没建索引就不显示这一块 */ });
@@ -5947,6 +6548,7 @@ var earReady = false;
 
             function stop() {
                 cancelCountIn();
+                wakeOff('tab');
                 if (!api) return;
                 try { api.stop(); } catch (e) {}
                 playing = false;
@@ -5981,6 +6583,8 @@ var earReady = false;
                 var board = document.getElementById('kbBoard');
                 var tipEl = document.getElementById('kbTip');
                 var card = document.getElementById('keyboardCard');
+                var midiBtn = document.getElementById('kbMidi');
+                var midiStatus = document.getElementById('kbMidiStatus');
                 var tabBtns = card ? card.querySelectorAll('.kb-tab') : [];
                 if (!rootSel || !accSel || !typeSel || !instSel || !playBtn || !titleEl || !subEl || !chipsEl || !board) {
                     return { stop: function () {} };
@@ -6352,8 +6956,23 @@ var earReady = false;
                 playBtn.addEventListener('click', function () {
                     if (!currentPlay) return;
                     kbPlaySequence(currentPlay.midis, currentPlay.step, currentPlay.dur, currentPlay.gain);
+                    practiceTouch('keyboard');
                     playBtn.blur();
                 });
+
+                function flashKey(midi, source) {
+                    var el = board.querySelector('.kb-key[data-midi="' + midi + '"]');
+                    kbPlaySequence([midi], 0, 0.75, 0.16);
+                    practiceTouch('keyboard');
+                    if (el) {
+                        el.classList.add('is-hit');
+                        setTimeout(function () { el.classList.remove('is-hit'); }, 260);
+                    }
+                    if (tipEl) {
+                        tipEl.textContent = '已试听 ' + fullNameFromMidi(midi) +
+                            (source === 'midi' ? '（MIDI）' : (source === 'key' ? '（电脑键盘）' : ''));
+                    }
+                }
 
                 board.addEventListener('click', function (e) {
                     var el = e.target;
@@ -6361,11 +6980,74 @@ var earReady = false;
                     if (!el || el === board) return;
                     var midi = parseInt(el.dataset.midi, 10);
                     if (isNaN(midi)) return;
-                    kbPlaySequence([midi], 0, 0.75, 0.16);
-                    el.classList.add('is-hit');
-                    setTimeout(function () { el.classList.remove('is-hit'); }, 260);
-                    if (tipEl) tipEl.textContent = '已试听 ' + fullNameFromMidi(midi);
+                    flashKey(midi, 'click');
                 });
+
+                // 电脑键盘映射：A W S E D F T G Y H U J K O L P ; 对应 C4–E5
+                var KEY_TO_MIDI = {
+                    a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67,
+                    y: 68, h: 69, u: 70, j: 71, k: 72, o: 73, l: 74, p: 75, ';': 76
+                };
+                document.addEventListener('keydown', function (e) {
+                    if (!card || card.hidden) return;
+                    if (e.ctrlKey || e.metaKey || e.altKey) return;
+                    var t = e.target;
+                    if (t && t.closest && t.closest('input,textarea,select,[contenteditable="true"]')) return;
+                    var k = String(e.key || '').toLowerCase();
+                    if (!Object.prototype.hasOwnProperty.call(KEY_TO_MIDI, k)) return;
+                    e.preventDefault();
+                    if (e.repeat) return;
+                    flashKey(KEY_TO_MIDI[k], 'key');
+                });
+
+                // Web MIDI 键盘输入
+                function onMidiMessage(ev) {
+                    var d = ev && ev.data;
+                    if (!d || d.length < 3) return;
+                    var cmd = d[0] & 0xf0;
+                    var note = d[1];
+                    var vel = d[2];
+                    if (cmd === 0x90 && vel > 0 && note >= KB_LO && note <= KB_HI) {
+                        flashKey(note, 'midi');
+                    }
+                }
+                if (midiBtn) {
+                    if (!navigator.requestMIDIAccess) {
+                        midiBtn.disabled = true;
+                        midiBtn.textContent = '不支持 MIDI';
+                        if (midiStatus) midiStatus.textContent = '此浏览器不支持 Web MIDI；仍可用电脑键盘弹奏';
+                    } else {
+                        midiBtn.addEventListener('click', function () {
+                            midiBtn.disabled = true;
+                            if (midiStatus) midiStatus.textContent = '正在请求 MIDI 权限…';
+                            navigator.requestMIDIAccess().then(function (access) {
+                                midiBtn.disabled = false;
+                                midiBtn.textContent = 'MIDI 已连接';
+                                var bindInputs = function () {
+                                    var n = 0;
+                                    if (access.inputs && access.inputs.forEach) {
+                                        access.inputs.forEach(function (input) {
+                                            input.onmidimessage = onMidiMessage;
+                                            n++;
+                                        });
+                                    }
+                                    if (midiStatus) {
+                                        midiStatus.textContent = n
+                                            ? ('MIDI 已连接：' + n + ' 个输入设备，弹奏时琴键会同步高亮')
+                                            : '已获得 MIDI 权限，请接入或打开 MIDI 键盘';
+                                    }
+                                };
+                                bindInputs();
+                                access.onstatechange = bindInputs;
+                            }, function (err) {
+                                midiBtn.disabled = false;
+                                if (midiStatus) {
+                                    midiStatus.textContent = 'MIDI 连接失败：' + ((err && err.message) || '权限被拒绝');
+                                }
+                            });
+                        });
+                    }
+                }
 
                 fillRootOptions();
                 rootSel.value = String(rootLi);

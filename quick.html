@@ -20,8 +20,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css">
-    <link rel="stylesheet" href="style.css?v=20261222-1">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-7">
+    <link rel="stylesheet" href="style.css?v=20261222-7">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -29,7 +29,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-1" defer></script>
+    <script src="js/theme.js?v=20261222-7" defer></script>
     <style>
     /* 这一页只给手机用，样式就近放，不往 style.css 里加 */
     body.quick-page { padding-bottom: 2rem; }
@@ -155,15 +155,17 @@
 
             <button type="button" id="qSave" class="quick-save">保存</button>
             <p class="quick-status" id="qStatus" role="status" aria-live="polite"></p>
-            <p class="quick-hint">内容会自动暂存在本机，保存成功后清空。</p>
+            <p class="quick-hint"><span id="qDraftHint">内容会自动暂存在本机，保存成功后清空。</span> · Ctrl+Enter 保存</p>
         </section>
     </main>
+
+    <div id="quickToast" class="quick-toast" role="status" aria-live="polite"></div>
 
     <footer>
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/supabase.js"></script>
+    <script src="assets/vendor/supabase.js?v=20261222-7"></script>
     <script>
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
@@ -214,6 +216,29 @@
         el.className = 'quick-status' + (kind ? ' ' + kind : '');
     }
 
+    var qDraftHint = document.getElementById('qDraftHint');
+    var quickToast = document.getElementById('quickToast');
+    var toastTimer = null;
+    function showToast(msg, kind) {
+        if (!quickToast) return;
+        if (toastTimer) clearTimeout(toastTimer);
+        quickToast.textContent = msg || '';
+        quickToast.className = 'quick-toast is-show' + (kind ? ' ' + kind : '');
+        toastTimer = setTimeout(function () {
+            quickToast.className = 'quick-toast' + (kind ? ' ' + kind : '');
+            toastTimer = null;
+        }, 2800);
+    }
+    function setDraftHint(msg) {
+        if (qDraftHint && msg) qDraftHint.textContent = msg;
+    }
+    function clockText() {
+        var d = new Date();
+        var hh = d.getHours() < 10 ? '0' + d.getHours() : d.getHours();
+        var mm = d.getMinutes() < 10 ? '0' + d.getMinutes() : d.getMinutes();
+        return hh + ':' + mm;
+    }
+
     // ===== 本地草稿：输入即暂存，刷新/误关后可恢复 =====
     var DRAFT_KEY = 'bxd.quick.draft.v1';
     var draftTimer = null;
@@ -242,6 +267,7 @@
         var tags = qTags.value;
         if (!title.trim() && !body.trim() && !tags.trim()) {
             try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+            setDraftHint('内容会自动暂存在本机，保存成功后清空。');
             return;
         }
         try {
@@ -253,7 +279,10 @@
                 isPublic: !!qPublic.checked,
                 savedAt: Date.now()
             }));
-        } catch (e) {}
+            setDraftHint('草稿已暂存 ' + clockText());
+        } catch (e) {
+            setDraftHint('本机存储不可用，草稿未能暂存');
+        }
     }
 
     function scheduleDraft() {
@@ -264,6 +293,7 @@
     function clearDraft() {
         if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
         try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+        setDraftHint('内容会自动暂存在本机，保存成功后清空。');
     }
 
     function restoreDraft() {
@@ -335,6 +365,7 @@
 
         if (!title && !body) {
             setStatus(qStatus, '空白的，写点什么再存。', 'err');
+            showToast('还没有内容，写点什么再保存', 'err');
             qTitle.focus();
             return;
         }
@@ -363,19 +394,21 @@
 
             if (res.error) {
                 var msg = res.error.message || '未知错误';
+                saveDraftNow();
                 if (/401|JWT|row-level/i.test(msg)) {
-                    setStatus(qStatus, '登录已过期，重新登录一下。', 'err');
+                    setStatus(qStatus, '登录已过期，草稿已保留。重新登录后可继续保存。', 'err');
+                    showToast('登录已过期，草稿还在', 'err');
                     showLogin();
                     return;
                 }
-                setStatus(qStatus, '保存失败：' + msg, 'err');
+                setStatus(qStatus, '保存失败：' + msg + '。草稿已保留，可直接重试。', 'err');
+                showToast('保存失败，草稿已保留', 'err');
                 return;
             }
 
-            var d = new Date();
-            var hh = d.getHours() < 10 ? '0' + d.getHours() : d.getHours();
-            var mm = d.getMinutes() < 10 ? '0' + d.getMinutes() : d.getMinutes();
-            setStatus(qStatus, '已保存「' + title + '」 · ' + hh + ':' + mm, 'ok');
+            var savedAt = clockText();
+            setStatus(qStatus, '已保存「' + title + '」 · ' + savedAt, 'ok');
+            showToast('已保存「' + title + '」', 'ok');
 
             clearDraft();
             qTitle.value = '';
@@ -387,7 +420,9 @@
             saving = false;
             qSave.disabled = false;
             qSave.textContent = '保存';
-            setStatus(qStatus, '保存失败：' + ((err && err.message) || '网络错误'), 'err');
+            saveDraftNow();
+            setStatus(qStatus, '保存失败：' + ((err && err.message) || '网络错误') + '。草稿已保留，恢复网络后重试即可。', 'err');
+            showToast('网络异常，草稿已保留', 'err');
         });
     }
 
@@ -417,5 +452,7 @@
     });
 
     </script>
+    <script src="/js/site-search.js?v=20261222-7" defer></script>
+    <script src="/js/pwa.js?v=20261222-7" defer></script>
 </body>
 </html>

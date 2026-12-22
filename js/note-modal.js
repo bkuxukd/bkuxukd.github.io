@@ -38,6 +38,8 @@
         '  <div class="note-modal-tools">',
         '    <button type="button" class="note-copy-all" data-el="copy" data-label="复制全文">复制全文</button>',
         '    <button type="button" class="note-copy-all" data-el="link" data-label="分享链接" hidden>分享链接</button>',
+        '    <button type="button" class="note-copy-all" data-el="exportmd" data-label="导出 MD">导出 MD</button>',
+        '    <button type="button" class="note-copy-all" data-el="print" data-label="打印">打印</button>',
         '    <div class="note-tools note-modal-font" data-el="fonts" aria-label="调整正文字号">',
         '      <span class="note-tools-label">字号</span>',
         '      <button type="button" class="font-btn" data-el="fontminus" aria-label="缩小文字">A−</button>',
@@ -106,6 +108,8 @@
             title: root.querySelector('[data-el="title"]'),
             copy: root.querySelector('[data-el="copy"]'),
             link: root.querySelector('[data-el="link"]'),
+            exportMd: root.querySelector('[data-el="exportmd"]'),
+            print: root.querySelector('[data-el="print"]'),
             fontMinus: root.querySelector('[data-el="fontminus"]'),
             fontPlus: root.querySelector('[data-el="fontplus"]'),
             kwnav: root.querySelector('[data-el="kwnav"]'),
@@ -144,6 +148,8 @@
 
         dom.copy.addEventListener('click', copyWhole);
         dom.link.addEventListener('click', shareLink);
+        dom.exportMd.addEventListener('click', exportMarkdown);
+        dom.print.addEventListener('click', printNote);
         dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
 
         dom.prev.addEventListener('click', function () {
@@ -251,6 +257,163 @@
             .trim();
         var text = (current.title || '无标题') + '\n\n' + bodyText;
         copyText(text, dom.copy);
+    }
+
+    // ---------- 导出 Markdown / 打印 ----------
+
+    function cloneBodyClean() {
+        if (!dom || !dom.body) return null;
+        var clone = dom.body.cloneNode(true);
+        Array.prototype.forEach.call(clone.querySelectorAll('.code-btn'), function (b) {
+            if (b.parentNode) b.parentNode.removeChild(b);
+        });
+        return clone;
+    }
+
+    function inlineMd(node) {
+        var out = '';
+        Array.prototype.forEach.call(node.childNodes, function (child) {
+            out += nodeToMd(child);
+        });
+        return out;
+    }
+
+    function nodeToMd(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) {
+            return String(node.nodeValue || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+        }
+        if (node.nodeType !== 1) return '';
+        var tag = node.tagName.toLowerCase();
+        if (node.classList && node.classList.contains('code-btn')) return '';
+        if (tag === 'br') return '  \n';
+        if (tag === 'hr') return '\n\n---\n\n';
+        if (/^h[1-6]$/.test(tag)) {
+            return '\n\n' + new Array(parseInt(tag.charAt(1), 10) + 1).join('#') + ' ' + inlineMd(node).trim() + '\n\n';
+        }
+        if (tag === 'p') return '\n\n' + inlineMd(node).trim() + '\n\n';
+        if (tag === 'div') return '\n' + inlineMd(node).trim() + '\n';
+        if (tag === 'pre') {
+            var code = String(node.textContent || '').replace(/^\n+|\n+$/g, '');
+            return '\n\n```\n' + code + '\n```\n\n';
+        }
+        if (tag === 'code') return '`' + String(node.textContent || '') + '`';
+        if (tag === 'strong' || tag === 'b') return '**' + inlineMd(node).trim() + '**';
+        if (tag === 'em' || tag === 'i') return '*' + inlineMd(node).trim() + '*';
+        if (tag === 's' || tag === 'del') return '~~' + inlineMd(node).trim() + '~~';
+        if (tag === 'blockquote') {
+            var q = inlineMd(node).trim().split('\n').map(function (l) { return '> ' + l; }).join('\n');
+            return '\n\n' + q + '\n\n';
+        }
+        if (tag === 'ul' || tag === 'ol') {
+            var lines = [];
+            var idx = 0;
+            Array.prototype.forEach.call(node.children, function (li) {
+                if (!li || li.tagName.toLowerCase() !== 'li') return;
+                idx++;
+                var marker = tag === 'ol' ? (idx + '. ') : '- ';
+                var txt = inlineMd(li).replace(/\s+/g, ' ').trim();
+                if (txt) lines.push(marker + txt);
+            });
+            return '\n\n' + lines.join('\n') + '\n\n';
+        }
+        if (tag === 'a') {
+            var href = node.getAttribute('href') || '';
+            var txt = inlineMd(node).trim();
+            if (!href) return txt;
+            if (!txt) return href;
+            return '[' + txt + '](' + href + ')';
+        }
+        if (tag === 'img') {
+            return '![' + (node.getAttribute('alt') || '') + '](' + (node.getAttribute('src') || '') + ')';
+        }
+        return inlineMd(node);
+    }
+
+    function markdownFromCurrent() {
+        var title = (current && current.title) || '无标题';
+        var clone = cloneBodyClean();
+        var body = clone ? inlineMd(clone) : '';
+        body = body
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/\n[ \t]+/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+        var out = '# ' + title + '\n\n';
+        if (current && current.meta) out += '> ' + current.meta + '\n\n';
+        return out + body + '\n';
+    }
+
+    function exportMarkdown() {
+        if (!current) return;
+        var md = markdownFromCurrent();
+        var title = String(current.title || 'note').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) || 'note';
+        var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = title + '.md';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+
+        if (dom.exportMd) {
+            var label = dom.exportMd.getAttribute('data-label') || '导出 MD';
+            dom.exportMd.textContent = '已导出';
+            dom.exportMd.classList.add('ok');
+            setTimeout(function () {
+                dom.exportMd.textContent = label;
+                dom.exportMd.classList.remove('ok');
+            }, 1400);
+        }
+    }
+
+    function printNote() {
+        if (!current) return;
+        var title = (current && current.title) || '无标题';
+        var meta = (current && current.meta) || '';
+        var clone = cloneBodyClean();
+        var bodyHtml = clone ? clone.innerHTML : '';
+        var docHtml = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+            '<title>' + String(title).replace(/[<>&]/g, '') + '</title><style>' +
+            '@page{size:A4;margin:18mm 16mm 20mm}' +
+            'html,body{margin:0;padding:0}' +
+            'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#111;font-size:12pt;line-height:1.75}' +
+            'h1{font-size:20pt;line-height:1.35;margin:0 0 6pt}h2{font-size:16pt;margin:16pt 0 6pt}h3{font-size:13.5pt;margin:13pt 0 5pt}' +
+            'p{margin:0 0 8pt}ul,ol{margin:0 0 8pt;padding-left:22pt}li{margin:2pt 0}' +
+            'blockquote{margin:8pt 0;padding:2pt 10pt;border-left:3px solid #999;color:#444}' +
+            'pre{background:#f4f4f4;padding:8pt 10pt;white-space:pre-wrap;word-break:break-word;font-size:10pt;line-height:1.55;margin:8pt 0}' +
+            'code{font-family:Consolas,Menlo,monospace;font-size:.92em;background:#f4f4f4;padding:0 2pt}' +
+            'pre code{background:transparent;padding:0}' +
+            'img{max-width:100%;height:auto}a{color:#111;text-decoration:underline}' +
+            '.note-print-meta{font-size:10pt;color:#666;margin:0 0 14pt;padding-bottom:8pt;border-bottom:1px solid #ccc}' +
+            '.code-btn{display:none!important}' +
+            '</style></head><body>' +
+            '<h1>' + String(title).replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]; }) + '</h1>' +
+            (meta ? '<p class="note-print-meta">' + String(meta).replace(/[&<>]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]; }) + '</p>' : '') +
+            '<article>' + bodyHtml + '</article></body></html>';
+
+        var old = document.getElementById('notePrintFrame');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var ifr = document.createElement('iframe');
+        ifr.id = 'notePrintFrame';
+        ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+        document.body.appendChild(ifr);
+        var doc = ifr.contentWindow && ifr.contentWindow.document;
+        if (!doc) { ifr.parentNode.removeChild(ifr); return; }
+        doc.open();
+        doc.write(docHtml);
+        doc.close();
+        setTimeout(function () {
+            try {
+                ifr.contentWindow.focus();
+                ifr.contentWindow.print();
+            } catch (err) {}
+            setTimeout(function () {
+                if (ifr.parentNode) ifr.parentNode.removeChild(ifr);
+            }, 60000);
+        }, 300);
     }
 
     // ---------- 分享链接 ----------

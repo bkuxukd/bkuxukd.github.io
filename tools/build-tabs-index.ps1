@@ -19,10 +19,31 @@ function Esc([string]$s) {
     return $s.Replace('\', '\\').Replace('"', '\"')
 }
 
+# 可选元数据：tabs/meta.json，按文件名写 title / artist / difficulty
+$meta = @{}
+$metaPath = Join-Path $dir 'meta.json'
+if (Test-Path -LiteralPath $metaPath) {
+    try {
+        $metaObj = Get-Content -LiteralPath $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($prop in $metaObj.PSObject.Properties) {
+            if ($prop.Value -and $prop.Value -isnot [string]) { $meta[$prop.Name] = $prop.Value }
+        }
+    } catch {
+        Write-Host 'tabs/meta.json 格式有误，本次忽略元数据。'
+    }
+}
+
 $rows = @()
 foreach ($f in $files) {
-    $line = '    {{ "file": "{0}", "size": {1}, "format": "{2}", "added": "{3}" }}' -f `
-        (Esc $f.Name), $f.Length, $f.Extension.TrimStart('.').ToLower(), $f.LastWriteTime.ToString('yyyy-MM-dd')
+    $extra = ''
+    if ($meta.ContainsKey($f.Name)) {
+        $m = $meta[$f.Name]
+        if ($m.title) { $extra += ', "title": "' + (Esc ([string]$m.title)) + '"' }
+        if ($m.artist) { $extra += ', "artist": "' + (Esc ([string]$m.artist)) + '"' }
+        if ($m.difficulty) { $extra += ', "difficulty": "' + (Esc ([string]$m.difficulty)) + '"' }
+    }
+    $line = '    {{ "file": "{0}", "size": {1}, "format": "{2}", "added": "{3}"{4} }}' -f `
+        (Esc $f.Name), $f.Length, $f.Extension.TrimStart('.').ToLower(), $f.LastWriteTime.ToString('yyyy-MM-dd'), $extra
     $rows += $line
 }
 

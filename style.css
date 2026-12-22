@@ -1073,7 +1073,11 @@ article .note-body {
 }
 [data-theme="dark"] {
   --note-line: rgba(255, 255, 255, 0.10);
-  --note-body-color: #9aa4b2;
+  --note-body-color: #b8c1cd;
+}
+/* 富文本里可能带编辑器写入的内联深色字，夜晚模式统一跟随主题正文色 */
+[data-theme="dark"] :is(.note-card .note-body, .heat-modal-body) [style*="color"] {
+  color: inherit !important;
 }
 .note-card {
   position: relative;

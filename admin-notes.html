@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-17">
-    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261222-17">
-    <link rel="stylesheet" href="style.css?v=20261222-17">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-18">
+    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261222-18">
+    <link rel="stylesheet" href="style.css?v=20261222-18">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-17" defer></script>
+    <script src="js/theme.js?v=20261222-18" defer></script>
 </head>
 <body class="container admin-page">
 
@@ -82,6 +82,7 @@
                 </hgroup>
                 <div class="admin-actions">
                     <button type="button" id="newNoteBtn">新建笔记</button>
+                    <button type="button" id="linkCheckBtn" class="outline">内链检查</button>
                     <button type="button" id="tagManageBtn" class="outline">标签整理</button>
                     <button type="button" id="exportBtn" class="outline">导出备份</button>
                     <button type="button" id="logoutBtn" class="outline">登出</button>
@@ -288,6 +289,25 @@
         </div>
     </dialog>
 
+    <!-- ===== 内链检查浮窗 ===== -->
+    <dialog id="linkCheckDialog" class="editor-dialog link-check-dialog" aria-labelledby="linkCheckTitle">
+        <div class="editor-form">
+            <header class="editor-head">
+                <h3 id="linkCheckTitle">内链检查</h3>
+                <button type="button" id="closeLinkCheckBtn" class="editor-close" aria-label="关闭内链检查">×</button>
+            </header>
+            <div class="editor-body">
+                <p class="export-lead" id="linkCheckSummary">正在检查正文里的 [[标题]]…</p>
+                <div id="linkCheckList" class="link-check-list"></div>
+            </div>
+            <footer class="editor-foot">
+                <span class="editor-hint">只检查公开页能跳转的公开笔记</span>
+                <button type="button" id="linkRecheckBtn" class="outline">重新检查</button>
+                <button type="button" id="linkCheckCloseBtn" class="outline">关闭</button>
+            </footer>
+        </div>
+    </dialog>
+
     <footer>
         <small>© 2026 bxd.info · Admin</small>
     </footer>
@@ -295,8 +315,8 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js?v=20261222-17"></script>
-    <script src="assets/vendor/quill.js?v=20261222-17"></script>
+    <script src="assets/vendor/supabase.js?v=20261222-18"></script>
+    <script src="assets/vendor/quill.js?v=20261222-18"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -358,6 +378,13 @@
     var tagSuggest = document.getElementById('tagSuggest');
     var closeExportBtn = document.getElementById('closeExportBtn');
     var exportCloseBtn = document.getElementById('exportCloseBtn');
+    var linkCheckBtn = document.getElementById('linkCheckBtn');
+    var linkCheckDialog = document.getElementById('linkCheckDialog');
+    var closeLinkCheckBtn = document.getElementById('closeLinkCheckBtn');
+    var linkCheckCloseBtn = document.getElementById('linkCheckCloseBtn');
+    var linkRecheckBtn = document.getElementById('linkRecheckBtn');
+    var linkCheckSummary = document.getElementById('linkCheckSummary');
+    var linkCheckList = document.getElementById('linkCheckList');
     var tagManageBtn = document.getElementById('tagManageBtn');
     var tagDialog = document.getElementById('tagDialog');
     var closeTagBtn = document.getElementById('closeTagBtn');
@@ -683,6 +710,169 @@
         });
     }
 
+    // ===== 内链检查：找出找不到目标、或目标未公开的 [[标题]] =====
+    function normalizeLinkTitle(s) {
+        return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function extractWikiLinksForCheck(content) {
+        var s = String(content || '');
+        if (s.indexOf('[[') < 0) return [];
+        var box = document.createElement('div');
+        box.innerHTML = s;
+        var out = [];
+        var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null, false);
+        var n;
+        while ((n = walker.nextNode())) {
+            var parent = n.parentNode;
+            if (parent && parent.closest && parent.closest('code, pre, a')) continue;
+            var text = n.nodeValue || '';
+            var re = /\[\[([^\[\]\n]{1,80})\]\]/g, m;
+            while ((m = re.exec(text)) !== null) {
+                var raw = m[1].replace(/\s+/g, ' ').trim();
+                if (raw) out.push(raw);
+            }
+        }
+        return out;
+    }
+
+    function linkCheckReport() {
+        var byTitle = {};
+        (allNotes || []).forEach(function (n) {
+            var k = normalizeLinkTitle(n.title);
+            if (!k) return;
+            if (!byTitle[k]) byTitle[k] = { pub: null, priv: null };
+            if (n.is_public !== false) {
+                if (!byTitle[k].pub) byTitle[k].pub = n;
+            } else if (!byTitle[k].priv) {
+                byTitle[k].priv = n;
+            }
+        });
+
+        var totalLinks = 0;
+        var issues = [];
+        (allNotes || []).forEach(function (n) {
+            var links = extractWikiLinksForCheck(n.content);
+            totalLinks += links.length;
+            var seen = {};
+            links.forEach(function (raw) {
+                var k = normalizeLinkTitle(raw);
+                if (!k) return;
+                var key = String(n.id) + '|' + k;
+                if (seen[key]) return;
+                seen[key] = 1;
+                var hit = byTitle[k];
+                if (hit && hit.pub) {
+                    // 链接到公开笔记（包括自己）都算能正常跳转
+                    return;
+                }
+                if (hit && hit.priv) {
+                    issues.push({ note: n, raw: raw, type: 'private', msg: '同名笔记存在但未公开，公开页不会跳转' });
+                } else {
+                    issues.push({ note: n, raw: raw, type: 'missing', msg: '找不到同名笔记' });
+                }
+            });
+        });
+        return { totalLinks: totalLinks, issues: issues };
+    }
+
+    function renderLinkCheck() {
+        if (!linkCheckDialog) return;
+        var rep = linkCheckReport();
+        var missing = 0, priv = 0;
+        rep.issues.forEach(function (it) {
+            if (it.type === 'private') priv++; else missing++;
+        });
+        if (linkCheckSummary) {
+            var text = '共检查 ' + (allNotes || []).length + ' 篇笔记、' + rep.totalLinks + ' 处 [[内链]]，发现 ' +
+                rep.issues.length + ' 处问题';
+            if (rep.issues.length) {
+                text += '（未找到 ' + missing + ' · 目标未公开 ' + priv + '）';
+            } else {
+                text += '，全部可正常跳转。';
+            }
+            linkCheckSummary.textContent = text + '。';
+        }
+        if (!linkCheckList) return;
+        linkCheckList.innerHTML = '';
+        if (!rep.issues.length) {
+            var ok = document.createElement('div');
+            ok.className = 'link-check-ok';
+            ok.textContent = (allNotes || []).length ? '没有发现断链，正文里的 [[标题]] 都能找到对应的公开笔记。' : '还没有笔记可检查。';
+            linkCheckList.appendChild(ok);
+            return;
+        }
+
+        rep.issues.forEach(function (it) {
+            var row = document.createElement('div');
+            row.className = 'link-check-row';
+
+            var main = document.createElement('div');
+            main.className = 'link-check-main';
+
+            var src = document.createElement('div');
+            src.className = 'link-check-source';
+            src.textContent = '《' + (it.note.title || '无标题') + '》' + (it.note.is_public === false ? '（私有）' : '');
+            main.appendChild(src);
+
+            var target = document.createElement('div');
+            target.className = 'link-check-target';
+            target.textContent = '[[' + it.raw + ']]';
+            main.appendChild(target);
+
+            var meta = document.createElement('div');
+            meta.className = 'link-check-meta';
+            var badge = document.createElement('span');
+            badge.className = 'link-check-badge ' + (it.type === 'private' ? 'is-private' : 'is-missing');
+            badge.textContent = it.type === 'private' ? '目标未公开' : '未找到';
+            meta.appendChild(badge);
+            var msg = document.createElement('span');
+            msg.className = 'link-check-msg';
+            msg.textContent = it.msg;
+            meta.appendChild(msg);
+            main.appendChild(meta);
+
+            row.appendChild(main);
+
+            var edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'outline link-check-edit';
+            edit.textContent = '编辑这篇';
+            edit.addEventListener('click', function () {
+                closeLinkCheckDialog();
+                startEdit(it.note);
+            });
+            row.appendChild(edit);
+
+            linkCheckList.appendChild(row);
+        });
+    }
+
+    function openLinkCheckDialog() {
+        if (!linkCheckDialog) return;
+        renderLinkCheck();
+        if (!linkCheckDialog.open) {
+            if (typeof linkCheckDialog.showModal === 'function') linkCheckDialog.showModal();
+            else linkCheckDialog.setAttribute('open', '');
+        }
+        document.body.classList.add('dialog-open');
+    }
+
+    function closeLinkCheckDialog() {
+        if (!linkCheckDialog) return;
+        if (linkCheckDialog.open && typeof linkCheckDialog.close === 'function') linkCheckDialog.close();
+        else linkCheckDialog.removeAttribute('open');
+        document.body.classList.remove('dialog-open');
+    }
+
+    if (linkCheckDialog) {
+        linkCheckDialog.addEventListener('cancel', function (e) { e.preventDefault(); });
+    }
+    if (linkCheckBtn) linkCheckBtn.addEventListener('click', openLinkCheckDialog);
+    if (closeLinkCheckBtn) closeLinkCheckBtn.addEventListener('click', closeLinkCheckDialog);
+    if (linkCheckCloseBtn) linkCheckCloseBtn.addEventListener('click', closeLinkCheckDialog);
+    if (linkRecheckBtn) linkRecheckBtn.addEventListener('click', renderLinkCheck);
+
     // ===== 轻提示（替代 alert） =====
     function toast(msg, type) {
         toastEl.textContent = msg;
@@ -758,6 +948,173 @@
         quill.insertEmbed(range.index, 'image', url, 'user');
         quill.setSelection(range.index + 1, 0);
     }
+
+    // ===== 内链自动补全：输入 [[ 时列出公开笔记标题 =====
+    var linkAc = document.createElement('div');
+    linkAc.className = 'link-ac';
+    linkAc.hidden = true;
+    linkAc.setAttribute('role', 'listbox');
+    linkAc.setAttribute('aria-label', '选择要链接的笔记标题');
+    var editorShell = document.querySelector('.editor-shell');
+    if (editorShell) editorShell.appendChild(linkAc);
+    var linkAcState = null;
+
+    function linkTitleCandidates(query, excludeId) {
+        var q = normalizeLinkTitle(query);
+        var list = (allNotes || []).filter(function (n) {
+            if (!n || !n.title || n.is_public === false) return false;
+            if (excludeId && String(n.id) === String(excludeId)) return false;
+            return !q || normalizeLinkTitle(n.title).indexOf(q) >= 0;
+        });
+        list.sort(function (a, b) {
+            var pa = normalizeLinkTitle(a.title).indexOf(q) === 0 ? 0 : 1;
+            var pb = normalizeLinkTitle(b.title).indexOf(q) === 0 ? 0 : 1;
+            if (pa !== pb) return pa - pb;
+            var ta = new Date(a.created_at || 0).getTime() || 0;
+            var tb = new Date(b.created_at || 0).getTime() || 0;
+            return tb - ta;
+        });
+        return list.slice(0, 8);
+    }
+
+    function hideLinkAc() {
+        linkAc.hidden = true;
+        linkAc.innerHTML = '';
+        linkAcState = null;
+    }
+
+    function detectLinkTrigger() {
+        var sel = quill.getSelection();
+        if (!sel || sel.index == null || sel.length) return null;
+        var fmt = quill.getFormat(sel.index);
+        if (fmt && (fmt['code-block'] || fmt.code)) return null;
+        var before = quill.getText(0, sel.index);
+        var lineStart = before.lastIndexOf('\n') + 1;
+        var line = before.slice(lineStart);
+        var open = line.lastIndexOf('[[');
+        if (open < 0) return null;
+        var after = line.slice(open + 2);
+        if (after.length > 40) return null;
+        if (after.indexOf(']') >= 0 || after.indexOf('[') >= 0) return null;
+        return { start: lineStart + open, query: after, cursor: sel.index };
+    }
+
+    function positionLinkAc(cursorIndex) {
+        var bounds = quill.getBounds(cursorIndex);
+        var ql = quill.root;
+        if (!bounds || !ql || !editorShell) return;
+        var qRect = ql.getBoundingClientRect();
+        var sRect = editorShell.getBoundingClientRect();
+        var left = qRect.left - sRect.left + bounds.left;
+        var top = qRect.top - sRect.top + bounds.top + bounds.height + 6;
+        var maxLeft = Math.max(0, editorShell.clientWidth - linkAc.offsetWidth);
+        if (left > maxLeft) left = maxLeft;
+        if (left < 0) left = 0;
+        linkAc.style.left = left + 'px';
+        linkAc.style.top = top + 'px';
+    }
+
+    function renderLinkAc() {
+        var st = linkAcState;
+        if (!st) return;
+        linkAc.innerHTML = '';
+        if (!st.items.length) {
+            var empty = document.createElement('div');
+            empty.className = 'link-ac-empty';
+            empty.textContent = st.query ? '没有匹配的公开笔记' : '还没有可链接的公开笔记';
+            linkAc.appendChild(empty);
+            return;
+        }
+        st.items.forEach(function (n, i) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'link-ac-item' + (i === st.index ? ' is-active' : '');
+            b.setAttribute('role', 'option');
+            b.setAttribute('aria-selected', i === st.index ? 'true' : 'false');
+
+            var title = document.createElement('span');
+            title.className = 'link-ac-title';
+            title.textContent = n.title;
+            b.appendChild(title);
+
+            var meta = document.createElement('span');
+            meta.className = 'link-ac-meta';
+            meta.textContent = categoryLabel(n.category);
+            b.appendChild(meta);
+
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+            b.addEventListener('click', function () { insertLinkSuggestion(n); });
+            linkAc.appendChild(b);
+        });
+    }
+
+    function updateLinkAc() {
+        if (!editorDialog.open) { hideLinkAc(); return; }
+        var t = detectLinkTrigger();
+        if (!t) { hideLinkAc(); return; }
+        var items = linkTitleCandidates(t.query, editingId);
+        var keep = (linkAcState && linkAcState.start === t.start && linkAcState.query === t.query) ? linkAcState.index : 0;
+        if (keep >= items.length) keep = 0;
+        linkAcState = { start: t.start, query: t.query, cursor: t.cursor, items: items, index: keep };
+        renderLinkAc();
+        linkAc.hidden = false;
+        positionLinkAc(t.cursor);
+    }
+
+    function insertLinkSuggestion(n) {
+        var st = linkAcState;
+        if (!st || !n) return;
+        var range = quill.getSelection(true);
+        var cursor = range ? range.index : st.cursor;
+        var start = st.start;
+        if (typeof start !== 'number' || start < 0 || cursor < start) { hideLinkAc(); return; }
+        var text = '[[' + n.title + ']]';
+        quill.deleteText(start, cursor - start, 'user');
+        quill.insertText(start, text, 'user');
+        quill.setSelection(start + text.length, 0, 'user');
+        hideLinkAc();
+    }
+
+    function handleLinkAcKey(e) {
+        if (linkAc.hidden || !linkAcState) return;
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        var st = linkAcState;
+        var items = st.items || [];
+        if (e.key === 'ArrowDown') {
+            if (!items.length) return;
+            e.preventDefault(); e.stopPropagation();
+            st.index = (st.index + 1) % items.length;
+            renderLinkAc();
+            var active = linkAc.querySelector('.link-ac-item.is-active');
+            if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp') {
+            if (!items.length) return;
+            e.preventDefault(); e.stopPropagation();
+            st.index = (st.index - 1 + items.length) % items.length;
+            renderLinkAc();
+            var activeUp = linkAc.querySelector('.link-ac-item.is-active');
+            if (activeUp && activeUp.scrollIntoView) activeUp.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter' || e.key === 'Tab') {
+            if (!items.length) { hideLinkAc(); return; }
+            e.preventDefault(); e.stopPropagation();
+            insertLinkSuggestion(items[st.index] || items[0]);
+        } else if (e.key === 'Escape') {
+            e.preventDefault(); e.stopPropagation();
+            hideLinkAc();
+        }
+    }
+
+    quill.root.addEventListener('keydown', handleLinkAcKey, true);
+    quill.on('selection-change', function (range) {
+        if (!range) hideLinkAc();
+        else updateLinkAc();
+    });
+    document.addEventListener('mousedown', function (e) {
+        if (linkAc.hidden) return;
+        if (linkAc.contains(e.target) || quill.root.contains(e.target)) return;
+        hideLinkAc();
+    });
 
     // 存库用语义化 HTML：Quill 内部的 <li data-list> 会被转成标准 <ul>/<ol>，
     // 否则公开页没有 Quill 样式，列表符号会消失
@@ -922,6 +1279,7 @@
 
     // ===== 表单：新增 / 编辑 =====
     function resetForm() {
+        hideLinkAc();
         noteForm.reset();
         noteCategory.value = FALLBACK_CAT;
         isPublic.checked = true;
@@ -1010,6 +1368,8 @@
     quill.on('text-change', function () {
         updateCharCount();
         scheduleDraft();
+        // 输入后的光标位置要等 Quill 选区更新完，延后一拍再判断 [[ 触发
+        setTimeout(updateLinkAc, 0);
     });
 
     // 标题与分类变化也存草稿
@@ -1032,6 +1392,7 @@
     }
 
     function closeEditor() {
+        hideLinkAc();
         if (editorDialog.open && typeof editorDialog.close === 'function') editorDialog.close();
         else editorDialog.removeAttribute('open');
         document.body.classList.remove('dialog-open');
@@ -1069,6 +1430,7 @@
         noteId.value = note.id;
         noteTitle.value = note.title;
         setContentHtml(note.content);
+        hideLinkAc();
         isPublic.checked = note.is_public !== false;
 
         // 回填分类；若数据库里是未知分类，临时补一个选项
@@ -1347,6 +1709,7 @@
         renderAdminNotes();
         renderTagSuggest();
         renderTagManager();
+        if (linkCheckDialog && linkCheckDialog.open) renderLinkCheck();
     }
 
     adminFilter.addEventListener('change', function () {
@@ -2009,7 +2372,7 @@
     baseline = snapshot();
     checkSession();
     </script>
-    <script src="/js/site-search.js?v=20261222-17" defer></script>
-    <script src="/js/pwa.js?v=20261222-17" defer></script>
+    <script src="/js/site-search.js?v=20261222-18" defer></script>
+    <script src="/js/pwa.js?v=20261222-18" defer></script>
 </body>
 </html>

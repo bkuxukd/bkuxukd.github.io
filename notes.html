@@ -18,8 +18,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-11">
-    <link rel="stylesheet" href="style.css?v=20261222-11">
+    <link rel="stylesheet" href="pico.min.css?v=20261222-12">
+    <link rel="stylesheet" href="style.css?v=20261222-12">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-11" defer></script>
+    <script src="js/theme.js?v=20261222-12" defer></script>
 </head>
 <body class="container">
 
@@ -113,8 +113,8 @@
     </footer>
 
     <!-- 公开页只读，直接用 PostgREST，不装 supabase-js（省 58KB） -->
-    <script src="assets/vendor/purify.min.js?v=20261222-11"></script>
-    <script src="js/note-modal.js?v=20261222-11"></script>
+    <script src="assets/vendor/purify.min.js?v=20261222-12"></script>
+    <script src="js/note-modal.js?v=20261222-12"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -698,19 +698,6 @@
         openingId = key;
         setUrlNote(key);               // 地址栏记下这一篇，方便收藏和转给别人
 
-        var idx = -1;
-        for (var fi = 0; fi < filteredNotes.length; fi++) {
-            if (String(filteredNotes[fi].id) === key) { idx = fi; break; }
-        }
-        var prevNote = idx > 0 ? filteredNotes[idx - 1] : null;
-        var nextNote = idx >= 0 && idx < filteredNotes.length - 1 ? filteredNotes[idx + 1] : null;
-        var pagerOpts = {
-            prev: prevNote ? { title: prevNote.title || '无标题' } : null,
-            next: nextNote ? { title: nextNote.title || '无标题' } : null,
-            onPrev: prevNote ? function () { openNote(prevNote); } : null,
-            onNext: nextNote ? function () { openNote(nextNote); } : null
-        };
-
         var hit = contentCache[key];
         if (hit && hit.t === stamp) {
             NoteModal.open({
@@ -720,11 +707,7 @@
                 html: hit.html
             }, {
                 onClose: clearUrlNote,
-                linkUrl: noteLink(note),
-                prev: pagerOpts.prev,
-                next: pagerOpts.next,
-                onPrev: pagerOpts.onPrev,
-                onNext: pagerOpts.onNext
+                linkUrl: noteLink(note)
             });
             return;
         }
@@ -737,11 +720,7 @@
             html: '<p class="note-loading">正在读取正文…</p>'
         }, {
             onClose: clearUrlNote,
-            linkUrl: noteLink(note),
-            prev: pagerOpts.prev,
-            next: pagerOpts.next,
-            onPrev: pagerOpts.onPrev,
-            onNext: pagerOpts.onNext
+            linkUrl: noteLink(note)
         });
 
         apiGet('notes?select=content&id=eq.' + encodeURIComponent(note.id) + '&limit=1').then(function (res) {
@@ -1287,7 +1266,7 @@
         loadNotes();
     }
     </script>
-    <script src="/js/site-search.js?v=20261222-11" defer></script>
-    <script src="/js/pwa.js?v=20261222-11" defer></script>
+    <script src="/js/site-search.js?v=20261222-12" defer></script>
+    <script src="/js/pwa.js?v=20261222-12" defer></script>
 </body>
 </html>

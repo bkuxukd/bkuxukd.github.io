@@ -22,7 +22,6 @@
     var hitIndex = -1;
     var prevTitle = null;  // 打开前的页面标题，关闭时还原
     var lastFocused = null; // 打开前的焦点元素，关闭后还回去
-    var pager = null;      // { prev, next, onPrev, onNext } 上一篇/下一篇
 
     // 正文字号：与 Notes 页工具栏共用同一档位与同一个本地记忆键
     var FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
@@ -73,16 +72,6 @@
         '    <ol class="note-toc-list" data-el="toclist"></ol>',
         '  </details>',
         '  <div class="heat-modal-body" data-el="body"></div>',
-        '  <nav class="note-pager" data-el="pager" hidden aria-label="相邻笔记">',
-        '    <button type="button" class="note-pager-btn" data-el="prev" hidden>',
-        '      <span class="note-pager-dir">← 上一篇</span>',
-        '      <strong data-el="prevtitle"></strong>',
-        '    </button>',
-        '    <button type="button" class="note-pager-btn next" data-el="next" hidden>',
-        '      <span class="note-pager-dir">下一篇 →</span>',
-        '      <strong data-el="nexttitle"></strong>',
-        '    </button>',
-        '  </nav>',
         '</div>'
     ].join('\n');
 
@@ -122,11 +111,6 @@
             toc: root.querySelector('[data-el="toc"]'),
             tocsum: root.querySelector('[data-el="tocsum"]'),
             toclist: root.querySelector('[data-el="toclist"]'),
-            pager: root.querySelector('[data-el="pager"]'),
-            prev: root.querySelector('[data-el="prev"]'),
-            prevtitle: root.querySelector('[data-el="prevtitle"]'),
-            next: root.querySelector('[data-el="next"]'),
-            nexttitle: root.querySelector('[data-el="nexttitle"]'),
             body: root.querySelector('[data-el="body"]')
         };
 
@@ -152,12 +136,6 @@
         dom.print.addEventListener('click', printNote);
         dom.kwnext.addEventListener('click', function () { scrollToHit(hitIndex + 1); });
 
-        dom.prev.addEventListener('click', function () {
-            if (pager && pager.prev && typeof pager.onPrev === 'function') pager.onPrev();
-        });
-        dom.next.addEventListener('click', function () {
-            if (pager && pager.next && typeof pager.onNext === 'function') pager.onNext();
-        });
         dom.toclist.addEventListener('click', function (e) {
             var a = e.target && e.target.closest ? e.target.closest('a[data-toc-id]') : null;
             if (!a) return;
@@ -535,18 +513,6 @@
         dom.toc.open = n >= 4;
     }
 
-    function renderPager() {
-        if (!dom || !dom.pager) return;
-        var p = pager || {};
-        var hasPrev = !!(p.prev && p.prev.title);
-        var hasNext = !!(p.next && p.next.title);
-        dom.prev.hidden = !hasPrev;
-        dom.next.hidden = !hasNext;
-        dom.pager.hidden = !(hasPrev || hasNext);
-        dom.prevtitle.textContent = hasPrev ? (p.prev.title || '') : '';
-        dom.nexttitle.textContent = hasNext ? (p.next.title || '') : '';
-    }
-
     // ---------- 打开 / 关闭 ----------
 
     function open(note, opts) {
@@ -558,13 +524,6 @@
         current = note || {};
         linkUrl = (opts && opts.linkUrl) || '';
         closeCb = (opts && opts.onClose) || null;
-        pager = {
-            prev: (opts && opts.prev) || null,
-            next: (opts && opts.next) || null,
-            onPrev: (opts && opts.onPrev) || null,
-            onNext: (opts && opts.onNext) || null
-        };
-        renderPager();
         d.link.hidden = !linkUrl;
         syncFontFromStore();
 
@@ -610,9 +569,7 @@
         }
         current = null;
         linkUrl = '';
-        pager = null;
         if (dom) {
-            if (dom.pager) dom.pager.hidden = true;
             if (dom.toc) dom.toc.hidden = true;
         }
         if (prevTitle !== null) {

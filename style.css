@@ -582,7 +582,7 @@ header nav li {
   text-overflow: ellipsis;
 }
 .note-toc-item a:hover { color: var(--pico-primary); }
-/* 阅读浮层：上一篇 / 下一篇 */
+/* 分页条（笔记列表 / 管理后台） */
 .note-pager {
   display: flex;
   gap: 0.5rem;
@@ -592,36 +592,6 @@ header nav li {
   flex: 0 0 auto;
 }
 .note-pager[hidden] { display: none; }
-.note-pager-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  padding: 0.35rem 0.6rem;
-  width: auto;
-  background: transparent;
-  border: 1px solid var(--pico-muted-border-color);
-  border-radius: 6px;
-  text-align: left;
-  line-height: 1.35;
-  cursor: pointer;
-}
-.note-pager-btn[hidden] { display: none; }
-.note-pager-btn.next { align-items: flex-end; text-align: right; }
-.note-pager-btn:hover { border-color: var(--pico-primary); color: var(--pico-primary); }
-.note-pager-dir { font-size: 0.68rem; color: var(--pico-muted-color); }
-.note-pager-btn strong {
-  display: block;
-  max-width: 100%;
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* 正文按 id 异步取回，先占个位 */
 .heat-modal-body .note-loading {
   margin: 0;

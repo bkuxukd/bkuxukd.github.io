@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-4">
-    <link rel="stylesheet" href="style.css?v=20261223-4">
-    <link rel="stylesheet" href="widget.css?v=20261223-4">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-5">
+    <link rel="stylesheet" href="style.css?v=20261223-5">
+    <link rel="stylesheet" href="widget.css?v=20261223-5">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-4" defer></script>
+    <script src="js/theme.js?v=20261223-5" defer></script>
 
 </head>
 <body class="container">
@@ -801,6 +801,14 @@
                     <input type="text" id="progText" class="prog-text" value="" placeholder="写一个和弦，如 C、Am、#Fm" spellcheck="false" autocomplete="off" aria-label="输入一个和弦，回车确认">
                 </label>
                 <button type="button" id="progAddBtn" class="w-btn">添加</button>
+            </div>
+
+            <div class="prog-seq-row">
+                <div class="prog-strip" id="progStrip" aria-label="已输入的和弦进行"></div>
+                <button type="button" id="progClear" class="w-clear prog-clear" hidden>清空</button>
+            </div>
+
+            <div class="w-bar prog-demo-bar">
                 <label class="w-field">示例
                     <select id="progDemo" aria-label="示例进行">
                         <option value="">选一个</option>
@@ -824,11 +832,6 @@
                     </select>
                 </label>
                 <span class="w-field prog-msg" id="progAddMsg" aria-live="polite"></span>
-            </div>
-
-            <div class="prog-seq-row">
-                <div class="prog-strip" id="progStrip" aria-label="已输入的和弦进行"></div>
-                <button type="button" id="progClear" class="w-clear prog-clear" hidden>清空</button>
             </div>
 
             <div class="w-bar">
@@ -1121,10 +1124,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-4"></script>
-    <script src="widget.js?v=20261223-4"></script>
-    <script src="js/site-search.js?v=20261223-4" defer></script>
-    <script src="js/pwa.js?v=20261223-4" defer></script>
+    <script src="js/wake-lock.js?v=20261223-5"></script>
+    <script src="widget.js?v=20261223-5"></script>
+    <script src="js/site-search.js?v=20261223-5" defer></script>
+    <script src="js/pwa.js?v=20261223-5" defer></script>
 </body>
 </html>
 

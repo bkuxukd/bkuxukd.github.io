@@ -1242,17 +1242,23 @@
     }
 
     /* ===== 和弦进行练习 ===== */
+    .prog-add-bar {
+      margin-bottom: 0.35rem;
+    }
     .prog-add-bar .w-field.is-grow {
       max-width: 24rem;
       min-width: 0;
     }
-    .prog-add-bar .prog-msg { align-self: center; }
     .prog-add-bar .w-btn { align-self: center; }
+    .prog-demo-bar .w-field { min-width: 0; }
+    .prog-demo-bar select { max-width: 100%; }
+    .prog-demo-bar .prog-msg { align-self: center; }
+    .prog-msg:empty { display: none; }
     .prog-seq-row {
       display: flex;
       align-items: flex-start;
       gap: 0.5rem;
-      margin: 0.1rem 0 0.85rem;
+      margin: 0 0 0.7rem;
       min-height: 2.1rem;
     }
     .prog-text {
@@ -1897,6 +1903,9 @@
       .widget-rail .rail-group { display: none; }
       .prog-add-bar .w-field.is-grow { flex: 1 1 0; max-width: none; }
       .prog-add-bar .prog-add-label { display: none; }
+      .prog-text { font-size: 1rem; }
+      .prog-demo-bar .w-field { flex: 1 1 100%; }
+      .prog-demo-bar select { flex: 1 1 0; min-width: 0; width: 100%; }
       .prog-strip { gap: 0.1rem 0.2rem; }
       .prog-seq-row { gap: 0.35rem; }
       .prog-cell { padding: 0.12rem 0.25rem; }
@@ -2577,14 +2586,14 @@
     }
 
     /* ===== 和弦进行：保存与分享 ===== */
-    .prog-add-bar .prog-msg,
+    .prog-demo-bar .prog-msg,
     .prog-save-bar .prog-msg {
       font-size: 0.74rem;
       color: var(--pico-muted-color);
     }
-    .prog-add-bar .prog-msg.ok,
+    .prog-demo-bar .prog-msg.ok,
     .prog-save-bar .prog-msg.ok { color: #2f9e6b; }
-    .prog-add-bar .prog-msg.err,
+    .prog-demo-bar .prog-msg.err,
     .prog-save-bar .prog-msg.err { color: #d64545; }
 
     /* ===== 六线谱曲库：搜索、筛选与收藏 ===== */
@@ -2669,7 +2678,7 @@
       .widget-meta-bar { align-items: flex-start; }
       .widget-backup .backup-msg { flex-basis: 100%; }
       .at-lib-tools input[type="search"] { flex-basis: 100%; }
-      .prog-add-bar .prog-msg,
+      .prog-demo-bar .prog-msg,
       .prog-save-bar .prog-msg { flex-basis: 100%; }
     }
 
@@ -2726,7 +2735,7 @@
     [data-theme="dark"] .ear-feed.is-right,
     [data-theme="dark"] .st-feed.is-right,
     [data-theme="dark"] .widget-backup .backup-msg.ok,
-    [data-theme="dark"] .prog-add-bar .prog-msg.ok,
+    [data-theme="dark"] .prog-demo-bar .prog-msg.ok,
     [data-theme="dark"] .prog-save-bar .prog-msg.ok {
       color: var(--widget-ok);
     }
@@ -2741,7 +2750,7 @@
     [data-theme="dark"] .ear-feed.is-wrong,
     [data-theme="dark"] .st-feed.is-wrong,
     [data-theme="dark"] .widget-backup .backup-msg.err,
-    [data-theme="dark"] .prog-add-bar .prog-msg.err,
+    [data-theme="dark"] .prog-demo-bar .prog-msg.err,
     [data-theme="dark"] .prog-save-bar .prog-msg.err {
       color: var(--widget-bad);
     }

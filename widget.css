@@ -883,13 +883,14 @@
       margin-top: 0.15rem;
       white-space: nowrap;
     }
-    .ch-shape:hover .cap { color: var(--pico-color); }
+    .ch-shape:hover .cap { color: inherit; }
     .ch-shape svg .str {
       stroke: var(--pico-muted-border-color);
       stroke-width: 1;
     }
     .ch-shape svg .nut {
-      stroke: var(--pico-color);
+      /* 卡片本身是 button，Pico 会把 button 内的 --pico-color 设成白色，这里直接跟随卡片文字色 */
+      stroke: currentColor;
       stroke-width: 3.2;
       stroke-linecap: round;
     }

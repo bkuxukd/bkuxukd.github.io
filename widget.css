@@ -2266,25 +2266,23 @@
     }
     .kb-tab + .kb-tab { border-left: 1px solid var(--pico-muted-border-color); }
     .kb-tab.is-active {
-      background: rgba(47, 158, 68, 0.13);
-      color: #237a32;
+      background: color-mix(in srgb, var(--pico-primary) 13%, transparent);
+      color: var(--pico-primary);
       font-weight: 600;
     }
-    [data-theme="dark"] .kb-tab.is-active { color: #7bd88c; }
     .kb-tab:focus-visible { outline: 2px solid var(--pico-primary); outline-offset: -2px; }
     .kb-result {
       text-align: center;
       padding: 0.55rem 0 0.35rem;
     }
     .kb-title {
-      color: #2f9e44;
+      color: var(--pico-primary);
       font-size: 2.55rem;
       font-weight: 500;
       line-height: 1.12;
       letter-spacing: 0.01em;
       overflow-wrap: anywhere;
     }
-    [data-theme="dark"] .kb-title { color: #65d27a; }
     .kb-sub {
       margin-top: 0.3rem;
       min-height: 1.2em;
@@ -2320,8 +2318,8 @@
       height: 1.65rem;
       padding: 0 0.42rem;
       border-radius: 999px;
-      background: #2f9e44;
-      color: #fff;
+      background: var(--pico-primary);
+      color: var(--pico-primary-inverse);
       font-size: 0.74rem;
       font-weight: 600;
       line-height: 1;
@@ -2377,16 +2375,16 @@
       box-shadow: 0 2px 3px rgba(0, 0, 0, 0.28);
       z-index: 2;
     }
-    .kb-key:focus-visible { outline: 2px solid #2f9e44; outline-offset: -2px; }
-    .kb-white:hover { background: linear-gradient(#f3fbf4, #e4f4e7); }
-    .kb-black:hover { background: linear-gradient(#314f37, #102b16); }
+    .kb-key:focus-visible { outline: 2px solid var(--pico-primary); outline-offset: -2px; }
+    .kb-white:hover { background: linear-gradient(#f2f9fe, #e1f0fa); }
+    .kb-black:hover { background: linear-gradient(#1a4d6b, #0a2b41); }
     .kb-white.is-on {
-      background: linear-gradient(#e2f5e5, #c9ebd0);
-      border-color: #8dcc99;
+      background: linear-gradient(#e3f2fc, #c7e3f5);
+      border-color: #86bcdb;
     }
     .kb-black.is-on {
-      background: linear-gradient(#2f6d3c, #153b1e);
-      border-color: #2f8a41;
+      background: linear-gradient(#17688f, #0b3a56);
+      border-color: #2386b5;
     }
     .kb-dot {
       display: none;
@@ -2396,8 +2394,8 @@
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: #2f9e44;
-      box-shadow: 0 0 0 2px rgba(47, 158, 68, 0.2);
+      background: var(--pico-primary);
+      box-shadow: 0 0 0 2px rgba(1, 114, 173, 0.2);
       pointer-events: none;
     }
     .kb-white .kb-dot { bottom: 11%; }
@@ -2405,8 +2403,8 @@
       top: 62%;
       width: 11px;
       height: 11px;
-      background: #40b357;
-      box-shadow: 0 0 0 1.5px rgba(64, 179, 87, 0.25);
+      background: #5bb8e6;
+      box-shadow: 0 0 0 1.5px rgba(91, 184, 230, 0.28);
     }
     .kb-key.is-on .kb-dot { display: block; }
     .kb-key-label {
@@ -2421,12 +2419,12 @@
     }
     .kb-white .kb-key-label {
       bottom: calc(11% + 18px);
-      color: #1e6b2c;
+      color: #015887;
       font-size: 11px;
     }
     .kb-black .kb-key-label {
       top: calc(62% - 15px);
-      color: #a2ecb0;
+      color: #c2e8fb;
       font-size: 9px;
     }
     .kb-key.is-on .kb-key-label { display: block; }
@@ -2717,34 +2715,38 @@
       color: #fff;
     }
 
-    /* 键盘对照：暗色下白键压成深灰，不再是一整块刺眼的白色 */
+    /* 键盘对照：暗色下白键压成深灰，高亮沿用全站主色蓝 */
     [data-theme="dark"] .kb-tabs { background: rgba(255, 255, 255, 0.035); }
-    [data-theme="dark"] .kb-tab.is-active { background: rgba(99, 196, 106, 0.14); color: #8be29a; }
-    [data-theme="dark"] .kb-chip { background: #63c46a; color: #101611; }
+    [data-theme="dark"] .kb-tab.is-active {
+      background: rgba(1, 170, 255, 0.16);
+      color: var(--pico-primary-hover);
+    }
+    [data-theme="dark"] .kb-chip { background: var(--pico-primary); color: #06121b; }
     [data-theme="dark"] .kb-white {
       border-color: #4d5565;
       border-bottom-color: #343b48;
       background: linear-gradient(#434a58, #313744);
     }
-    [data-theme="dark"] .kb-white:hover { background: linear-gradient(#3c5a45, #29422f); }
+    [data-theme="dark"] .kb-white:hover { background: linear-gradient(#344b5e, #213444); }
     [data-theme="dark"] .kb-black {
       border-color: #06070a;
       border-bottom-color: #000;
       background: linear-gradient(#262b33, #0a0c10);
     }
+    [data-theme="dark"] .kb-black:hover { background: linear-gradient(#1b4d6a, #0a293e); }
     [data-theme="dark"] .kb-white.is-on {
-      background: linear-gradient(#3a7d48, #22502e);
-      border-color: #63c46a;
+      background: linear-gradient(#1d6082, #103d57);
+      border-color: #3ba7d9;
     }
     [data-theme="dark"] .kb-black.is-on {
-      background: linear-gradient(#357a43, #14361d);
-      border-color: #63c46a;
+      background: linear-gradient(#1b6389, #0a334b);
+      border-color: #2f97c7;
     }
-    [data-theme="dark"] .kb-white .kb-key-label { color: #b6f2c2; }
+    [data-theme="dark"] .kb-white .kb-key-label { color: #cdeafb; }
     [data-theme="dark"] .kb-white.is-hit:not(.is-on) .kb-key-label { color: #d6dde6; }
-    [data-theme="dark"] .kb-key:focus-visible { outline-color: #8be29a; }
-    [data-theme="dark"] .kb-dot { background: #63c46a; box-shadow: 0 0 0 2px rgba(99, 196, 106, 0.24); }
-    [data-theme="dark"] .kb-black .kb-dot { background: #7bd88c; box-shadow: 0 0 0 1.5px rgba(123, 216, 140, 0.26); }
+    [data-theme="dark"] .kb-key:focus-visible { outline-color: var(--pico-primary-hover); }
+    [data-theme="dark"] .kb-dot { background: var(--pico-primary); box-shadow: 0 0 0 2px rgba(1, 170, 255, 0.24); }
+    [data-theme="dark"] .kb-black .kb-dot { background: #7fd0f5; box-shadow: 0 0 0 1.5px rgba(127, 208, 245, 0.28); }
 
     /* 六线谱：主按钮和暗色谱纸边缘 */
     [data-theme="dark"] .at-stage { border-color: var(--at-edge); }

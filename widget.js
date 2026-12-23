@@ -6889,7 +6889,7 @@ var earReady = false;
                 var KB_LO = 60;
                 var KB_HI = 84;
                 var WHITE_N = 15;
-                var DEFAULT_TIP = '点琴键也可以单独试听；绿色圆点是当前对照的音。';
+                var DEFAULT_TIP = '点琴键也可以单独试听；蓝色圆点是当前对照的音。';
 
                 // 只取能在 C4–C6 两个八度内完整摆下的和弦（九和弦会跨到键盘外）
                 var CHORD_LIST = CHORD.TYPES.filter(function (t) {

@@ -1510,11 +1510,37 @@
       font-size: 0.86rem;
       line-height: 1.85;
     }
+    .fb-result .fb-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.4rem;
+      margin-bottom: 0.15rem;
+    }
     .fb-result .fb-chord {
       font-size: 1.35rem;
       font-weight: 600;
+      line-height: 1.35;
       color: var(--iv-accent);
-      margin-right: 0.35rem;
+      margin-right: 0;
+    }
+    .fb-result .fb-chord.is-plain {
+      font-size: 1rem;
+      color: var(--pico-color);
+    }
+    .fb-tag {
+      display: inline-block;
+      padding: 0.05rem 0.4rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 999px;
+      font-size: 0.7rem;
+      line-height: 1.55;
+      color: var(--pico-muted-color);
+      white-space: nowrap;
+    }
+    .fb-tag.is-accent {
+      border-color: var(--iv-accent);
+      color: var(--iv-accent);
     }
     .fb-result .fb-notes,
     .fb-result .fb-alt {

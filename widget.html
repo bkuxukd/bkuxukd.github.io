@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-6">
-    <link rel="stylesheet" href="style.css?v=20261223-6">
-    <link rel="stylesheet" href="widget.css?v=20261223-6">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-7">
+    <link rel="stylesheet" href="style.css?v=20261223-7">
+    <link rel="stylesheet" href="widget.css?v=20261223-7">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-6" defer></script>
+    <script src="js/theme.js?v=20261223-7" defer></script>
 
 </head>
 <body class="container">
@@ -905,7 +905,7 @@
             </div>
 
             <p class="widget-hint">
-                左边数字是弦号（1 弦最细，画在最上面）。认音练习：随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。和弦识别：直接点指板上的位置，凑够三个音就能认出和弦，同一个形状常有不止一个名字（C6 和 Am7 是同一组音），会一起列出来；多出来的音或者缺的音也会指出来。听音找位：页面会先给一个低音 C 当参照（可取消勾选「先给参照 C」），再响目标音；你在指板上点出任意一个同音名的位置就算对，点错会标红并告诉你那个位置是什么音，点对后所有同音高的位置会一起标绿；「再听」可以重播参照音和目标音。可选音域（空弦–5 品 / 5–12 品 / 全把位），勾「错题重练」后优先抽最近答错的音。各模式今日正确率、最佳连对和最近错题记在本机，可用「清空记录」重置。
+                左边数字是弦号（1 弦最细，画在最上面）。认音练习：随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。和弦识别：直接点指板上的位置，点错再点一下取消。两个音先判断为纯五度强力和弦或音程，三个音以上按三和弦、挂留、六和弦、七和弦及常见九／十一／十三与变化和弦的结构识别，并写明组成音、省略音、低音和转位；同一组音有多个读法时会并列列出（例如 C6 与 Am7），不再用「约等于」或「不是常用和弦」这类模糊说法。听音找位：页面会先给一个低音 C 当参照（可取消勾选「先给参照 C」），再响目标音；你在指板上点出任意一个同音名的位置就算对，点错会标红并告诉你那个位置是什么音，点对后所有同音高的位置会一起标绿；「再听」可以重播参照音和目标音。可选音域（空弦–5 品 / 5–12 品 / 全把位），勾「错题重练」后优先抽最近答错的音。各模式今日正确率、最佳连对和最近错题记在本机，可用「清空记录」重置。
             </p>
         </section>
 
@@ -1124,10 +1124,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-6"></script>
-    <script src="widget.js?v=20261223-6"></script>
-    <script src="js/site-search.js?v=20261223-6" defer></script>
-    <script src="js/pwa.js?v=20261223-6" defer></script>
+    <script src="js/wake-lock.js?v=20261223-7"></script>
+    <script src="widget.js?v=20261223-7"></script>
+    <script src="js/site-search.js?v=20261223-7" defer></script>
+    <script src="js/pwa.js?v=20261223-7" defer></script>
 </body>
 </html>
 

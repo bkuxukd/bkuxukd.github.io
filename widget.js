@@ -3104,56 +3104,326 @@
                 return out;
             }
 
-            // 指板位置 → 和弦名。notes: [{s: 0..5（0 是一弦）, f}]
+            // 指板识别专用：完整的和弦定义（不用于上方“和弦速查”的 15 种常用指型）
+            // req 是决定和弦性质的必需音程（相对根音的半音数），opt 是允许省略的音程
+            var DETECT_TYPES = [
+                { id: '5', label: '强力和弦', suffix: '5', degs: [1, 5], ivs: [0, 7], req: [0, 7], opt: [] },
+                { id: 'maj', label: '大三和弦', suffix: '', degs: [1, 3, 5], ivs: [0, 4, 7], req: [0, 4], opt: [7] },
+                { id: 'min', label: '小三和弦', suffix: 'm', degs: [1, 3, 5], ivs: [0, 3, 7], req: [0, 3], opt: [7] },
+                { id: 'dim', label: '减三和弦', suffix: 'dim', degs: [1, 3, 5], ivs: [0, 3, 6], req: [0, 3, 6], opt: [] },
+                { id: 'aug', label: '增三和弦', suffix: 'aug', degs: [1, 3, 5], ivs: [0, 4, 8], req: [0, 4, 8], opt: [] },
+                { id: 'sus2', label: '挂二和弦', suffix: 'sus2', degs: [1, 2, 5], ivs: [0, 2, 7], req: [0, 2], opt: [7] },
+                { id: 'sus4', label: '挂四和弦', suffix: 'sus4', degs: [1, 4, 5], ivs: [0, 5, 7], req: [0, 5], opt: [7] },
+                { id: '6', label: '大六和弦', suffix: '6', degs: [1, 3, 5, 6], ivs: [0, 4, 7, 9], req: [0, 4, 9], opt: [7] },
+                { id: 'm6', label: '小六和弦', suffix: 'm6', degs: [1, 3, 5, 6], ivs: [0, 3, 7, 9], req: [0, 3, 9], opt: [7] },
+                { id: '69', label: '六九和弦', suffix: '6/9', degs: [1, 3, 5, 6, 9], ivs: [0, 4, 7, 9, 2], req: [0, 4, 9, 2], opt: [7] },
+                { id: 'm69', label: '小六九和弦', suffix: 'm6/9', degs: [1, 3, 5, 6, 9], ivs: [0, 3, 7, 9, 2], req: [0, 3, 9, 2], opt: [7] },
+                { id: '7', label: '属七和弦', suffix: '7', degs: [1, 3, 5, 7], ivs: [0, 4, 7, 10], req: [0, 4, 10], opt: [7] },
+                { id: 'maj7', label: '大七和弦', suffix: 'maj7', degs: [1, 3, 5, 7], ivs: [0, 4, 7, 11], req: [0, 4, 11], opt: [7] },
+                { id: 'm7', label: '小七和弦', suffix: 'm7', degs: [1, 3, 5, 7], ivs: [0, 3, 7, 10], req: [0, 3, 10], opt: [7] },
+                { id: 'mMaj7', label: '小大七和弦', suffix: 'mMaj7', degs: [1, 3, 5, 7], ivs: [0, 3, 7, 11], req: [0, 3, 11], opt: [7] },
+                { id: '7sus4', label: '属七挂四和弦', suffix: '7sus4', degs: [1, 4, 5, 7], ivs: [0, 5, 7, 10], req: [0, 5, 10], opt: [7] },
+                { id: '7add11', label: '属七加十一和弦', suffix: '7add11', degs: [1, 3, 5, 7, 11], ivs: [0, 4, 7, 10, 5], req: [0, 4, 10, 5], opt: [7] },
+                { id: 'maj7s11', label: '大七升十一和弦', suffix: 'maj7♯11', degs: [1, 3, 5, 7, 11], ivs: [0, 4, 7, 11, 6], req: [0, 4, 11, 6], opt: [7] },
+                { id: 'm7b5', label: '半减七和弦', suffix: 'm7♭5', degs: [1, 3, 5, 7], ivs: [0, 3, 6, 10], req: [0, 3, 6, 10], opt: [] },
+                { id: 'dim7', label: '减七和弦', suffix: 'dim7', degs: [1, 3, 5, 7], ivs: [0, 3, 6, 9], req: [0, 3, 6, 9], opt: [] },
+                { id: '7b5', label: '降五属七和弦', suffix: '7♭5', degs: [1, 3, 5, 7], ivs: [0, 4, 6, 10], req: [0, 4, 6, 10], opt: [] },
+                { id: '7s5', label: '升五属七和弦', suffix: '7♯5', degs: [1, 3, 5, 7], ivs: [0, 4, 8, 10], req: [0, 4, 8, 10], opt: [] },
+                { id: 'add9', label: '加九和弦', suffix: 'add9', degs: [1, 3, 5, 9], ivs: [0, 4, 7, 2], req: [0, 4, 2], opt: [7] },
+                { id: 'madd9', label: '小三加九和弦', suffix: 'madd9', degs: [1, 3, 5, 9], ivs: [0, 3, 7, 2], req: [0, 3, 2], opt: [7] },
+                { id: '9', label: '属九和弦', suffix: '9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 10, 2], req: [0, 4, 10, 2], opt: [7] },
+                { id: 'maj9', label: '大九和弦', suffix: 'maj9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 11, 2], req: [0, 4, 11, 2], opt: [7] },
+                { id: 'm9', label: '小九和弦', suffix: 'm9', degs: [1, 3, 5, 7, 9], ivs: [0, 3, 7, 10, 2], req: [0, 3, 10, 2], opt: [7] },
+                { id: '7b9', label: '属七降九和弦', suffix: '7♭9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 10, 1], req: [0, 4, 10, 1], opt: [7] },
+                { id: '7s9', label: '属七升九和弦', suffix: '7♯9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 10, 3], req: [0, 4, 10, 3], opt: [7] },
+                { id: '9sus4', label: '属九挂四和弦', suffix: '9sus4', degs: [1, 4, 5, 7, 9], ivs: [0, 5, 7, 10, 2], req: [0, 5, 10, 2], opt: [7] },
+                { id: '9s11', label: '属九升十一和弦', suffix: '9♯11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 4, 7, 10, 2, 6], req: [0, 4, 10, 2, 6], opt: [7] },
+                { id: 'maj9s11', label: '大九升十一和弦', suffix: 'maj9♯11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 4, 7, 11, 2, 6], req: [0, 4, 11, 2, 6], opt: [7] },
+                { id: '11', label: '属十一和弦', suffix: '11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 4, 7, 10, 2, 5], req: [0, 4, 10, 5], opt: [7, 2] },
+                { id: 'm11', label: '小十一和弦', suffix: 'm11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 3, 7, 10, 2, 5], req: [0, 3, 10, 5], opt: [7, 2] },
+                { id: '13', label: '属十三和弦', suffix: '13', degs: [1, 3, 5, 7, 9, 13], ivs: [0, 4, 7, 10, 2, 9], req: [0, 4, 10, 9], opt: [7, 2] },
+                { id: 'maj13', label: '大十三和弦', suffix: 'maj13', degs: [1, 3, 5, 7, 9, 13], ivs: [0, 4, 7, 11, 2, 9], req: [0, 4, 11, 9], opt: [7, 2] },
+                { id: 'm13', label: '小十三和弦', suffix: 'm13', degs: [1, 3, 5, 7, 9, 13], ivs: [0, 3, 7, 10, 2, 9], req: [0, 3, 10, 9], opt: [7, 2] },
+                { id: '7s11', label: '属七升十一和弦', suffix: '7♯11', degs: [1, 3, 5, 7, 11], ivs: [0, 4, 7, 10, 6], req: [0, 4, 10, 6], opt: [7] },
+                { id: '7b13', label: '属七降十三和弦', suffix: '7♭13', degs: [1, 3, 5, 7, 13], ivs: [0, 4, 7, 10, 8], req: [0, 4, 10, 8], opt: [7, 2] },
+                { id: 'add11', label: '加十一和弦', suffix: 'add11', degs: [1, 3, 5, 11], ivs: [0, 4, 7, 5], req: [0, 4, 5], opt: [7] }
+            ];
+
+            // 根音写法优先用常用调号，避免把 B♭ 写成 A♯、把 E♭ 写成 D♯
+            var DETECT_ROOTS = [
+                { name: 'C', li: 0 }, { name: 'D♭', li: 1 }, { name: 'D', li: 1 },
+                { name: 'E♭', li: 2 }, { name: 'E', li: 2 }, { name: 'F', li: 3 },
+                { name: 'F♯', li: 3 }, { name: 'G', li: 4 }, { name: 'A♭', li: 5 },
+                { name: 'A', li: 5 }, { name: 'B♭', li: 6 }, { name: 'B', li: 6 }
+            ];
+            var FB_OPEN_MIDI = [64, 59, 55, 50, 45, 40]; // 1 弦→6 弦
+            var INTERVAL_NAMES = ['纯一度', '小二度', '大二度', '小三度', '大三度', '纯四度',
+                '三全音', '纯五度', '小六度', '大六度', '小七度', '大七度'];
+            var INTERVAL_STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+
+            var DEG_MAJOR_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 9: 2, 11: 5, 13: 9 };
+            function degLabel(t, rootPc) {
+                var base = DEG_MAJOR_SEMI[t.deg];
+                if (base === undefined) base = ((t.deg % 7) * 2) % 12;
+                var actual = ((t.pc - rootPc) % 12 + 12) % 12;
+                var diff = actual - base;
+                while (diff > 6) diff -= 12;
+                while (diff < -6) diff += 12;
+                return (ALTER_SYM[String(diff)] || '') + t.deg;
+            }
+
+            // 同一个音级的升/降两种字母拼法，用于两音音程和不构成和弦时的音名拼写
+            var SPELL_OPTIONS = [
+                [{ li: 0, alt: 0 }],
+                [{ li: 1, alt: -1 }, { li: 0, alt: 1 }],
+                [{ li: 1, alt: 0 }],
+                [{ li: 2, alt: -1 }, { li: 1, alt: 1 }],
+                [{ li: 2, alt: 0 }],
+                [{ li: 3, alt: 0 }],
+                [{ li: 3, alt: 1 }, { li: 4, alt: -1 }],
+                [{ li: 4, alt: 0 }],
+                [{ li: 4, alt: 1 }, { li: 5, alt: -1 }],
+                [{ li: 5, alt: 0 }],
+                [{ li: 6, alt: -1 }, { li: 5, alt: 1 }],
+                [{ li: 6, alt: 0 }]
+            ];
+
+            function altName(li, alt) {
+                return LETTERS[li] + (ALTER_SYM[String(alt)] || '');
+            }
+
+            // 从低音向上拼写一组音名：在升降两种方案里选变化记号最少的写法
+            // 例如 G♯–A 会写成 G♯→A，而不是 A♭→B♭♭
+            function spellSetAbove(bassPc, semis) {
+                var opts = SPELL_OPTIONS[bassPc];
+                var best = null;
+                opts.forEach(function (o) {
+                    var names = {};
+                    var cost = Math.abs(o.alt);
+                    var ok = true;
+                    for (var i = 0; i < semis.length; i++) {
+                        var sm = ((semis[i] % 12) + 12) % 12;
+                        var steps = INTERVAL_STEPS[sm];
+                        var tl = (o.li + steps) % 7;
+                        var target = (bassPc + sm) % 12;
+                        var alt = target - NAT[tl];
+                        while (alt > 2) alt -= 12;
+                        while (alt < -2) alt += 12;
+                        names[sm] = altName(tl, alt);
+                        cost += Math.abs(alt);
+                        if (Math.abs(alt) > 1) ok = false;
+                    }
+                    var cand = { bassName: altName(o.li, o.alt), names: names, cost: cost, clean: ok };
+                    if (!best ||
+                        (cand.clean && !best.clean) ||
+                        (cand.clean === best.clean && cand.cost < best.cost)) {
+                        best = cand;
+                    }
+                });
+                return best;
+            }
+
+            function inversionLabel(type, bassIdx) {
+                if (bassIdx <= 0) return '原位';
+                var triad = type.degs.length === 3;
+                var seventh = type.degs.length === 4 && type.degs[3] === 7;
+                if (triad && bassIdx === 1) return '第一转位';
+                if (triad && bassIdx === 2) return '第二转位';
+                if (seventh && bassIdx >= 1 && bassIdx <= 3) {
+                    return ['', '第一转位', '第二转位', '第三转位'][bassIdx];
+                }
+                return '转位';
+            }
+
+            // 一个定义能否覆盖当前音级集合：必需音必须齐全，不能有多余音，缺的只能是 opt 里的音
+            function matchDetectType(rootPc, type, order, pcs, bassPc) {
+                var present = {};
+                pcs.forEach(function (p) { present[p] = true; });
+                for (var i = 0; i < type.req.length; i++) {
+                    if (!present[(rootPc + type.req[i]) % 12]) return null;
+                }
+                var want = [];
+                type.ivs.forEach(function (iv) {
+                    var p = (rootPc + ((iv % 12) + 12) % 12) % 12;
+                    if (want.indexOf(p) < 0) want.push(p);
+                });
+                for (var j = 0; j < pcs.length; j++) {
+                    if (want.indexOf(pcs[j]) < 0) return null;
+                }
+                var missingAllowed = [];
+                for (var k = 0; k < type.opt.length; k++) {
+                    var op = (rootPc + type.opt[k]) % 12;
+                    if (!present[op]) missingAllowed.push(op);
+                }
+                var missing = want.filter(function (p) { return !present[p]; });
+                for (var m = 0; m < missing.length; m++) {
+                    if (missingAllowed.indexOf(missing[m]) < 0) return null;
+                }
+
+                var info = tonesOf(rootPc, type, { li: DETECT_ROOTS[rootPc].li, semi: rootPc });
+                var tones = info.tones.map(function (t) {
+                    return {
+                        name: t.name,
+                        pc: t.pc,
+                        deg: t.deg,
+                        alt: t.alt,
+                        degText: degLabel(t, rootPc)
+                    };
+                });
+                var sounding = tones.filter(function (t) { return !!present[t.pc]; });
+                var omitted = tones.filter(function (t) { return !present[t.pc]; });
+                var bassTone = null;
+                tones.forEach(function (t) { if (t.pc === bassPc) bassTone = t; });
+                if (!bassTone) return null;
+
+                var bassIdx = -1;
+                type.ivs.forEach(function (iv, idx) {
+                    if ((rootPc + ((iv % 12) + 12) % 12) % 12 === bassPc && bassIdx < 0) bassIdx = idx;
+                });
+                var inv = inversionLabel(type, bassIdx);
+                var omitText = '';
+                if (omitted.length) {
+                    omitText = '省 ' + omitted.map(function (t) { return t.degText + ' 音'; }).join('、') +
+                        '（' + omitted.map(function (t) { return t.name; }).join('、') + '）';
+                }
+                var baseName = tones[0].name + type.suffix;
+                var symmetric = type.id === 'aug' || type.id === 'dim7';
+                var name = baseName + (!symmetric && bassPc !== rootPc ? '/' + bassTone.name : '');
+
+                return {
+                    root: rootPc,
+                    type: type,
+                    typeLabel: type.label,
+                    order: order,
+                    name: name,
+                    baseName: baseName,
+                    tones: tones,
+                    sounding: sounding,
+                    omitted: omitted,
+                    omitText: omitText,
+                    bassPc: bassPc,
+                    bassName: bassTone.name,
+                    bassText: inv + ' · 低音 ' + bassTone.name,
+                    isRootBass: bassPc === rootPc
+                };
+            }
+
+            // 指板位置 → 和弦识别结果。notes: [{s: 0..5（0 是一弦）, f}]
+            // 低音按实际 MIDI 音高判断；两音先按纯五度强力和弦或音程解释
             function identify(notes) {
                 if (!notes || !notes.length) return null;
 
+                var sorted = notes.map(function (n) {
+                    var midi = FB_OPEN_MIDI[n.s] + n.f;
+                    return { s: n.s, f: n.f, midi: midi, pc: ((midi % 12) + 12) % 12 };
+                }).sort(function (a, b) { return (a.midi - b.midi) || (b.s - a.s); });
+
                 var pcs = [], seen = {};
-                var bass = null, bassS = -1, bassF = 99;
-                notes.forEach(function (n) {
-                    var pc = (STR_PC[n.s] + n.f) % 12;
-                    if (!seen[pc]) { seen[pc] = true; pcs.push(pc); }
-                    if (n.s > bassS || (n.s === bassS && n.f < bassF)) {
-                        bassS = n.s;
-                        bassF = n.f;
-                        bass = pc;
+                sorted.forEach(function (n) {
+                    if (!seen[n.pc]) { seen[n.pc] = true; pcs.push(n.pc); }
+                });
+                var bassPc = sorted[0].pc;
+                var bassName = DETECT_ROOTS[bassPc].name;
+                var candidates = [];
+
+                if (pcs.length >= 3) {
+                    for (var r = 0; r < 12; r++) {
+                        for (var ti = 0; ti < DETECT_TYPES.length; ti++) {
+                            var m = matchDetectType(r, DETECT_TYPES[ti], ti, pcs, bassPc);
+                            if (m) candidates.push(m);
+                        }
                     }
+                } else if (pcs.length === 2) {
+                    // 两个音只接受完全匹配的定义（如 C5），不把 C+E 硬当成省略五音的 C 大三和弦
+                    for (var r2 = 0; r2 < 12; r2++) {
+                        for (var t2 = 0; t2 < DETECT_TYPES.length; t2++) {
+                            var m2 = matchDetectType(r2, DETECT_TYPES[t2], t2, pcs, bassPc);
+                            if (m2 && !m2.omitted.length && m2.isRootBass) candidates.push(m2);
+                        }
+                    }
+                }
+
+                candidates.sort(function (a, b) {
+                    if (a.omitted.length !== b.omitted.length) return a.omitted.length - b.omitted.length;
+                    var ar = a.isRootBass ? 0 : 1;
+                    var br = b.isRootBass ? 0 : 1;
+                    if (ar !== br) return ar - br;
+                    if (a.order !== b.order) return a.order - b.order;
+                    return a.root - b.root;
                 });
 
-                var key = setKey(pcs);
-                var exact = [];
-                var near = [];
-
-                for (var r = 0; r < 12; r++) {
-                    TYPES.forEach(function (t) {
-                        var want = t.ivs.map(function (s) { return (r + s) % 12; });
-                        var wKey = setKey(want);
-                        var missing = want.filter(function (p) { return pcs.indexOf(p) < 0; });
-                        var extra = pcs.filter(function (p) { return want.indexOf(p) < 0; });
-
-                        if (wKey === key) {
-                            exact.push({ root: r, type: t, name: ROOT_NAMES[r] + t.suffix, bass: bass });
-                        } else if (!missing.length && extra.length === 1) {
-                            near.push({ root: r, type: t, name: ROOT_NAMES[r] + t.suffix, extra: extra, missing: [] });
-                        } else if (!extra.length && missing.length === 1) {
-                            near.push({ root: r, type: t, name: ROOT_NAMES[r] + t.suffix, extra: [], missing: missing });
+                var primary = candidates.length ? candidates[0] : null;
+                // 只保留与主结果同等完整度的其它读法；主结果完整时不再搭配“省音”读法，避免凑数
+                // 备选名称里不显示带重升/重降的斜杠低音，主结果本身不受影响
+                var ranked = [];
+                if (primary) {
+                    ranked.push(primary);
+                    candidates.slice(1).forEach(function (c) {
+                        if (c.omitted.length === primary.omitted.length && !/♭♭|♯♯/.test(c.name)) {
+                            ranked.push(c);
                         }
                     });
                 }
+                var kind, dyad = null, single = null, unmatched = null;
+                var nameMap = {};
 
-                // 根音在低音上的排前面
-                exact.sort(function (a, b) {
-                    var ao = (a.root === bass) ? 0 : 1;
-                    var bo = (b.root === bass) ? 0 : 1;
-                    if (ao !== bo) return ao - bo;
-                    return a.type.ivs.length - b.type.ivs.length;
+                if (primary) {
+                    kind = 'chord';
+                    primary.tones.forEach(function (t) { nameMap[t.pc] = t.name; });
+                } else if (pcs.length === 1) {
+                    kind = 'single';
+                    single = { name: bassName };
+                    nameMap[bassPc] = bassName;
+                } else if (pcs.length === 2) {
+                    kind = 'dyad';
+                    var otherPc = pcs[0] === bassPc ? pcs[1] : pcs[0];
+                    var semi = (otherPc - bassPc + 12) % 12;
+                    var sp2 = spellSetAbove(bassPc, [semi]);
+                    dyad = {
+                        left: sp2.bassName,
+                        right: sp2.names[semi],
+                        interval: INTERVAL_NAMES[semi],
+                        semi: semi
+                    };
+                    nameMap[bassPc] = sp2.bassName;
+                    nameMap[otherPc] = sp2.names[semi];
+                } else {
+                    kind = 'unmatched';
+                    var semis = [];
+                    pcs.forEach(function (p) {
+                        if (p !== bassPc) semis.push((p - bassPc + 12) % 12);
+                    });
+                    var sp3 = spellSetAbove(bassPc, semis);
+                    var ivs = semis.map(function (sm) {
+                        return { name: sp3.names[sm], interval: INTERVAL_NAMES[sm], semi: sm };
+                    });
+                    ivs.sort(function (a, b) { return a.semi - b.semi; });
+                    unmatched = { bassName: sp3.bassName, intervals: ivs };
+                    nameMap[bassPc] = sp3.bassName;
+                    pcs.forEach(function (p) {
+                        if (p !== bassPc) nameMap[p] = sp3.names[(p - bassPc + 12) % 12];
+                    });
+                }
+
+                var outNotes = sorted.map(function (n) {
+                    return {
+                        s: n.s, f: n.f, midi: n.midi, pc: n.pc,
+                        name: nameMap[n.pc] || DETECT_ROOTS[n.pc].name
+                    };
                 });
 
                 return {
+                    kind: kind,
                     pcs: pcs,
-                    names: pcs.map(function (p) { return ROOT_NAMES[p]; }),
-                    matches: exact,
-                    near: near.slice(0, 2)
+                    names: pcs.map(function (p) { return DETECT_ROOTS[p].name; }),
+                    bassPc: bassPc,
+                    bassName: bassName,
+                    notes: outNotes,
+                    chords: ranked.slice(0, 6),
+                    primary: primary,
+                    dyad: dyad,
+                    single: single,
+                    unmatched: unmatched
                 };
             }
 
@@ -4562,6 +4832,12 @@ function startOverlay() {
                 side.appendChild(recEl);
             }
 
+            function escFb(s) {
+                return String(s).replace(/[&<>"]/g, function (ch) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+                });
+            }
+
             function renderFindSide() {
                 var notes = [];
                 Object.keys(picked).forEach(function (k) {
@@ -4570,45 +4846,56 @@ function startOverlay() {
                 });
 
                 if (!notes.length) {
-                    side.innerHTML = '<p class="fb-empty">在指板上点位置。凑够三个音就能认出和弦，点错了再点一下取消。</p>';
+                    side.innerHTML = '<p class="fb-empty">在指板上点位置。点错再点一下取消；两个音按音程或强力和弦判断，三个音以上按和弦结构判断。</p>';
                     return;
                 }
 
-                notes.sort(function (a, b) { return (a.s - b.s) || (a.f - b.f); });
                 var res = CHORD.identify(notes);
                 var html = '';
 
-                if (res.matches.length) {
+                if (res.kind === 'chord') {
+                    var m = res.chords[0];
                     html += '<div class="fb-result">';
-                    res.matches.slice(0, 4).forEach(function (m) {
-                        html += '<span class="fb-chord">' + m.name + '</span>';
-                    });
-                    html += '<span class="fb-notes">组成：' + res.names.join(' · ') + '</span>';
-                    if (res.matches.length > 1) {
-                        html += '<span class="fb-alt">同一组音不止一个名字，怎么叫要看它在进行里干什么。</span>';
+                    html += '<div class="fb-head"><span class="fb-chord">' + escFb(m.name) + '</span>' +
+                        '<span class="fb-tag">' + escFb(m.typeLabel) + '</span>';
+                    if (m.omitText) html += '<span class="fb-tag is-accent">' + escFb(m.omitText) + '</span>';
+                    html += '</div>';
+                    html += '<span class="fb-notes">组成：' + m.sounding.map(function (t) {
+                        return escFb(t.name) + '（' + escFb(t.degText) + '）';
+                    }).join(' · ') + '</span>';
+                    html += '<span class="fb-alt">' + escFb(m.bassText) + '</span>';
+                    var alts = res.chords.slice(1, 4);
+                    if (alts.length) {
+                        html += '<span class="fb-alt">同一组音也可读作：' + alts.map(function (a) {
+                            return escFb(a.name) + (a.omitText ? '（' + escFb(a.omitText) + '）' : '');
+                        }).join(' / ') + '。</span>';
                     }
                     html += '</div>';
-                } else if (res.near.length) {
-                    var n = res.near[0];
-                    html += '<div class="fb-result"><span class="fb-chord">≈ ' + n.name + '</span>';
-                    if (n.extra.length) {
-                        html += '<span class="fb-alt">多了 ' + n.extra.map(function (p) {
-                            return CHORD.ROOT_NAMES[p];
-                        }).join('、') + '</span>';
-                    }
-                    if (n.missing.length) {
-                        html += '<span class="fb-alt">缺 ' + n.missing.map(function (p) {
-                            return CHORD.ROOT_NAMES[p];
-                        }).join('、') + '</span>';
-                    }
+                } else if (res.kind === 'dyad') {
+                    html += '<div class="fb-result">';
+                    html += '<div class="fb-head"><span class="fb-chord">' + escFb(res.dyad.left) + ' → ' +
+                        escFb(res.dyad.right) + '</span><span class="fb-tag">' + escFb(res.dyad.interval) + '</span></div>';
+                    html += '<span class="fb-notes">目前只有两个不同音级，还不能确定完整和弦；再加一个音试试。</span>';
+                    html += '</div>';
+                } else if (res.kind === 'single') {
+                    html += '<div class="fb-result">';
+                    html += '<div class="fb-head"><span class="fb-chord">' + escFb(res.single.name) +
+                        '</span><span class="fb-tag">单音</span></div>';
+                    html += '<span class="fb-notes">只点到一个音级（可能在不同把位重复），再加一个音试试。</span>';
                     html += '</div>';
                 } else {
-                    html += '<p class="fb-empty">这几个音凑不出常见和弦，再加一个试试。</p>';
+                    html += '<div class="fb-result">';
+                    html += '<div class="fb-head"><span class="fb-chord is-plain">不构成标准和弦</span></div>';
+                    html += '<span class="fb-notes">低音 ' + escFb(res.unmatched.bassName) + '；其余音：' +
+                        res.unmatched.intervals.map(function (it) {
+                            return escFb(it.name) + '（' + escFb(it.interval) + '）';
+                        }).join(' · ') + '。</span>';
+                    html += '</div>';
                 }
 
-                html += '<p class="fb-stat">' + notes.map(function (n2) {
+                html += '<p class="fb-stat">' + res.notes.map(function (n2) {
                     return (n2.s + 1) + ' 弦 ' + (n2.f === 0 ? '空弦' : n2.f + ' 品') +
-                        ' · ' + CHORD.ROOT_NAMES[pcAt(n2.s, n2.f)];
+                        ' · ' + escFb(n2.name);
                 }).join('<br>') + '</p>';
 
                 side.innerHTML = html;

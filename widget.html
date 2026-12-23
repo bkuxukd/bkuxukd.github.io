@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-7">
-    <link rel="stylesheet" href="style.css?v=20261223-7">
-    <link rel="stylesheet" href="widget.css?v=20261223-7">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-8">
+    <link rel="stylesheet" href="style.css?v=20261223-8">
+    <link rel="stylesheet" href="widget.css?v=20261223-8">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-7" defer></script>
+    <script src="js/theme.js?v=20261223-8" defer></script>
 
 </head>
 <body class="container">
@@ -867,13 +867,10 @@
         <section class="widget-card" id="fretCard" hidden>
             <div class="widget-head">
                 <h3>指板速认</h3>
-                <p>点亮一个位置认音名 · 点几个位置反查和弦 · 听音在指板上找位</p>
+                <p>看指板位置认音名 · 随机抽题，答错停在原位提示</p>
             </div>
 
             <div class="w-bar">
-                <button type="button" id="fbModeQuiz" class="w-btn is-playing">认音练习</button>
-                <button type="button" id="fbModeFind" class="w-btn">和弦识别</button>
-                <button type="button" id="fbModeEar" class="w-btn">听音找位</button>
                 <label class="w-field" id="fbRangeField">范围
                     <select id="fbRange" aria-label="认音练习抽取的品格范围">
                         <option value="5">1–5 品</option>
@@ -881,19 +878,8 @@
                         <option value="12">全把位</option>
                     </select>
                 </label>
-                <label class="w-field" id="fbRefField" hidden><input type="checkbox" id="fbRef" checked> 先给参照 C</label>
-                <label class="w-field" id="fbEarRangeField" hidden>音域
-                    <select id="fbEarRange" aria-label="听音找位的音域范围">
-                        <option value="low">空弦–5 品</option>
-                        <option value="mid">5–12 品</option>
-                        <option value="all" selected>全把位</option>
-                    </select>
-                </label>
-                <label class="w-field" id="fbEarWrongField" hidden><input type="checkbox" id="fbEarOnlyWrong"> 错题重练</label>
                 <span class="w-field" id="fbStatus"></span>
-                <button type="button" id="fbReplay" class="w-btn" hidden>▶ 再听</button>
                 <button type="button" id="fbNext" class="w-btn" hidden>下一个</button>
-                <button type="button" id="fbClear" class="w-btn">清空</button>
                 <button type="button" id="fbClearStats" class="w-clear">清空记录</button>
             </div>
 
@@ -905,7 +891,7 @@
             </div>
 
             <p class="widget-hint">
-                左边数字是弦号（1 弦最细，画在最上面）。认音练习：随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。和弦识别：直接点指板上的位置，点错再点一下取消。两个音先判断为纯五度强力和弦或音程，三个音以上按三和弦、挂留、六和弦、七和弦及常见九／十一／十三与变化和弦的结构识别，并写明组成音、省略音、低音和转位；同一组音有多个读法时会并列列出（例如 C6 与 Am7），不再用「约等于」或「不是常用和弦」这类模糊说法。听音找位：页面会先给一个低音 C 当参照（可取消勾选「先给参照 C」），再响目标音；你在指板上点出任意一个同音名的位置就算对，点错会标红并告诉你那个位置是什么音，点对后所有同音高的位置会一起标绿；「再听」可以重播参照音和目标音。可选音域（空弦–5 品 / 5–12 品 / 全把位），勾「错题重练」后优先抽最近答错的音。各模式今日正确率、最佳连对和最近错题记在本机，可用「清空记录」重置。
+                左边数字是弦号（1 弦最细，画在最上面）。随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。今日正确率、最佳连对和最近错题记在本机，可用「清空记录」重置。
             </p>
         </section>
 
@@ -1124,10 +1110,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-7"></script>
-    <script src="widget.js?v=20261223-7"></script>
-    <script src="js/site-search.js?v=20261223-7" defer></script>
-    <script src="js/pwa.js?v=20261223-7" defer></script>
+    <script src="js/wake-lock.js?v=20261223-8"></script>
+    <script src="widget.js?v=20261223-8"></script>
+    <script src="js/site-search.js?v=20261223-8" defer></script>
+    <script src="js/pwa.js?v=20261223-8" defer></script>
 </body>
 </html>
 

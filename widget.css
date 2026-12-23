@@ -1381,7 +1381,7 @@
       color: #fff;
     }
 
-    /* ===== 指板速认 / 和弦识别 ===== */
+    /* ===== 指板速认 ===== */
     .fb-panel {
       display: flex;
       gap: 1rem;
@@ -1432,22 +1432,11 @@
       stroke: var(--pico-muted-border-color);
       stroke-opacity: 0.55;
       stroke-width: 1;
-      cursor: pointer;
-    }
-    .fb-dot:hover {
-      stroke: var(--iv-accent);
-      stroke-opacity: 1;
-    }
-    .fb-dot.is-on {
-      fill: var(--iv-accent);
-      stroke: var(--iv-accent);
-    }
-    /* 认音模式：整片格子压到只剩影子，一眼就能找到目标 */
-    .fb-svg.is-quiz .fb-dot {
       opacity: 0.16;
     }
-    .fb-svg.is-quiz .fb-dot.is-target,
-    .fb-svg.is-quiz .fb-dot.is-ok {
+    /* 认音模式：整片格子压到只剩影子，一眼就能找到目标 */
+    .fb-svg .fb-dot.is-target,
+    .fb-svg .fb-dot.is-ok {
       opacity: 1;
     }
     /* 目标点：实心 + 一圈半透明粗描边当光晕 */
@@ -1505,52 +1494,6 @@
     }
     .fb-stat b {
       color: var(--pico-color);
-    }
-    .fb-result {
-      font-size: 0.86rem;
-      line-height: 1.85;
-    }
-    .fb-result .fb-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.4rem;
-      margin-bottom: 0.15rem;
-    }
-    .fb-result .fb-chord {
-      font-size: 1.35rem;
-      font-weight: 600;
-      line-height: 1.35;
-      color: var(--iv-accent);
-      margin-right: 0;
-    }
-    .fb-result .fb-chord.is-plain {
-      font-size: 1rem;
-      color: var(--pico-color);
-    }
-    .fb-tag {
-      display: inline-block;
-      padding: 0.05rem 0.4rem;
-      border: 1px solid var(--pico-muted-border-color);
-      border-radius: 999px;
-      font-size: 0.7rem;
-      line-height: 1.55;
-      color: var(--pico-muted-color);
-      white-space: nowrap;
-    }
-    .fb-tag.is-accent {
-      border-color: var(--iv-accent);
-      color: var(--iv-accent);
-    }
-    .fb-result .fb-notes,
-    .fb-result .fb-alt {
-      display: block;
-      color: var(--pico-muted-color);
-      font-size: 0.78rem;
-    }
-    .fb-empty {
-      font-size: 0.82rem;
-      color: var(--pico-muted-color);
     }
 
     /* ===== 练耳 ===== */
@@ -1749,26 +1692,6 @@
     }
     .st-feed.is-right { color: #3a9c46; font-weight: 600; }
     .st-feed.is-wrong { color: #d9534f; }
-
-    .fb-dot.is-wrong {
-      fill: #d9534f;
-      stroke: #d9534f;
-      stroke-opacity: 1;
-      opacity: 1;
-    }
-    .fb-dot.is-sol {
-      fill: rgba(58, 156, 70, 0.22);
-      stroke: #3a9c46;
-      stroke-width: 2;
-      stroke-opacity: 1;
-      opacity: 1;
-    }
-    .fb-dot.is-sol.is-ok {
-      fill: #3a9c46;
-      stroke: #3a9c46;
-      stroke-width: 7;
-      stroke-opacity: 0.2;
-    }
 
     @media (max-width: 640px) {
       .widget-shell {
@@ -2787,12 +2710,6 @@
       background: rgba(255, 147, 138, 0.12);
     }
     [data-theme="dark"] .fb-dot.is-ok { fill: #63c46a; stroke: #63c46a; }
-    [data-theme="dark"] .fb-dot.is-wrong { fill: var(--widget-bad); stroke: var(--widget-bad); }
-    [data-theme="dark"] .fb-dot.is-sol {
-      fill: rgba(99, 196, 106, 0.22);
-      stroke: #63c46a;
-    }
-    [data-theme="dark"] .fb-dot.is-sol.is-ok { fill: #63c46a; stroke: #63c46a; }
     [data-theme="dark"] .drum-mute:hover { border-color: var(--widget-bad); color: var(--widget-bad); }
     [data-theme="dark"] .drum-mute.is-muted {
       background: #a84743;

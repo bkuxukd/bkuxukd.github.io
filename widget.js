@@ -3104,329 +3104,6 @@
                 return out;
             }
 
-            // 指板识别专用：完整的和弦定义（不用于上方“和弦速查”的 15 种常用指型）
-            // req 是决定和弦性质的必需音程（相对根音的半音数），opt 是允许省略的音程
-            var DETECT_TYPES = [
-                { id: '5', label: '强力和弦', suffix: '5', degs: [1, 5], ivs: [0, 7], req: [0, 7], opt: [] },
-                { id: 'maj', label: '大三和弦', suffix: '', degs: [1, 3, 5], ivs: [0, 4, 7], req: [0, 4], opt: [7] },
-                { id: 'min', label: '小三和弦', suffix: 'm', degs: [1, 3, 5], ivs: [0, 3, 7], req: [0, 3], opt: [7] },
-                { id: 'dim', label: '减三和弦', suffix: 'dim', degs: [1, 3, 5], ivs: [0, 3, 6], req: [0, 3, 6], opt: [] },
-                { id: 'aug', label: '增三和弦', suffix: 'aug', degs: [1, 3, 5], ivs: [0, 4, 8], req: [0, 4, 8], opt: [] },
-                { id: 'sus2', label: '挂二和弦', suffix: 'sus2', degs: [1, 2, 5], ivs: [0, 2, 7], req: [0, 2], opt: [7] },
-                { id: 'sus4', label: '挂四和弦', suffix: 'sus4', degs: [1, 4, 5], ivs: [0, 5, 7], req: [0, 5], opt: [7] },
-                { id: '6', label: '大六和弦', suffix: '6', degs: [1, 3, 5, 6], ivs: [0, 4, 7, 9], req: [0, 4, 9], opt: [7] },
-                { id: 'm6', label: '小六和弦', suffix: 'm6', degs: [1, 3, 5, 6], ivs: [0, 3, 7, 9], req: [0, 3, 9], opt: [7] },
-                { id: '69', label: '六九和弦', suffix: '6/9', degs: [1, 3, 5, 6, 9], ivs: [0, 4, 7, 9, 2], req: [0, 4, 9, 2], opt: [7] },
-                { id: 'm69', label: '小六九和弦', suffix: 'm6/9', degs: [1, 3, 5, 6, 9], ivs: [0, 3, 7, 9, 2], req: [0, 3, 9, 2], opt: [7] },
-                { id: '7', label: '属七和弦', suffix: '7', degs: [1, 3, 5, 7], ivs: [0, 4, 7, 10], req: [0, 4, 10], opt: [7] },
-                { id: 'maj7', label: '大七和弦', suffix: 'maj7', degs: [1, 3, 5, 7], ivs: [0, 4, 7, 11], req: [0, 4, 11], opt: [7] },
-                { id: 'm7', label: '小七和弦', suffix: 'm7', degs: [1, 3, 5, 7], ivs: [0, 3, 7, 10], req: [0, 3, 10], opt: [7] },
-                { id: 'mMaj7', label: '小大七和弦', suffix: 'mMaj7', degs: [1, 3, 5, 7], ivs: [0, 3, 7, 11], req: [0, 3, 11], opt: [7] },
-                { id: '7sus4', label: '属七挂四和弦', suffix: '7sus4', degs: [1, 4, 5, 7], ivs: [0, 5, 7, 10], req: [0, 5, 10], opt: [7] },
-                { id: '7add11', label: '属七加十一和弦', suffix: '7add11', degs: [1, 3, 5, 7, 11], ivs: [0, 4, 7, 10, 5], req: [0, 4, 10, 5], opt: [7] },
-                { id: 'maj7s11', label: '大七升十一和弦', suffix: 'maj7♯11', degs: [1, 3, 5, 7, 11], ivs: [0, 4, 7, 11, 6], req: [0, 4, 11, 6], opt: [7] },
-                { id: 'm7b5', label: '半减七和弦', suffix: 'm7♭5', degs: [1, 3, 5, 7], ivs: [0, 3, 6, 10], req: [0, 3, 6, 10], opt: [] },
-                { id: 'dim7', label: '减七和弦', suffix: 'dim7', degs: [1, 3, 5, 7], ivs: [0, 3, 6, 9], req: [0, 3, 6, 9], opt: [] },
-                { id: '7b5', label: '降五属七和弦', suffix: '7♭5', degs: [1, 3, 5, 7], ivs: [0, 4, 6, 10], req: [0, 4, 6, 10], opt: [] },
-                { id: '7s5', label: '升五属七和弦', suffix: '7♯5', degs: [1, 3, 5, 7], ivs: [0, 4, 8, 10], req: [0, 4, 8, 10], opt: [] },
-                { id: 'add9', label: '加九和弦', suffix: 'add9', degs: [1, 3, 5, 9], ivs: [0, 4, 7, 2], req: [0, 4, 2], opt: [7] },
-                { id: 'madd9', label: '小三加九和弦', suffix: 'madd9', degs: [1, 3, 5, 9], ivs: [0, 3, 7, 2], req: [0, 3, 2], opt: [7] },
-                { id: '9', label: '属九和弦', suffix: '9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 10, 2], req: [0, 4, 10, 2], opt: [7] },
-                { id: 'maj9', label: '大九和弦', suffix: 'maj9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 11, 2], req: [0, 4, 11, 2], opt: [7] },
-                { id: 'm9', label: '小九和弦', suffix: 'm9', degs: [1, 3, 5, 7, 9], ivs: [0, 3, 7, 10, 2], req: [0, 3, 10, 2], opt: [7] },
-                { id: '7b9', label: '属七降九和弦', suffix: '7♭9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 10, 1], req: [0, 4, 10, 1], opt: [7] },
-                { id: '7s9', label: '属七升九和弦', suffix: '7♯9', degs: [1, 3, 5, 7, 9], ivs: [0, 4, 7, 10, 3], req: [0, 4, 10, 3], opt: [7] },
-                { id: '9sus4', label: '属九挂四和弦', suffix: '9sus4', degs: [1, 4, 5, 7, 9], ivs: [0, 5, 7, 10, 2], req: [0, 5, 10, 2], opt: [7] },
-                { id: '9s11', label: '属九升十一和弦', suffix: '9♯11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 4, 7, 10, 2, 6], req: [0, 4, 10, 2, 6], opt: [7] },
-                { id: 'maj9s11', label: '大九升十一和弦', suffix: 'maj9♯11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 4, 7, 11, 2, 6], req: [0, 4, 11, 2, 6], opt: [7] },
-                { id: '11', label: '属十一和弦', suffix: '11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 4, 7, 10, 2, 5], req: [0, 4, 10, 5], opt: [7, 2] },
-                { id: 'm11', label: '小十一和弦', suffix: 'm11', degs: [1, 3, 5, 7, 9, 11], ivs: [0, 3, 7, 10, 2, 5], req: [0, 3, 10, 5], opt: [7, 2] },
-                { id: '13', label: '属十三和弦', suffix: '13', degs: [1, 3, 5, 7, 9, 13], ivs: [0, 4, 7, 10, 2, 9], req: [0, 4, 10, 9], opt: [7, 2] },
-                { id: 'maj13', label: '大十三和弦', suffix: 'maj13', degs: [1, 3, 5, 7, 9, 13], ivs: [0, 4, 7, 11, 2, 9], req: [0, 4, 11, 9], opt: [7, 2] },
-                { id: 'm13', label: '小十三和弦', suffix: 'm13', degs: [1, 3, 5, 7, 9, 13], ivs: [0, 3, 7, 10, 2, 9], req: [0, 3, 10, 9], opt: [7, 2] },
-                { id: '7s11', label: '属七升十一和弦', suffix: '7♯11', degs: [1, 3, 5, 7, 11], ivs: [0, 4, 7, 10, 6], req: [0, 4, 10, 6], opt: [7] },
-                { id: '7b13', label: '属七降十三和弦', suffix: '7♭13', degs: [1, 3, 5, 7, 13], ivs: [0, 4, 7, 10, 8], req: [0, 4, 10, 8], opt: [7, 2] },
-                { id: 'add11', label: '加十一和弦', suffix: 'add11', degs: [1, 3, 5, 11], ivs: [0, 4, 7, 5], req: [0, 4, 5], opt: [7] }
-            ];
-
-            // 根音写法优先用常用调号，避免把 B♭ 写成 A♯、把 E♭ 写成 D♯
-            var DETECT_ROOTS = [
-                { name: 'C', li: 0 }, { name: 'D♭', li: 1 }, { name: 'D', li: 1 },
-                { name: 'E♭', li: 2 }, { name: 'E', li: 2 }, { name: 'F', li: 3 },
-                { name: 'F♯', li: 3 }, { name: 'G', li: 4 }, { name: 'A♭', li: 5 },
-                { name: 'A', li: 5 }, { name: 'B♭', li: 6 }, { name: 'B', li: 6 }
-            ];
-            var FB_OPEN_MIDI = [64, 59, 55, 50, 45, 40]; // 1 弦→6 弦
-            var INTERVAL_NAMES = ['纯一度', '小二度', '大二度', '小三度', '大三度', '纯四度',
-                '三全音', '纯五度', '小六度', '大六度', '小七度', '大七度'];
-            var INTERVAL_STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
-
-            var DEG_MAJOR_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 9: 2, 11: 5, 13: 9 };
-            function degLabel(t, rootPc) {
-                var base = DEG_MAJOR_SEMI[t.deg];
-                if (base === undefined) base = ((t.deg % 7) * 2) % 12;
-                var actual = ((t.pc - rootPc) % 12 + 12) % 12;
-                var diff = actual - base;
-                while (diff > 6) diff -= 12;
-                while (diff < -6) diff += 12;
-                return (ALTER_SYM[String(diff)] || '') + t.deg;
-            }
-
-            // 同一个音级的升/降两种字母拼法，用于两音音程和不构成和弦时的音名拼写
-            var SPELL_OPTIONS = [
-                [{ li: 0, alt: 0 }],
-                [{ li: 1, alt: -1 }, { li: 0, alt: 1 }],
-                [{ li: 1, alt: 0 }],
-                [{ li: 2, alt: -1 }, { li: 1, alt: 1 }],
-                [{ li: 2, alt: 0 }],
-                [{ li: 3, alt: 0 }],
-                [{ li: 3, alt: 1 }, { li: 4, alt: -1 }],
-                [{ li: 4, alt: 0 }],
-                [{ li: 4, alt: 1 }, { li: 5, alt: -1 }],
-                [{ li: 5, alt: 0 }],
-                [{ li: 6, alt: -1 }, { li: 5, alt: 1 }],
-                [{ li: 6, alt: 0 }]
-            ];
-
-            function altName(li, alt) {
-                return LETTERS[li] + (ALTER_SYM[String(alt)] || '');
-            }
-
-            // 从低音向上拼写一组音名：在升降两种方案里选变化记号最少的写法
-            // 例如 G♯–A 会写成 G♯→A，而不是 A♭→B♭♭
-            function spellSetAbove(bassPc, semis) {
-                var opts = SPELL_OPTIONS[bassPc];
-                var best = null;
-                opts.forEach(function (o) {
-                    var names = {};
-                    var cost = Math.abs(o.alt);
-                    var ok = true;
-                    for (var i = 0; i < semis.length; i++) {
-                        var sm = ((semis[i] % 12) + 12) % 12;
-                        var steps = INTERVAL_STEPS[sm];
-                        var tl = (o.li + steps) % 7;
-                        var target = (bassPc + sm) % 12;
-                        var alt = target - NAT[tl];
-                        while (alt > 2) alt -= 12;
-                        while (alt < -2) alt += 12;
-                        names[sm] = altName(tl, alt);
-                        cost += Math.abs(alt);
-                        if (Math.abs(alt) > 1) ok = false;
-                    }
-                    var cand = { bassName: altName(o.li, o.alt), names: names, cost: cost, clean: ok };
-                    if (!best ||
-                        (cand.clean && !best.clean) ||
-                        (cand.clean === best.clean && cand.cost < best.cost)) {
-                        best = cand;
-                    }
-                });
-                return best;
-            }
-
-            function inversionLabel(type, bassIdx) {
-                if (bassIdx <= 0) return '原位';
-                var triad = type.degs.length === 3;
-                var seventh = type.degs.length === 4 && type.degs[3] === 7;
-                if (triad && bassIdx === 1) return '第一转位';
-                if (triad && bassIdx === 2) return '第二转位';
-                if (seventh && bassIdx >= 1 && bassIdx <= 3) {
-                    return ['', '第一转位', '第二转位', '第三转位'][bassIdx];
-                }
-                return '转位';
-            }
-
-            // 一个定义能否覆盖当前音级集合：必需音必须齐全，不能有多余音，缺的只能是 opt 里的音
-            function matchDetectType(rootPc, type, order, pcs, bassPc) {
-                var present = {};
-                pcs.forEach(function (p) { present[p] = true; });
-                for (var i = 0; i < type.req.length; i++) {
-                    if (!present[(rootPc + type.req[i]) % 12]) return null;
-                }
-                var want = [];
-                type.ivs.forEach(function (iv) {
-                    var p = (rootPc + ((iv % 12) + 12) % 12) % 12;
-                    if (want.indexOf(p) < 0) want.push(p);
-                });
-                for (var j = 0; j < pcs.length; j++) {
-                    if (want.indexOf(pcs[j]) < 0) return null;
-                }
-                var missingAllowed = [];
-                for (var k = 0; k < type.opt.length; k++) {
-                    var op = (rootPc + type.opt[k]) % 12;
-                    if (!present[op]) missingAllowed.push(op);
-                }
-                var missing = want.filter(function (p) { return !present[p]; });
-                for (var m = 0; m < missing.length; m++) {
-                    if (missingAllowed.indexOf(missing[m]) < 0) return null;
-                }
-
-                var info = tonesOf(rootPc, type, { li: DETECT_ROOTS[rootPc].li, semi: rootPc });
-                var tones = info.tones.map(function (t) {
-                    return {
-                        name: t.name,
-                        pc: t.pc,
-                        deg: t.deg,
-                        alt: t.alt,
-                        degText: degLabel(t, rootPc)
-                    };
-                });
-                var sounding = tones.filter(function (t) { return !!present[t.pc]; });
-                var omitted = tones.filter(function (t) { return !present[t.pc]; });
-                var bassTone = null;
-                tones.forEach(function (t) { if (t.pc === bassPc) bassTone = t; });
-                if (!bassTone) return null;
-
-                var bassIdx = -1;
-                type.ivs.forEach(function (iv, idx) {
-                    if ((rootPc + ((iv % 12) + 12) % 12) % 12 === bassPc && bassIdx < 0) bassIdx = idx;
-                });
-                var inv = inversionLabel(type, bassIdx);
-                var omitText = '';
-                if (omitted.length) {
-                    omitText = '省 ' + omitted.map(function (t) { return t.degText + ' 音'; }).join('、') +
-                        '（' + omitted.map(function (t) { return t.name; }).join('、') + '）';
-                }
-                var baseName = tones[0].name + type.suffix;
-                var symmetric = type.id === 'aug' || type.id === 'dim7';
-                var name = baseName + (!symmetric && bassPc !== rootPc ? '/' + bassTone.name : '');
-
-                return {
-                    root: rootPc,
-                    type: type,
-                    typeLabel: type.label,
-                    order: order,
-                    name: name,
-                    baseName: baseName,
-                    tones: tones,
-                    sounding: sounding,
-                    omitted: omitted,
-                    omitText: omitText,
-                    bassPc: bassPc,
-                    bassName: bassTone.name,
-                    bassText: inv + ' · 低音 ' + bassTone.name,
-                    isRootBass: bassPc === rootPc
-                };
-            }
-
-            // 指板位置 → 和弦识别结果。notes: [{s: 0..5（0 是一弦）, f}]
-            // 低音按实际 MIDI 音高判断；两音先按纯五度强力和弦或音程解释
-            function identify(notes) {
-                if (!notes || !notes.length) return null;
-
-                var sorted = notes.map(function (n) {
-                    var midi = FB_OPEN_MIDI[n.s] + n.f;
-                    return { s: n.s, f: n.f, midi: midi, pc: ((midi % 12) + 12) % 12 };
-                }).sort(function (a, b) { return (a.midi - b.midi) || (b.s - a.s); });
-
-                var pcs = [], seen = {};
-                sorted.forEach(function (n) {
-                    if (!seen[n.pc]) { seen[n.pc] = true; pcs.push(n.pc); }
-                });
-                var bassPc = sorted[0].pc;
-                var bassName = DETECT_ROOTS[bassPc].name;
-                var candidates = [];
-
-                if (pcs.length >= 3) {
-                    for (var r = 0; r < 12; r++) {
-                        for (var ti = 0; ti < DETECT_TYPES.length; ti++) {
-                            var m = matchDetectType(r, DETECT_TYPES[ti], ti, pcs, bassPc);
-                            if (m) candidates.push(m);
-                        }
-                    }
-                } else if (pcs.length === 2) {
-                    // 两个音只接受完全匹配的定义（如 C5），不把 C+E 硬当成省略五音的 C 大三和弦
-                    for (var r2 = 0; r2 < 12; r2++) {
-                        for (var t2 = 0; t2 < DETECT_TYPES.length; t2++) {
-                            var m2 = matchDetectType(r2, DETECT_TYPES[t2], t2, pcs, bassPc);
-                            if (m2 && !m2.omitted.length && m2.isRootBass) candidates.push(m2);
-                        }
-                    }
-                }
-
-                candidates.sort(function (a, b) {
-                    if (a.omitted.length !== b.omitted.length) return a.omitted.length - b.omitted.length;
-                    var ar = a.isRootBass ? 0 : 1;
-                    var br = b.isRootBass ? 0 : 1;
-                    if (ar !== br) return ar - br;
-                    if (a.order !== b.order) return a.order - b.order;
-                    return a.root - b.root;
-                });
-
-                var primary = candidates.length ? candidates[0] : null;
-                // 只保留与主结果同等完整度的其它读法；主结果完整时不再搭配“省音”读法，避免凑数
-                // 备选名称里不显示带重升/重降的斜杠低音，主结果本身不受影响
-                var ranked = [];
-                if (primary) {
-                    ranked.push(primary);
-                    candidates.slice(1).forEach(function (c) {
-                        if (c.omitted.length === primary.omitted.length && !/♭♭|♯♯/.test(c.name)) {
-                            ranked.push(c);
-                        }
-                    });
-                }
-                var kind, dyad = null, single = null, unmatched = null;
-                var nameMap = {};
-
-                if (primary) {
-                    kind = 'chord';
-                    primary.tones.forEach(function (t) { nameMap[t.pc] = t.name; });
-                } else if (pcs.length === 1) {
-                    kind = 'single';
-                    single = { name: bassName };
-                    nameMap[bassPc] = bassName;
-                } else if (pcs.length === 2) {
-                    kind = 'dyad';
-                    var otherPc = pcs[0] === bassPc ? pcs[1] : pcs[0];
-                    var semi = (otherPc - bassPc + 12) % 12;
-                    var sp2 = spellSetAbove(bassPc, [semi]);
-                    dyad = {
-                        left: sp2.bassName,
-                        right: sp2.names[semi],
-                        interval: INTERVAL_NAMES[semi],
-                        semi: semi
-                    };
-                    nameMap[bassPc] = sp2.bassName;
-                    nameMap[otherPc] = sp2.names[semi];
-                } else {
-                    kind = 'unmatched';
-                    var semis = [];
-                    pcs.forEach(function (p) {
-                        if (p !== bassPc) semis.push((p - bassPc + 12) % 12);
-                    });
-                    var sp3 = spellSetAbove(bassPc, semis);
-                    var ivs = semis.map(function (sm) {
-                        return { name: sp3.names[sm], interval: INTERVAL_NAMES[sm], semi: sm };
-                    });
-                    ivs.sort(function (a, b) { return a.semi - b.semi; });
-                    unmatched = { bassName: sp3.bassName, intervals: ivs };
-                    nameMap[bassPc] = sp3.bassName;
-                    pcs.forEach(function (p) {
-                        if (p !== bassPc) nameMap[p] = sp3.names[(p - bassPc + 12) % 12];
-                    });
-                }
-
-                var outNotes = sorted.map(function (n) {
-                    return {
-                        s: n.s, f: n.f, midi: n.midi, pc: n.pc,
-                        name: nameMap[n.pc] || DETECT_ROOTS[n.pc].name
-                    };
-                });
-
-                return {
-                    kind: kind,
-                    pcs: pcs,
-                    names: pcs.map(function (p) { return DETECT_ROOTS[p].name; }),
-                    bassPc: bassPc,
-                    bassName: bassName,
-                    notes: outNotes,
-                    chords: ranked.slice(0, 6),
-                    primary: primary,
-                    dyad: dyad,
-                    single: single,
-                    unmatched: unmatched
-                };
-            }
-
             return {
                 TYPES: TYPES,
                 STR_PC: STR_PC,
@@ -3440,8 +3117,7 @@
                 shapeDetail: shapeDetail,
                 detailSvg: detailSvg,
                 parse: parse,
-                parseList: parseList,
-                identify: identify
+                parseList: parseList
             };
         })();
 
@@ -4633,7 +4309,7 @@ function startOverlay() {
         }
 
         // ===================================================================
-        // 八、指板速认 / 和弦识别
+        // 八、指板速认
         // ===================================================================
         var fretApi = null;
         function ensureFret() {
@@ -4642,22 +4318,9 @@ function startOverlay() {
             var svg = document.getElementById('fbSvg');
             var side = document.getElementById('fbSide');
             var statusEl = document.getElementById('fbStatus');
-            var quizBtn = document.getElementById('fbModeQuiz');
-            var findBtn = document.getElementById('fbModeFind');
-            var earBtn = document.getElementById('fbModeEar');
-            var clearBtn = document.getElementById('fbClear');
-            var nextBtn = document.getElementById('fbNext');
-            var replayBtn = document.getElementById('fbReplay');
-            var rangeSel = document.getElementById('fbRange');
-            var rangeField = document.getElementById('fbRangeField');
-            var refField = document.getElementById('fbRefField');
-            var refChk = document.getElementById('fbRef');
-            var earRangeField = document.getElementById('fbEarRangeField');
-            var earRangeSel = document.getElementById('fbEarRange');
-            var earWrongField = document.getElementById('fbEarWrongField');
-            var earWrongChk = document.getElementById('fbEarOnlyWrong');
             var clearStatsBtn = document.getElementById('fbClearStats');
-            var card = document.getElementById('fretCard');
+            var nextBtn = document.getElementById('fbNext');
+            var rangeSel = document.getElementById('fbRange');
 
             var NFRET = 12;        // 指板画到 12 品
             var SX = 13;           // 左边弦号那一列的宽度
@@ -4667,20 +4330,12 @@ function startOverlay() {
             var DY = 28;
             var OPEN_X = 12 + SX;  // 空弦那一列的中心
 
-            var mode = 'quiz';
             var maxFret = 7;       // 出题最多到几品，由“范围”决定
-            var picked = {};
             var target = null;
             var last = null;
             var locked = false;
+            var quizTimer = null;
 
-            // 今日统计、最佳连对与最近错题：认音练习 / 听音找位分开记
-            var EAR_RANGES = {
-                low: { lo: 40, hi: 69, label: '空弦–5 品' },
-                mid: { lo: 45, hi: 76, label: '5–12 品' },
-                all: { lo: 40, hi: 76, label: '全把位' }
-            };
-            var earRangeVal = 'all';
             function todayKey() {
                 var d = new Date();
                 return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
@@ -4715,9 +4370,9 @@ function startOverlay() {
                 var raw = WState.get('fretStats');
                 var td = todayKey();
                 if (raw && raw.day === td) {
-                    return { day: td, quiz: normModeStat(raw.quiz), ear: normModeStat(raw.ear) };
+                    return { day: td, quiz: normModeStat(raw.quiz) };
                 }
-                return { day: td, quiz: carryBest(raw && raw.quiz), ear: carryBest(raw && raw.ear) };
+                return { day: td, quiz: carryBest(raw && raw.quiz) };
             }
             function saveFretStats() { WState.set('fretStats', fretStats); }
             function addRecent(st, label) {
@@ -4731,15 +4386,6 @@ function startOverlay() {
                     '</b> · 最佳 <b>' + st.best + '</b>';
             }
             var fretStats = loadFretStats();
-
-            // 听音找位（第三模式）的状态
-            var earTarget = null;
-            var earTried = false;
-            var earDone = false;
-            var earHit = null;
-            var wrongDots = {};
-            var earTimer = null;
-            var quizTimer = null;
 
             function cxOf(f) { return f === 0 ? OPEN_X : X0 + (f - 0.5) * DX; }
             function cyOf(s) { return Y0 + s * DY; }
@@ -4773,8 +4419,7 @@ function startOverlay() {
                 for (s = 0; s < 6; s++) {
                     for (f = 0; f <= NFRET; f++) {
                         parts.push('<circle class="fb-dot" data-s="' + s + '" data-f="' + f +
-                            '" cx="' + cxOf(f) + '" cy="' + cyOf(s) + '" r="8.2" tabindex="0" role="button" aria-label="' +
-                            (s + 1) + ' 弦 ' + (f === 0 ? '空弦' : f + ' 品') + '" />');
+                            '" cx="' + cxOf(f) + '" cy="' + cyOf(s) + '" r="8.2" />');
                     }
                 }
 
@@ -4787,25 +4432,14 @@ function startOverlay() {
                 Array.prototype.forEach.call(dots, function (d) {
                     var s = parseInt(d.getAttribute('data-s'), 10);
                     var f = parseInt(d.getAttribute('data-f'), 10);
-                    var k = s + '-' + f;
-                    d.classList.remove('is-on', 'is-target', 'is-ok', 'is-wrong', 'is-sol');
-                    d.setAttribute('tabindex', mode === 'quiz' ? '-1' : '0');
-                    if (mode === 'quiz') {
-                        d.classList.toggle('is-on', !!picked[k]);
-                        d.classList.toggle('is-target', !!(target && target.s === s && target.f === f));
-                        // 一揭晓就变绿：那个位置本来就是正确答案，标红反而误导
-                        d.classList.toggle('is-ok', !!(last && last.s === s && last.f === f));
-                    } else if (mode === 'find') {
-                        d.classList.toggle('is-on', !!picked[k]);
-                    } else {
-                        if (wrongDots[k]) d.classList.add('is-wrong');
-                        if (earDone && earTarget && pcAt(s, f) === earTarget.pc) d.classList.add('is-sol');
-                        if (earHit && earHit.s === s && earHit.f === f) d.classList.add('is-ok');
-                    }
+                    d.classList.remove('is-target', 'is-ok');
+                    d.classList.toggle('is-target', !!(target && target.s === s && target.f === f));
+                    // 一揭晓就变绿：那个位置本来就是正确答案，标红反而误导
+                    d.classList.toggle('is-ok', !!(last && last.s === s && last.f === f));
                 });
             }
 
-            function renderQuizSide() {
+            function renderSide() {
                 side.innerHTML = '';
 
                 var keys = document.createElement('div');
@@ -4832,194 +4466,7 @@ function startOverlay() {
                 side.appendChild(recEl);
             }
 
-            function escFb(s) {
-                return String(s).replace(/[&<>"]/g, function (ch) {
-                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
-                });
-            }
-
-            function renderFindSide() {
-                var notes = [];
-                Object.keys(picked).forEach(function (k) {
-                    var p = k.split('-');
-                    notes.push({ s: parseInt(p[0], 10), f: parseInt(p[1], 10) });
-                });
-
-                if (!notes.length) {
-                    side.innerHTML = '<p class="fb-empty">在指板上点位置。点错再点一下取消；两个音按音程或强力和弦判断，三个音以上按和弦结构判断。</p>';
-                    return;
-                }
-
-                var res = CHORD.identify(notes);
-                var html = '';
-
-                if (res.kind === 'chord') {
-                    var m = res.chords[0];
-                    html += '<div class="fb-result">';
-                    html += '<div class="fb-head"><span class="fb-chord">' + escFb(m.name) + '</span>' +
-                        '<span class="fb-tag">' + escFb(m.typeLabel) + '</span>';
-                    if (m.omitText) html += '<span class="fb-tag is-accent">' + escFb(m.omitText) + '</span>';
-                    html += '</div>';
-                    html += '<span class="fb-notes">组成：' + m.sounding.map(function (t) {
-                        return escFb(t.name) + '（' + escFb(t.degText) + '）';
-                    }).join(' · ') + '</span>';
-                    html += '<span class="fb-alt">' + escFb(m.bassText) + '</span>';
-                    var alts = res.chords.slice(1, 4);
-                    if (alts.length) {
-                        html += '<span class="fb-alt">同一组音也可读作：' + alts.map(function (a) {
-                            return escFb(a.name) + (a.omitText ? '（' + escFb(a.omitText) + '）' : '');
-                        }).join(' / ') + '。</span>';
-                    }
-                    html += '</div>';
-                } else if (res.kind === 'dyad') {
-                    html += '<div class="fb-result">';
-                    html += '<div class="fb-head"><span class="fb-chord">' + escFb(res.dyad.left) + ' → ' +
-                        escFb(res.dyad.right) + '</span><span class="fb-tag">' + escFb(res.dyad.interval) + '</span></div>';
-                    html += '<span class="fb-notes">目前只有两个不同音级，还不能确定完整和弦；再加一个音试试。</span>';
-                    html += '</div>';
-                } else if (res.kind === 'single') {
-                    html += '<div class="fb-result">';
-                    html += '<div class="fb-head"><span class="fb-chord">' + escFb(res.single.name) +
-                        '</span><span class="fb-tag">单音</span></div>';
-                    html += '<span class="fb-notes">只点到一个音级（可能在不同把位重复），再加一个音试试。</span>';
-                    html += '</div>';
-                } else {
-                    html += '<div class="fb-result">';
-                    html += '<div class="fb-head"><span class="fb-chord is-plain">不构成标准和弦</span></div>';
-                    html += '<span class="fb-notes">低音 ' + escFb(res.unmatched.bassName) + '；其余音：' +
-                        res.unmatched.intervals.map(function (it) {
-                            return escFb(it.name) + '（' + escFb(it.interval) + '）';
-                        }).join(' · ') + '。</span>';
-                    html += '</div>';
-                }
-
-                html += '<p class="fb-stat">' + res.notes.map(function (n2) {
-                    return (n2.s + 1) + ' 弦 ' + (n2.f === 0 ? '空弦' : n2.f + ' 品') +
-                        ' · ' + escFb(n2.name);
-                }).join('<br>') + '</p>';
-
-                side.innerHTML = html;
-            }
-
-            function renderEarSide() {
-                var st = fretStats.ear;
-                var rng = EAR_RANGES[earRangeVal] || EAR_RANGES.all;
-                side.innerHTML = '<p class="fb-empty">听一个音，在左边指板上点出它所在的任意位置——只要音名对了，哪根弦、第几品都行。' +
-                    (refChk.checked ? '开始时会先给一个低音 C 当参照。' : '') +
-                    '当前音域：' + rng.label + '。</p>' +
-                    '<p class="fb-stat">' + statLineHtml(st) + '</p>' +
-                    '<p class="fb-recent">最近错题：' + recentText(st) + '</p>';
-            }
-
-            function renderSide() {
-                if (mode === 'quiz') renderQuizSide();
-                else if (mode === 'find') renderFindSide();
-                else renderEarSide();
-            }
-
-            function playMidi(midi) {
-                var c = audioCtx();
-                blip(c, [midi], c.currentTime + 0.03, 0.8, 0, 0.17);
-            }
-
-            function playEarTarget() {
-                if (!earTarget) return;
-                var c = audioCtx();
-                var t = c.currentTime + 0.03;
-                if (refChk.checked) {
-                    blip(c, [48], t, 0.5, 0, 0.14);
-                    blip(c, [earTarget.midi], t + 0.72, 0.8, 0, 0.17);
-                } else {
-                    blip(c, [earTarget.midi], t, 0.8, 0, 0.17);
-                }
-            }
-
-            function randomMidiForPc(pc, rng) {
-                var first = rng.lo + ((pc - (rng.lo % 12) + 12) % 12);
-                if (first > rng.hi) return null;
-                var count = Math.floor((rng.hi - first) / 12) + 1;
-                return first + Math.floor(Math.random() * count) * 12;
-            }
-
-            function newEarQuestion() {
-                if (earTimer) { clearTimeout(earTimer); earTimer = null; }
-                var rng = EAR_RANGES[earRangeVal] || EAR_RANGES.all;
-                var st = fretStats.ear;
-                var wrongKeys = Object.keys(st.wrong);
-                var pc = null;
-                if (earWrongChk.checked && wrongKeys.length) {
-                    pc = parseInt(wrongKeys[Math.floor(Math.random() * wrongKeys.length)], 10);
-                }
-                var midi = null;
-                if (pc !== null && !isNaN(pc)) midi = randomMidiForPc(pc, rng);
-                if (midi === null) midi = rng.lo + Math.floor(Math.random() * (rng.hi - rng.lo + 1));
-                earTarget = { midi: midi };
-                earTarget.pc = earTarget.midi % 12;
-                earTried = false;
-                earDone = false;
-                earHit = null;
-                wrongDots = {};
-                statusEl.textContent = (refChk.checked ? '先听参照 C，再听目标音' : '听目标音，在指板上找') +
-                    ' · ' + rng.label;
-                renderEarSide();
-                paintDots();
-                if (card && !card.hidden) playEarTarget();
-            }
-
-            function earAnswer(s, f) {
-                if (!earTarget || earDone) return;
-                var st = fretStats.ear;
-                var pc = pcAt(s, f);
-                var where = (s + 1) + ' 弦 ' + (f === 0 ? '空弦' : f + ' 品');
-                var targetName = CHORD.ROOT_NAMES[earTarget.pc];
-                if (pc === earTarget.pc) {
-                    if (!earTried) {
-                        st.total++;
-                        st.right++;
-                        st.streak++;
-                        if (st.streak > st.best) st.best = st.streak;
-                        delete st.wrong[earTarget.pc];
-                        st.recent = st.recent.filter(function (x) { return x !== targetName; });
-                        practiceTouch('fret');
-                        practiceAnswer('fretEar', true);
-                    } else {
-                        st.right++;
-                        delete st.wrong[earTarget.pc];
-                        addRecent(st, targetName);
-                    }
-                    saveFretStats();
-                    earTried = true;
-                    earDone = true;
-                    earHit = { s: s, f: f };
-                    wrongDots = {};
-                    statusEl.textContent = '对了：' + where + ' = ' + targetName;
-                    renderEarSide();
-                    paintDots();
-                    playMidi(earTarget.midi);
-                    earTimer = setTimeout(function () {
-                        earTimer = null;
-                        if (mode === 'ear' && card && !card.hidden) newEarQuestion();
-                    }, 1150);
-                } else {
-                    if (!earTried) {
-                        earTried = true;
-                        st.total++;
-                        st.streak = 0;
-                        st.wrong[earTarget.pc] = (st.wrong[earTarget.pc] || 0) + 1;
-                        saveFretStats();
-                        practiceTouch('fret');
-                        practiceAnswer('fretEar', false);
-                    }
-                    wrongDots[s + '-' + f] = true;
-                    statusEl.textContent = '那里是 ' + CHORD.ROOT_NAMES[pc] + '，不是目标音' +
-                        (refChk.checked ? '，先听参照 C 再听目标音' : '，再听一遍');
-                    renderEarSide();
-                    paintDots();
-                }
-            }
-
             function newQuestion() {
-                if (mode !== 'quiz') return;
                 target = {
                     s: Math.floor(Math.random() * 6),
                     f: 1 + Math.floor(Math.random() * maxFret)
@@ -5072,7 +4519,7 @@ function startOverlay() {
                     if (quizTimer) clearTimeout(quizTimer);
                     quizTimer = setTimeout(function () {
                         quizTimer = null;
-                        if (mode === 'quiz') newQuestion();
+                        newQuestion();
                     }, 620);       // 对了就往下走，别拖节奏
                 } else {
                     statusEl.textContent = '答错：' + where + ' = ' + name;
@@ -5080,149 +4527,18 @@ function startOverlay() {
                 }
             }
 
-            function setMode(m) {
-                if (earTimer) { clearTimeout(earTimer); earTimer = null; }
-                if (quizTimer) { clearTimeout(quizTimer); quizTimer = null; }
-                mode = m;
-                quizBtn.classList.toggle('is-playing', m === 'quiz');
-                findBtn.classList.toggle('is-playing', m === 'find');
-                earBtn.classList.toggle('is-playing', m === 'ear');
-                clearBtn.hidden = (m !== 'find');
-                rangeField.hidden = (m !== 'quiz');   // 抽题范围只对认音练习有意义
-                earRangeField.hidden = (m !== 'ear');
-                earWrongField.hidden = (m !== 'ear');
-                replayBtn.hidden = (m !== 'ear');
-                refField.hidden = (m !== 'ear');
-                nextBtn.hidden = true;
-                svg.classList.toggle('is-quiz', m === 'quiz');
-                Array.prototype.forEach.call(svg.querySelectorAll('.fb-dot'), function (d) {
-                    d.setAttribute('tabindex', m === 'quiz' ? '-1' : '0');
-                });
-                picked = {};
-                target = null;
-                last = null;
-                locked = false;
-                earTarget = null;
-                earTried = false;
-                earDone = false;
-                earHit = null;
-                wrongDots = {};
-                statusEl.textContent = '';
-
-                if (m === 'quiz') {
-                    newQuestion();
-                } else if (m === 'find') {
-                    renderSide();
-                    paintDots();
-                } else {
-                    renderEarSide();
-                    paintDots();
-                    newEarQuestion();
-                }
-            }
-
             function stop() {
-                if (earTimer) { clearTimeout(earTimer); earTimer = null; }
+                if (quizTimer) { clearTimeout(quizTimer); quizTimer = null; }
             }
 
-            function enter() {
-                if (mode !== 'ear' || !card || card.hidden) return;
-                if (earTarget && earDone) {
-                    // 上一题答对后切走页面：计时器被取消，回来直接出一题新的，别停在已揭晓的题上
-                    newEarQuestion();
-                    return;
-                }
-                if (earTarget && !earDone) {
-                    var rngNow = EAR_RANGES[earRangeVal] || EAR_RANGES.all;
-                    statusEl.textContent = (refChk.checked ? '先听参照 C，再听目标音' : '听目标音，在指板上找') +
-                        ' · ' + rngNow.label;
-                    playEarTarget();
-                }
-            }
+            function enter() {}
 
             function saveFret() {
-                WState.set('fret', {
-                    range: rangeSel.value,
-                    mode: mode,
-                    ref: refChk.checked,
-                    earRange: earRangeVal,
-                    earWrong: earWrongChk.checked
-                });
+                WState.set('fret', { range: rangeSel.value });
             }
 
-            function fretDotTap(s, f) {
-                if (isNaN(s) || isNaN(f)) return;
-                if (mode === 'ear') {
-                    earAnswer(s, f);
-                    return;
-                }
-                if (mode !== 'find') return;
-                var k = s + '-' + f;
-                if (picked[k]) delete picked[k];
-                else picked[k] = true;
-                paintDots();
-                renderSide();
-            }
-
-            svg.addEventListener('click', function (e) {
-                var t = e.target;
-                if (!t || !t.classList || !t.classList.contains('fb-dot')) return;
-                fretDotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10));
-            });
-            svg.addEventListener('keydown', function (e) {
-                if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
-                var t = e.target;
-                if (!t || !t.classList || !t.classList.contains('fb-dot')) return;
-                e.preventDefault();
-                fretDotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10));
-            });
-
-            quizBtn.addEventListener('click', function () {
-                setMode('quiz');
-                saveFret();
-            });
-            findBtn.addEventListener('click', function () {
-                setMode('find');
-                saveFret();
-            });
-            earBtn.addEventListener('click', function () {
-                setMode('ear');
-                saveFret();
-            });
-            clearBtn.addEventListener('click', function () {
-                picked = {};
-                paintDots();
-                renderSide();
-            });
-            replayBtn.addEventListener('click', function () {
-                if (mode !== 'ear' || !earTarget || earDone) return;
-                statusEl.textContent = '再听：' + (refChk.checked ? '参照 C → 目标音' : '目标音');
-                playEarTarget();
-            });
-            refChk.addEventListener('change', function () {
-                saveFret();
-                if (mode === 'ear') {
-                    renderEarSide();
-                    if (!earDone && card && !card.hidden) playEarTarget();
-                }
-            });
-
-            // 答错时停着不走，靠这个按钮往下翻
-            nextBtn.addEventListener('click', function () {
-                if (mode === 'quiz' && locked) newQuestion();
-            });
-
-            earRangeSel.addEventListener('change', function () {
-                earRangeVal = EAR_RANGES[earRangeSel.value] ? earRangeSel.value : 'all';
-                saveFret();
-                if (mode === 'ear') newEarQuestion();
-            });
-            earWrongChk.addEventListener('change', function () {
-                saveFret();
-                if (mode === 'ear') newEarQuestion();
-            });
             clearStatsBtn.addEventListener('click', function () {
-                fretStats = { day: todayKey(), quiz: blankModeStat(), ear: blankModeStat() };
+                fretStats = { day: todayKey(), quiz: blankModeStat() };
                 saveFretStats();
                 statusEl.textContent = '记录已清空';
                 renderSide();
@@ -5230,24 +4546,24 @@ function startOverlay() {
                 clearStatsBtn.blur();
             });
 
+            // 答错时停着不走，靠这个按钮往下翻
+            nextBtn.addEventListener('click', function () {
+                if (locked) newQuestion();
+            });
+
             var savedFret = WState.get('fret') || {};
             if (savedFret.range && Array.prototype.some.call(rangeSel.options, function (o) { return o.value === String(savedFret.range); })) {
                 rangeSel.value = String(savedFret.range);
             }
-            if (typeof savedFret.ref === 'boolean') refChk.checked = savedFret.ref;
-            if (savedFret.earRange && EAR_RANGES[savedFret.earRange]) earRangeVal = savedFret.earRange;
-            earRangeSel.value = earRangeVal;
-            if (typeof savedFret.earWrong === 'boolean') earWrongChk.checked = savedFret.earWrong;
             rangeSel.addEventListener('change', function () {
                 maxFret = parseInt(rangeSel.value, 10) || 7;
-                if (mode === 'quiz') newQuestion();
+                newQuestion();
                 saveFret();
             });
 
             maxFret = parseInt(rangeSel.value, 10) || 7;
             buildBoard();
-            var initialMode = savedFret.mode === 'find' || savedFret.mode === 'ear' ? savedFret.mode : 'quiz';
-            setMode(initialMode);
+            newQuestion();
 
             return { stop: stop, enter: enter };
         })();

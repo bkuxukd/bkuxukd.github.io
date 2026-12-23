@@ -1905,6 +1905,7 @@
       .sc-wrap { max-width: none; margin-left: 0; margin-right: 0; padding: 0.4rem 0.45rem; }
       .sc-svg { min-width: 300px; max-width: none; }
       .st-wrap { max-width: none; margin-left: 0; margin-right: 0; padding: 0.35rem 0.45rem; }
+      .sg-tab-wrap { max-width: none; margin-left: 0; margin-right: 0; padding: 0.3rem 0.35rem 0.25rem; }
       .st-keys { gap: 0.25rem; }
       .st-key { padding: 0.42rem 0.05rem; font-size: 0.78rem; }
     }
@@ -2108,6 +2109,7 @@
 
     /* ===== 音阶跟练 ===== */
     .sg-svg .sc-dot { cursor: default; }
+    .sg-svg .sc-dot.is-same { opacity: 0.32; }
     .sg-svg .sc-dot.is-now {
       fill: var(--iv-accent);
       stroke: var(--metro-on);
@@ -2115,6 +2117,75 @@
       stroke-opacity: 1;
       opacity: 1;
     }
+    .sg-tab-wrap {
+      max-width: 40rem;
+      margin: 0 auto 0.7rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      padding: 0.35rem 0.45rem 0.3rem;
+      background: var(--pico-card-background-color);
+    }
+    .sg-tab-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0 0.15rem 0.18rem;
+      font-size: 0.74rem;
+      color: var(--pico-muted-color);
+    }
+    .sg-tab-title {
+      font-weight: 600;
+      color: var(--pico-color);
+    }
+    .sg-tab-scroll {
+      max-height: min(21rem, 45vw);
+      overflow-y: auto;
+      overflow-x: hidden;
+      border-radius: 6px;
+      scrollbar-width: thin;
+    }
+    .sg-tab-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 0;
+    }
+    .sg-tab-line {
+      stroke: var(--pico-muted-color);
+      stroke-width: 0.9;
+      opacity: 0.55;
+    }
+    .sg-tab-str {
+      font-size: 7px;
+      fill: var(--pico-muted-color);
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .sg-tab-beat {
+      stroke: var(--pico-muted-border-color);
+      stroke-width: 0.9;
+      stroke-dasharray: 2 2;
+    }
+    .sg-tab-accent {
+      fill: var(--iv-accent);
+      opacity: 0.7;
+    }
+    .sg-tab-hl { fill: none; }
+    .sg-tab-num {
+      font-size: 9px;
+      font-weight: 600;
+      fill: var(--pico-color);
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .sg-tab-num.is-root { fill: var(--drum-on); }
+    .sg-tab-note.is-now .sg-tab-hl { fill: var(--iv-accent); }
+    .sg-tab-note.is-now .sg-tab-num {
+      fill: #fff;
+      font-weight: 700;
+    }
+    [data-theme="dark"] .sg-tab-note.is-now .sg-tab-num { fill: #141417; }
 
     /* ===== 常用工具置顶按钮 ===== */
     .widget-pin {

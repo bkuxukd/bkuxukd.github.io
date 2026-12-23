@@ -1,5 +1,5 @@
 /* bxd.info Service Worker：页面外壳离线缓存（同源 GET 网络优先，失败回退缓存） */
-var CACHE_VERSION = 'bxd-shell-20261223-13';
+var CACHE_VERSION = 'bxd-shell-20261223-14';
 var CORE_ASSETS = [
   '/', '/index.html', '/notes.html', '/quick.html', '/widget.html', '/404.html',
   '/pico.min.css', '/style.css', '/widget.css', '/widget.js',

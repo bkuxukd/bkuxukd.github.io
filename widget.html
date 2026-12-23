@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-13">
-    <link rel="stylesheet" href="style.css?v=20261223-13">
-    <link rel="stylesheet" href="widget.css?v=20261223-13">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-14">
+    <link rel="stylesheet" href="style.css?v=20261223-14">
+    <link rel="stylesheet" href="widget.css?v=20261223-14">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-13" defer></script>
+    <script src="js/theme.js?v=20261223-14" defer></script>
 
 </head>
 <body class="container">
@@ -467,10 +467,19 @@
                 <div class="sc-wrap">
                     <svg class="fb-svg sc-svg sg-svg" id="sgSvg" viewBox="0 0 355 186" role="img" aria-label="音阶跟练指板"></svg>
                 </div>
-                <div class="sc-now" id="sgNow" aria-live="polite">点「开始」后按节拍逐音点亮；可调练习型、每拍细分与重音。</div>
+                <div class="sg-tab-wrap" id="sgTabWrap">
+                    <div class="sg-tab-head">
+                        <span class="sg-tab-title">六线谱</span>
+                        <span id="sgTabMeta"></span>
+                    </div>
+                    <div class="sg-tab-scroll" id="sgTabScroll">
+                        <svg class="sg-tab-svg" id="sgTabSvg" viewBox="0 0 276 58" role="img" aria-label="音阶跟练六线谱"></svg>
+                    </div>
+                </div>
+                <div class="sc-now" id="sgNow" aria-live="polite">点「开始」后按节拍逐音点亮，下方六线谱同步高亮；可调练习型、每拍细分与重音。</div>
 
                 <p class="widget-hint">
-                    先从当前把位里最低的根音起，按选定的调式和八度向上排音，再把同一音高在指板上的位置一起点亮。练习型可选顺阶、三度模进或四音一组；每拍 1 / 2 / 4 个音，同样 BPM 下音符越密。勾「重音」会强调每拍第一个音；不勾「播放音高」时只响节拍，适合看着高亮自己找位置弹。勾「循环」会一遍遍重复，取消勾选则走完一遍自动停。根音、调式和把位与「音阶指板」同步；换设置会重新排音并停止播放。设置会自动记在本机。
+                    先从当前把位里最低的根音起，按选定的调式和八度向上排音，再把同一音高在指板上的位置一起点亮。练习型可选顺阶、三度模进或四音一组；每拍 1 / 2 / 4 个音，同样 BPM 下音符越密。勾「重音」会强调每拍第一个音；不勾「播放音高」时只响节拍，适合看着高亮自己找位置弹。勾「循环」会一遍遍重复，取消勾选则走完一遍自动停。下方六线谱同步显示当前音列的弦品，当前音高亮跟随，每行 8 个音、超出时自动跟着滚动；点击指板位置也会在六线谱里对应闪烁。根音、调式和把位与「音阶指板」同步；换设置会重新排音并停止播放。设置会自动记在本机。
                 </p>
             </div>
         </section>
@@ -1141,10 +1150,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-13"></script>
-    <script src="widget.js?v=20261223-13"></script>
-    <script src="js/site-search.js?v=20261223-13" defer></script>
-    <script src="js/pwa.js?v=20261223-13" defer></script>
+    <script src="js/wake-lock.js?v=20261223-14"></script>
+    <script src="widget.js?v=20261223-14"></script>
+    <script src="js/site-search.js?v=20261223-14" defer></script>
+    <script src="js/pwa.js?v=20261223-14" defer></script>
 </body>
 </html>
 

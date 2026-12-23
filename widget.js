@@ -5432,6 +5432,18 @@ var earReady = false;
             var readoutEl = document.getElementById('sgReadout');
             var nowEl = document.getElementById('sgNow');
             var svg = document.getElementById('sgSvg');
+            var tabSvg = document.getElementById('sgTabSvg');
+            var tabScroll = document.getElementById('sgTabScroll');
+            var tabMeta = document.getElementById('sgTabMeta');
+            var tabNoteEls = [];
+            var tabFlashTimer = null;
+            var TAB_COLS = 8;
+            var TAB_W = 276;
+            var TAB_LEFT = 20;
+            var TAB_COL_W = 31;
+            var TAB_TOP = 12;
+            var TAB_ROW_H = 58;
+            var TAB_LINE_GAP = 7.2;
 
             var OPEN_MIDI = [64, 59, 55, 50, 45, 40];
             var FLAT_ROOTS = { 1: true, 3: true, 5: true, 6: true, 8: true, 10: true };
@@ -5571,7 +5583,9 @@ var earReady = false;
             }
 
             function clearNow() {
-                dotEls.forEach(function (d) { d.classList.remove('is-now'); });
+                if (tabFlashTimer) { clearTimeout(tabFlashTimer); tabFlashTimer = null; }
+                dotEls.forEach(function (d) { d.classList.remove('is-now', 'is-same'); });
+                tabNoteEls.forEach(function (el) { el.classList.remove('is-now'); });
             }
 
             function patternLabel() {
@@ -5579,6 +5593,16 @@ var earReady = false;
             }
             function subdivLabel() {
                 return subdivVal === 4 ? '每拍 4 音' : subdivVal === 2 ? '每拍 2 音' : '每拍 1 音';
+            }
+
+            function chooseTabPos(candidates, prev) {
+                var best = candidates[0];
+                var bestScore = Infinity;
+                candidates.forEach(function (p) {
+                    var score = prev ? Math.abs(p.f - prev.f) + Math.abs(p.s - prev.s) * 2 : p.f * 10 + p.s;
+                    if (score < bestScore) { bestScore = score; best = p; }
+                });
+                return best;
             }
 
             function buildBaseSeq() {
@@ -5611,6 +5635,11 @@ var earReady = false;
                         pos: posByMidi[m]
                     });
                 }
+                var prevTab = null;
+                out.forEach(function (item) {
+                    item.tabPos = chooseTabPos(item.pos, prevTab);
+                    prevTab = item.tabPos;
+                });
                 return out;
             }
 
@@ -5641,10 +5670,72 @@ var earReady = false;
                 return applyDir(applyPattern(buildBaseSeq()));
             }
 
+            function focusTabNote(idx) {
+                var el = tabNoteEls[idx];
+                if (!el || !tabScroll) return;
+                var r = el.getBoundingClientRect();
+                var c = tabScroll.getBoundingClientRect();
+                if (r.top < c.top + 4) tabScroll.scrollTop -= (c.top + 4 - r.top);
+                else if (r.bottom > c.bottom - 4) tabScroll.scrollTop += (r.bottom - c.bottom + 4);
+            }
+
+            function renderTab() {
+                if (tabFlashTimer) { clearTimeout(tabFlashTimer); tabFlashTimer = null; }
+                tabNoteEls = [];
+                if (!seq.length) {
+                    tabSvg.setAttribute('viewBox', '0 0 ' + TAB_W + ' ' + TAB_ROW_H);
+                    tabSvg.innerHTML = '';
+                    tabMeta.textContent = '当前把位没有可显示的音列';
+                    tabScroll.scrollTop = 0;
+                    return;
+                }
+                var rows = Math.ceil(seq.length / TAB_COLS);
+                var height = rows * TAB_ROW_H;
+                tabSvg.setAttribute('viewBox', '0 0 ' + TAB_W + ' ' + height);
+                var parts = [];
+                var r, s, c, idx, item, pos, y0, y, cx, cy, beatStart;
+                for (r = 0; r < rows; r++) {
+                    y0 = TAB_TOP + r * TAB_ROW_H;
+                    for (s = 0; s < 6; s++) {
+                        y = y0 + s * TAB_LINE_GAP;
+                        parts.push('<line class="sg-tab-line" x1="' + TAB_LEFT + '" y1="' + y +
+                            '" x2="' + (TAB_W - 8) + '" y2="' + y + '" />');
+                        parts.push('<text class="sg-tab-str" x="10" y="' + y + '">' + (s + 1) + '</text>');
+                    }
+                    for (c = 0; c < TAB_COLS; c++) {
+                        idx = r * TAB_COLS + c;
+                        if (idx >= seq.length) break;
+                        item = seq[idx];
+                        pos = item.tabPos || item.pos[0];
+                        cx = TAB_LEFT + c * TAB_COL_W + TAB_COL_W / 2;
+                        cy = y0 + pos.s * TAB_LINE_GAP;
+                        beatStart = idx % subdivVal === 0;
+                        if (c > 0 && beatStart) {
+                            parts.push('<line class="sg-tab-beat" x1="' + (TAB_LEFT + c * TAB_COL_W) +
+                                '" y1="' + (y0 - 3) + '" x2="' + (TAB_LEFT + c * TAB_COL_W) +
+                                '" y2="' + (y0 + 5 * TAB_LINE_GAP + 3) + '" />');
+                        }
+                        if (beatStart) {
+                            parts.push('<circle class="sg-tab-accent" cx="' + cx + '" cy="' + (y0 - 6) + '" r="1.25" />');
+                        }
+                        parts.push('<g class="sg-tab-note" data-idx="' + idx + '" data-s="' + pos.s + '" data-f="' + pos.f + '">' +
+                            '<rect class="sg-tab-hl" x="' + (cx - 9.5) + '" y="' + (cy - 8) +
+                            '" width="19" height="16" rx="4" />' +
+                            '<text class="sg-tab-num' + (item.deg === '1' ? ' is-root' : '') +
+                            '" x="' + cx + '" y="' + cy + '">' + pos.f + '</text></g>');
+                    }
+                }
+                tabSvg.innerHTML = parts.join('');
+                tabNoteEls = Array.prototype.slice.call(tabSvg.querySelectorAll('.sg-tab-note'));
+                tabMeta.textContent = '共 ' + seq.length + ' 个音 · 每行 ' + TAB_COLS + ' 个';
+                tabScroll.scrollTop = 0;
+            }
+
             function refreshSeq() {
                 seq = buildSeq();
                 if (playing) return;
                 clearNow();
+                renderTab();
                 if (!seq.length) {
                     nowEl.textContent = '当前把位里排不出这个音阶，换个把位试试';
                     return;
@@ -5678,17 +5769,23 @@ var earReady = false;
 
             function markNow(item, n, accent) {
                 clearNow();
-                var posSet = {};
-                item.pos.forEach(function (p) { posSet[p.s + '-' + p.f] = true; });
+                var cur = item.tabPos || item.pos[0];
+                var curKey = cur.s + '-' + cur.f;
                 dotEls.forEach(function (d) {
-                    var k = d.getAttribute('data-s') + '-' + d.getAttribute('data-f');
-                    if (posSet[k]) d.classList.add('is-now');
+                    var s = parseInt(d.getAttribute('data-s'), 10);
+                    var f = parseInt(d.getAttribute('data-f'), 10);
+                    if (d.classList.contains('is-out')) return;
+                    if (s + '-' + f === curKey) d.classList.add('is-now');
+                    else if (d.classList.contains('is-in') && pcAt(s, f) === item.pc) d.classList.add('is-same');
                 });
-                var disp = (n % seq.length) + 1;
+                var tabIdx = n % seq.length;
+                if (tabNoteEls[tabIdx]) {
+                    tabNoteEls[tabIdx].classList.add('is-now');
+                    focusTabNote(tabIdx);
+                }
+                var disp = tabIdx + 1;
                 var oct = Math.floor(item.midi / 12) - 1;
-                var pos = item.pos.map(function (p) {
-                    return (p.s + 1) + ' 弦 ' + (p.f === 0 ? '空弦' : p.f + ' 品');
-                }).join(' / ');
+                var pos = (cur.s + 1) + ' 弦 ' + (cur.f === 0 ? '空弦' : cur.f + ' 品');
                 nowEl.textContent = '第 ' + disp + '/' + seq.length + ' 音' + (accent ? ' · 重音' : '') +
                     ' · ' + noteNamePc(item.pc) + oct + ' · ' + item.deg + ' 级 · ' + pos;
             }
@@ -5848,6 +5945,27 @@ var earReady = false;
                 nowEl.textContent = (s + 1) + ' 弦 · ' + (f === 0 ? '空弦' : f + ' 品') +
                     ' · ' + noteNamePc(pc) + oct +
                     (info.inScale ? ' · ' + info.deg + ' 级' : ' · 不在当前音阶');
+                var hit = -1;
+                var i, tp;
+                for (i = 0; i < seq.length; i++) {
+                    tp = seq[i].tabPos;
+                    if (tp && tp.s === s && tp.f === f) { hit = i; break; }
+                }
+                if (hit < 0) {
+                    for (i = 0; i < seq.length; i++) {
+                        if (seq[i].pos.some(function (p) { return p.s === s && p.f === f; })) { hit = i; break; }
+                    }
+                }
+                if (hit >= 0 && tabNoteEls[hit]) {
+                    if (tabFlashTimer) clearTimeout(tabFlashTimer);
+                    tabNoteEls.forEach(function (el) { el.classList.remove('is-now'); });
+                    tabNoteEls[hit].classList.add('is-now');
+                    focusTabNote(hit);
+                    tabFlashTimer = setTimeout(function () {
+                        tabFlashTimer = null;
+                        if (!playing) tabNoteEls.forEach(function (el) { el.classList.remove('is-now'); });
+                    }, 650);
+                }
             });
 
             buildBoard();

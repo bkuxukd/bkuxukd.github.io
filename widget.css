@@ -1242,52 +1242,91 @@
     }
 
     /* ===== 和弦进行练习 ===== */
+    .prog-add-bar .w-field.is-grow {
+      max-width: 24rem;
+      min-width: 0;
+    }
+    .prog-add-bar .prog-msg { align-self: center; }
+    .prog-add-bar .w-btn { align-self: center; }
+    .prog-seq-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin: 0.1rem 0 0.85rem;
+      min-height: 2.1rem;
+    }
     .prog-text {
       width: 100%;
+      min-width: 0;
       margin: 0;
-      padding: 0.42rem 0.65rem;
-      font-size: 0.9rem;
+      padding: 0.38rem 0.6rem;
+      font-size: 0.88rem;
       border-radius: 8px;
     }
     .prog-strip {
+      flex: 1 1 auto;
+      min-width: 0;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-bottom: 0.85rem;
-      min-height: 2.4rem;
+      gap: 0.15rem 0.3rem;
+      min-height: 2rem;
       align-items: center;
     }
     .prog-cell {
-      min-width: 3.6rem;
-      padding: 0.3rem 0.55rem 0.35rem;
-      border: 1px solid var(--pico-muted-border-color);
-      border-left: 3px solid var(--pico-muted-border-color);
-      border-radius: 8px;
-      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      width: auto;
+      min-width: 0;
+      margin: 0;
+      padding: 0.16rem 0.32rem;
+      border: none;
+      border-radius: 6px;
       background: transparent;
-      transition: background 0.1s ease, border-color 0.1s ease, transform 0.1s ease;
+      color: inherit;
+      box-shadow: none;
+      line-height: 1.35;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.1s ease, color 0.1s ease;
     }
     .prog-cell b {
-      display: block;
-      font-size: 0.92rem;
+      display: inline;
+      font-size: 0.98rem;
       font-weight: 600;
       line-height: 1.35;
     }
-    .prog-cell i {
-      font-style: normal;
-      font-size: 0.68rem;
-      color: var(--pico-muted-color);
+    .prog-cell:hover {
+      background: rgba(91, 63, 191, 0.09);
+      color: var(--iv-accent);
+    }
+    .prog-cell:focus-visible {
+      outline: 2px solid var(--iv-accent);
+      outline-offset: 2px;
     }
     .prog-cell.is-now {
-      border-color: var(--iv-accent);
-      border-left-color: var(--iv-accent);
-      background: rgba(91, 63, 191, 0.12);
-      transform: translateY(-1px);
+      background: rgba(91, 63, 191, 0.13);
+      color: var(--iv-accent);
     }
     .prog-cell.is-bad {
-      border-color: #d9534f;
-      border-left-color: #d9534f;
       color: #d9534f;
+    }
+    .prog-cell.is-bad:hover {
+      background: rgba(217, 83, 79, 0.08);
+      color: #d9534f;
+    }
+    .prog-dash {
+      flex: none;
+      color: var(--pico-muted-color);
+      font-size: 0.86rem;
+      line-height: 1.35;
+      opacity: 0.7;
+      user-select: none;
+    }
+    .prog-clear {
+      flex: none;
+      margin-top: 0.18rem;
+      font-size: 0.74rem;
+      white-space: nowrap;
     }
     .prog-strip .prog-empty {
       font-size: 0.8rem;
@@ -1856,9 +1895,13 @@
       .ch-modal-strings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .ch-modal-foot { margin-top: 0.75rem; padding-top: 0.65rem; }
       .widget-rail .rail-group { display: none; }
-      .prog-strip { gap: 0.35rem; }
-      .prog-cell { min-width: 3rem; padding: 0.25rem 0.4rem 0.3rem; }
-      .prog-cell b { font-size: 0.84rem; }
+      .prog-add-bar .w-field.is-grow { flex: 1 1 0; max-width: none; }
+      .prog-add-bar .prog-add-label { display: none; }
+      .prog-strip { gap: 0.1rem 0.2rem; }
+      .prog-seq-row { gap: 0.35rem; }
+      .prog-cell { padding: 0.12rem 0.25rem; }
+      .prog-cell b { font-size: 0.86rem; }
+      .prog-dash { font-size: 0.78rem; }
       .strum-slot { min-width: 0; flex: 1 1 0; font-size: 0.8rem; }
       .prog-strum { flex-wrap: nowrap; gap: 0.2rem; }
       .fb-panel { gap: 0.65rem; }
@@ -2534,11 +2577,14 @@
     }
 
     /* ===== 和弦进行：保存与分享 ===== */
+    .prog-add-bar .prog-msg,
     .prog-save-bar .prog-msg {
       font-size: 0.74rem;
       color: var(--pico-muted-color);
     }
+    .prog-add-bar .prog-msg.ok,
     .prog-save-bar .prog-msg.ok { color: #2f9e6b; }
+    .prog-add-bar .prog-msg.err,
     .prog-save-bar .prog-msg.err { color: #d64545; }
 
     /* ===== 六线谱曲库：搜索、筛选与收藏 ===== */
@@ -2623,6 +2669,7 @@
       .widget-meta-bar { align-items: flex-start; }
       .widget-backup .backup-msg { flex-basis: 100%; }
       .at-lib-tools input[type="search"] { flex-basis: 100%; }
+      .prog-add-bar .prog-msg,
       .prog-save-bar .prog-msg { flex-basis: 100%; }
     }
 
@@ -2661,10 +2708,11 @@
     [data-theme="dark"] .ch-capo,
     [data-theme="dark"] .at-pres-bar { background: rgba(255, 255, 255, 0.035); }
     [data-theme="dark"] .ch-capo-item.is-bad { border-color: var(--widget-bad); color: var(--widget-bad); }
-    [data-theme="dark"] .prog-cell.is-now { background: rgba(157, 139, 232, 0.18); }
-    [data-theme="dark"] .prog-cell.is-bad {
-      border-color: var(--widget-bad);
-      border-left-color: var(--widget-bad);
+    [data-theme="dark"] .prog-cell:hover,
+    [data-theme="dark"] .prog-cell.is-now { background: rgba(157, 139, 232, 0.16); }
+    [data-theme="dark"] .prog-cell.is-bad { color: var(--widget-bad); }
+    [data-theme="dark"] .prog-cell.is-bad:hover {
+      background: rgba(255, 147, 138, 0.1);
       color: var(--widget-bad);
     }
 
@@ -2678,6 +2726,7 @@
     [data-theme="dark"] .ear-feed.is-right,
     [data-theme="dark"] .st-feed.is-right,
     [data-theme="dark"] .widget-backup .backup-msg.ok,
+    [data-theme="dark"] .prog-add-bar .prog-msg.ok,
     [data-theme="dark"] .prog-save-bar .prog-msg.ok {
       color: var(--widget-ok);
     }
@@ -2692,6 +2741,7 @@
     [data-theme="dark"] .ear-feed.is-wrong,
     [data-theme="dark"] .st-feed.is-wrong,
     [data-theme="dark"] .widget-backup .backup-msg.err,
+    [data-theme="dark"] .prog-add-bar .prog-msg.err,
     [data-theme="dark"] .prog-save-bar .prog-msg.err {
       color: var(--widget-bad);
     }

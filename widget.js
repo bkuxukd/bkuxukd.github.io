@@ -3030,6 +3030,10 @@
                 if (!raw) return null;
                 raw = raw.replace(/^\((.*)\)$/, '$1').trim();
 
+                // 兼容升降号写在根音前面的写法：#Fm → F#m，bB → Bb
+                var lead = /^([#♯b♭])([A-Ga-g])(.*)$/.exec(raw);
+                if (lead) raw = lead[2] + lead[1] + lead[3];
+
                 var bass = null, body = raw;
                 var bm = /^(.*)\/([A-Ga-g])([#♯b♭]{0,2})$/.exec(raw);
                 if (bm) {
@@ -3092,7 +3096,7 @@
             function parseList(text) {
                 var out = [];
                 String(text || '').split(/[\s,|、，；;]+/).forEach(function (tok) {
-                    if (!tok) return;
+                    if (!tok || /^[-–—]+$/.test(tok)) return;
                     var c = parse(tok);
                     if (c) out.push(c);
                     else out.push({ bad: tok });
@@ -3625,6 +3629,9 @@
             var beatsSel = document.getElementById('progBeats');
             var patSel = document.getElementById('progPat');
             var textIn = document.getElementById('progText');
+            var addBtn = document.getElementById('progAddBtn');
+            var clearBtn = document.getElementById('progClear');
+            var addMsg = document.getElementById('progAddMsg');
             var demoSel = document.getElementById('progDemo');
             var loopChk = document.getElementById('progLoop');
             var drumsChk = document.getElementById('progDrums');
@@ -3658,6 +3665,7 @@
             ];
 
             var patIdx = 0;
+            var tokens = [];
             var chords = [];
             var cells = [];
             var slots = [];
@@ -3703,13 +3711,33 @@ var pending = [];
                 return (i % 2 === 0) ? String(i / 2 + 1) : '&';
             }
 
+            function tokenizeProg(text) {
+                var out = [];
+                String(text || '').split(/[\s,|、，；;]+/).forEach(function (tok) {
+                    if (!tok || /^[-–—]+$/.test(tok)) return;
+                    out.push(tok);
+                });
+                return out;
+            }
+
+            function normalizeTokens(text) {
+                return tokenizeProg(text).map(function (tok) {
+                    var p = CHORD.parse(tok);
+                    return p ? p.label : tok;
+                });
+            }
+
+            function progText() {
+                return tokens.join(' ');
+            }
+
             function saveProg() {
                 WState.set('prog', {
                     bpm: bpm(),
                     beats: beatsSel.value,
                     pat: patIdx,
                     loop: loopChk.checked,
-                    text: textIn.value,
+                    text: progText(),
                     drums: drumsChk.checked,
                     key: curKeyPc()
                 });
@@ -3717,7 +3745,7 @@ var pending = [];
 
             function currentProgSnapshot() {
                 return {
-                    text: textIn.value,
+                    text: progText(),
                     bpm: bpm(),
                     beats: beatsSel.value,
                     pat: patIdx,
@@ -3753,6 +3781,20 @@ var pending = [];
                 }
             }
 
+            var addMsgTimer = 0;
+            function sayAdd(msg, kind) {
+                if (!addMsg) return;
+                if (addMsgTimer) clearTimeout(addMsgTimer);
+                addMsg.textContent = msg || '';
+                addMsg.className = 'w-field prog-msg' + (kind ? ' ' + kind : '');
+                if (msg) {
+                    addMsgTimer = setTimeout(function () {
+                        addMsg.textContent = '';
+                        addMsg.className = 'w-field prog-msg';
+                    }, 2600);
+                }
+            }
+
             function renderSavedOptions(selId) {
                 if (!savedSel) return;
                 savedSel.innerHTML = '';
@@ -3772,7 +3814,9 @@ var pending = [];
             function applyProgSnapshot(p) {
                 if (!p) return;
                 if (playing) stop();
-                textIn.value = p.text != null ? String(p.text) : '';
+                tokens = normalizeTokens(p.text != null ? String(p.text) : '');
+                textIn.value = '';
+                sayAdd('', '');
                 var b = parseInt(p.bpm, 10);
                 bpmIn.value = isNaN(b) ? '80' : String(Math.min(220, Math.max(30, b)));
                 if (p.beats && Array.prototype.some.call(beatsSel.options, function (o) { return o.value === String(p.beats); })) {
@@ -3849,10 +3893,10 @@ var pending = [];
                 return out;
             }
 
-            function transposeText(text, delta, keyPc) {
-                if (!delta) return text;
+            function transposeProgTokens(delta, keyPc) {
+                if (!delta) return;
                 var names = namesForKey(keyPc);
-                return String(text).replace(/[^\s,|、，；;]+/g, function (tok) {
+                tokens = tokens.map(function (tok) {
                     return transposeToken(tok, delta, names);
                 });
             }
@@ -3869,30 +3913,81 @@ var pending = [];
             }
 
             function renderStrip() {
-                chords = CHORD.parseList(textIn.value);
+                chords = tokens.map(function (tok) {
+                    var p = CHORD.parse(tok);
+                    return p || { bad: tok };
+                });
                 stripEl.innerHTML = '';
                 renderMeta();
 
                 if (!chords.length) {
-                    stripEl.innerHTML = '<span class="prog-empty">先在上面写几个和弦，比如 C G Am F</span>';
+                    stripEl.innerHTML = '<span class="prog-empty">输入一个和弦开始，比如 C、Am、F</span>';
                     cells = [];
+                    if (clearBtn) clearBtn.hidden = true;
                     return;
                 }
 
-                chords.forEach(function (ch) {
-                    var d = document.createElement('div');
+                chords.forEach(function (ch, idx) {
+                    if (idx > 0) {
+                        var dash = document.createElement('span');
+                        dash.className = 'prog-dash';
+                        dash.setAttribute('aria-hidden', 'true');
+                        dash.textContent = '-';
+                        stripEl.appendChild(dash);
+                    }
+                    var d = document.createElement('button');
+                    d.type = 'button';
                     if (ch.bad) {
                         d.className = 'prog-cell is-bad';
-                        d.innerHTML = '<b>' + esc(ch.bad) + '</b><i>认不出</i>';
+                        d.innerHTML = '<b>' + esc(ch.bad) + '</b>';
+                        d.title = '认不出这个和弦：' + ch.bad + '（点击删除）';
+                        d.setAttribute('aria-label', '删除认不出的和弦 ' + ch.bad);
                     } else {
                         var info = CHORD.tonesOf(ch.pc, ch.type, ch);
                         var tones = info.tones.map(function (t) { return t.name; }).join(' ');
                         d.className = 'prog-cell';
-                        d.innerHTML = '<b>' + ch.label + '</b><i>' + tones + '</i>';
+                        d.innerHTML = '<b>' + esc(ch.label) + '</b>';
+                        d.title = ch.label + '（' + tones + '）· 点击删除';
+                        d.setAttribute('aria-label', '删除和弦 ' + ch.label + '，组成音 ' + tones);
                     }
+                    d.addEventListener('click', function () { removeToken(idx); });
                     stripEl.appendChild(d);
                 });
                 cells = stripEl.querySelectorAll('.prog-cell');
+                if (clearBtn) clearBtn.hidden = false;
+            }
+
+            function removeToken(idx) {
+                if (idx < 0 || idx >= tokens.length) return;
+                tokens.splice(idx, 1);
+                if (playing && !tokens.length) stop();
+                renderStrip();
+                saveProg();
+            }
+
+            function addFromInput() {
+                var raw = String(textIn.value || '').trim();
+                if (!raw) return false;
+                var parts = tokenizeProg(raw);
+                if (!parts.length) {
+                    textIn.value = '';
+                    return false;
+                }
+                var labels = [], bad = [];
+                parts.forEach(function (tok) {
+                    var p = CHORD.parse(tok);
+                    if (p) labels.push(p.label); else bad.push(tok);
+                });
+                if (bad.length) {
+                    sayAdd('认不出：' + bad.join('、'), 'err');
+                    return false;
+                }
+                tokens = tokens.concat(labels);
+                textIn.value = '';
+                sayAdd('已添加 ' + labels.join('、'), 'ok');
+                renderStrip();
+                saveProg();
+                return true;
             }
 
             function renderStrum() {
@@ -3909,6 +4004,7 @@ var pending = [];
             }
 
             function schedule(t, slot) {
+                if (!chords.length) return;
                 var perChord = beats() * 2;
                 var idx = Math.floor(slot / perChord) % chords.length;
                 var inChord = slot % perChord;
@@ -3966,6 +4062,7 @@ var pending = [];
 
             function scheduler() {
                 if (!playing) return;
+                if (!chords.length) { stop(); return; }
                 var c = audioCtx();
                 var horizon = c.currentTime + 0.14;
                 var total = chords.length * beats() * 2;
@@ -4038,7 +4135,7 @@ function startOverlay() {
             });
             // 恢复本机保存的设置
             var savedProg = WState.get('prog') || {};
-            if (savedProg.text != null) textIn.value = savedProg.text;
+            tokens = normalizeTokens(savedProg.text != null ? String(savedProg.text) : 'C G Am F');
             if (savedProg.bpm) bpmIn.value = Math.min(220, Math.max(30, parseInt(savedProg.bpm, 10) || 80));
             if (savedProg.beats && Array.prototype.some.call(beatsSel.options, function (o) { return o.value === String(savedProg.beats); })) {
                 beatsSel.value = String(savedProg.beats);
@@ -4057,7 +4154,7 @@ function startOverlay() {
             try {
                 var sp = new URLSearchParams(location.search);
                 if (sp.has('prog')) {
-                    textIn.value = sp.get('prog') || '';
+                    tokens = normalizeTokens(sp.get('prog') || '');
                     var sb = parseInt(sp.get('bpm'), 10);
                     if (!isNaN(sb)) bpmIn.value = String(Math.min(220, Math.max(30, sb)));
                     var sbeats = sp.get('beats');
@@ -4083,7 +4180,7 @@ function startOverlay() {
 
             function writeKey(newPc, delta) {
                 newPc = ((newPc % 12) + 12) % 12;
-                textIn.value = transposeText(textIn.value, delta, newPc);
+                transposeProgTokens(delta, newPc);
                 keySel.value = String(newPc);
                 lastKeyPc = newPc;
                 renderStrip();
@@ -4093,10 +4190,38 @@ function startOverlay() {
             playBtn.addEventListener('click', function () {
                 if (playing) stop(); else start();
             });
-            textIn.addEventListener('input', function () {
-                renderStrip();
-                saveProg();
+            textIn.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addFromInput();
+                } else if (e.key === 'Backspace' && !textIn.value && tokens.length) {
+                    e.preventDefault();
+                    removeToken(tokens.length - 1);
+                } else if (e.key === 'Escape' && textIn.value) {
+                    textIn.value = '';
+                    sayAdd('', '');
+                }
             });
+            textIn.addEventListener('input', function () {
+                if (addMsg && addMsg.textContent) sayAdd('', '');
+            });
+            if (addBtn) {
+                addBtn.addEventListener('click', function () {
+                    addFromInput();
+                    textIn.focus();
+                });
+            }
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    if (!tokens.length) return;
+                    tokens = [];
+                    textIn.value = '';
+                    sayAdd('', '');
+                    if (playing) stop();
+                    renderStrip();
+                    saveProg();
+                });
+            }
             bpmIn.addEventListener('input', function () {
                 if (overlayActive) drumsApi.setBpm(bpm());
                 saveProg();
@@ -4124,7 +4249,9 @@ function startOverlay() {
                 var opt = demoSel.options[demoSel.selectedIndex];
                 var kp = opt && opt.getAttribute('data-key') !== null ? parseInt(opt.getAttribute('data-key'), 10) : 0;
                 if (isNaN(kp) || kp < 0 || kp > 11) kp = 0;
-                textIn.value = demoSel.value;
+                tokens = normalizeTokens(demoSel.value);
+                textIn.value = '';
+                sayAdd('', '');
                 keySel.value = String(kp);
                 lastKeyPc = kp;
                 demoSel.value = '';
@@ -4145,7 +4272,7 @@ function startOverlay() {
                 var delta = newPc - lastKeyPc;
                 if (delta > 6) delta -= 12;
                 if (delta < -6) delta += 12;
-                textIn.value = transposeText(textIn.value, delta, newPc);
+                transposeProgTokens(delta, newPc);
                 lastKeyPc = newPc;
                 renderStrip();
                 saveProg();
@@ -4172,7 +4299,7 @@ function startOverlay() {
             }
             if (saveBtn) {
                 saveBtn.addEventListener('click', function () {
-                    var def = String(textIn.value || '').trim().slice(0, 24) || '我的进行';
+                    var def = String(progText() || '').trim().slice(0, 24) || '我的进行';
                     var name = window.prompt('给这个进行起个名字：', def);
                     if (name === null) return;
                     name = String(name).trim() || '未命名进行';

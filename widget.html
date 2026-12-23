@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-3">
-    <link rel="stylesheet" href="style.css?v=20261223-3">
-    <link rel="stylesheet" href="widget.css?v=20261223-3">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-4">
+    <link rel="stylesheet" href="style.css?v=20261223-4">
+    <link rel="stylesheet" href="widget.css?v=20261223-4">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-3" defer></script>
+    <script src="js/theme.js?v=20261223-4" defer></script>
 
 </head>
 <body class="container">
@@ -772,7 +772,7 @@
         <section class="widget-card" id="progCard" hidden>
             <div class="widget-head">
                 <h3>和弦进行</h3>
-                <p>填一串和弦，选扫弦型，跟着节拍换手</p>
+                <p>逐个添加和弦，选扫弦型，跟着节拍换手</p>
             </div>
 
             <div class="w-bar">
@@ -796,10 +796,11 @@
                 <label class="w-field"><input type="checkbox" id="progDrums"> 叠加鼓机伴奏</label>
             </div>
 
-            <div class="w-bar">
-                <label class="w-field is-grow">进行
-                    <input type="text" id="progText" class="prog-text" value="C G Am F" spellcheck="false" autocomplete="off" aria-label="和弦进行">
+            <div class="w-bar prog-add-bar">
+                <label class="w-field is-grow"><span class="prog-add-label">添加和弦</span>
+                    <input type="text" id="progText" class="prog-text" value="" placeholder="写一个和弦，如 C、Am、#Fm" spellcheck="false" autocomplete="off" aria-label="输入一个和弦，回车确认">
                 </label>
+                <button type="button" id="progAddBtn" class="w-btn">添加</button>
                 <label class="w-field">示例
                     <select id="progDemo" aria-label="示例进行">
                         <option value="">选一个</option>
@@ -822,6 +823,12 @@
                         <option value="D A Bm F#m G D G A" data-key="2">D A Bm F#m G D G A · D 调卡农</option>
                     </select>
                 </label>
+                <span class="w-field prog-msg" id="progAddMsg" aria-live="polite"></span>
+            </div>
+
+            <div class="prog-seq-row">
+                <div class="prog-strip" id="progStrip" aria-label="已输入的和弦进行"></div>
+                <button type="button" id="progClear" class="w-clear prog-clear" hidden>清空</button>
             </div>
 
             <div class="w-bar">
@@ -846,11 +853,10 @@
 
             <div class="prog-meta" id="progMeta"></div>
 
-            <div class="prog-strip" id="progStrip"></div>
             <div class="prog-strum" id="progStrum"></div>
 
             <p class="widget-hint">
-                空格、逗号、竖线都算分隔，写成 C, G, Am, F 一样认。除常用三和弦、七和弦外，也支持 C5、Cadd9、C6/9、C9、C11、C13、C7sus4、C7b9#11、CmMaj7、C/G 这类扩展、变化音和斜杠低音写法。每个格子停留几拍由上面「每和弦」决定，格子第二行是它的组成音，认不出和弦名时整格标红跳过。扫弦型按八分音符排，箭头朝下是下扫、朝上是上扫，空心格不弹——右手跟着亮起来的格子走就行。上面的和弦按「原调」实际发声写，试听也按这个音高；要换调整串和弦一起升、降半音即可。勾「叠加鼓机伴奏」后会按同一 BPM 一起启动鼓机，用你在鼓机里排好的节奏型。焦点不在输入框或按钮上时，按空格键播放/停止；设置会自动记在本机。
+                每次在输入框里写一个和弦，按 Enter 或点「添加」确认，输入框下面会按顺序用 - 分隔展示；点击某个和弦可删掉它，输入框为空时按退格删最后一个，按 Esc 清空当前输入，「清空」可一次去掉整串。也可以直接粘贴 C - D - Em 或 C G Am F 批量添加。除常用三和弦、七和弦外，也支持 C5、Cadd9、C6/9、C9、C11、C13、C7sus4、C7b9#11、CmMaj7、C/G 这类扩展、变化音和斜杠低音写法，升降号写在字母前（如 #Fm、bB）也认。鼠标停在和弦上能看到它的组成音；认不出的和弦输入时会给出提示，不会加进去。每个和弦停留几拍由上面「每和弦」决定。扫弦型按八分音符排，箭头朝下是下扫、朝上是上扫，空心格不弹——右手跟着亮起来的格子走就行。上面的和弦按「原调」实际发声写，试听也按这个音高；要换调整串和弦一起升、降半音即可。勾「叠加鼓机伴奏」后会按同一 BPM 一起启动鼓机，用你在鼓机里排好的节奏型。焦点不在输入框或按钮上时，按空格键播放/停止；设置会自动记在本机。
             </p>
         </section>
 
@@ -1115,10 +1121,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-3"></script>
-    <script src="widget.js?v=20261223-3"></script>
-    <script src="js/site-search.js?v=20261223-3" defer></script>
-    <script src="js/pwa.js?v=20261223-3" defer></script>
+    <script src="js/wake-lock.js?v=20261223-4"></script>
+    <script src="widget.js?v=20261223-4"></script>
+    <script src="js/site-search.js?v=20261223-4" defer></script>
+    <script src="js/pwa.js?v=20261223-4" defer></script>
 </body>
 </html>
 

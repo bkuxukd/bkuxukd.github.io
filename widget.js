@@ -3648,7 +3648,13 @@
                 { id: 'folk',    label: '民谣 · 下 下上 上 下上', slots: ['D', '', 'D', 'U', 'U', '', 'D', 'U'] },
                 { id: 'common',  label: '常见 · 下 下上 下 下上', slots: ['D', '', 'D', 'U', 'D', '', 'D', 'U'] },
                 { id: 'all',     label: '八分 · 全部下扫', slots: ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D'] },
-                { id: 'arp',     label: '分解 · 根 三 五 三', slots: ['A', '', 'A', '', 'A', '', 'A', ''] }
+                { id: 'arp',     label: '分解 · 根 三 五 三', slots: ['A', '', 'A', '', 'A', '', 'A', ''] },
+                { id: 'pop',     label: '流行 · 下 下上 下上 下上', slots: ['D', '', 'D', 'U', 'D', 'U', 'D', 'U'] },
+                { id: 'island',  label: '海岛 · 下 下上 上 下上', slots: ['D', '', 'D', 'U', '', 'U', 'D', 'U'] },
+                { id: 'drive',   label: '行进 · 下 下 下上 下上', slots: ['D', '', 'D', '', 'D', 'U', 'D', 'U'] },
+                { id: 'sync',    label: '切分 · 下 下上 上 下', slots: ['D', '', 'D', 'U', '', 'U', 'D', ''] },
+                { id: 'reggae',  label: '雷鬼 · 反拍上扫', slots: ['', 'U', '', 'U', '', 'U', '', 'U'] },
+                { id: 'bigend',  label: '重拍 · 下 下 下 下上', slots: ['D', '', 'D', '', 'D', '', 'D', 'U'] }
             ];
 
             var patIdx = 0;
@@ -4115,9 +4121,10 @@ function startOverlay() {
             });
             demoSel.addEventListener('change', function () {
                 if (!demoSel.value) return;
+                var opt = demoSel.options[demoSel.selectedIndex];
+                var kp = opt && opt.getAttribute('data-key') !== null ? parseInt(opt.getAttribute('data-key'), 10) : 0;
+                if (isNaN(kp) || kp < 0 || kp > 11) kp = 0;
                 textIn.value = demoSel.value;
-                var isBlues = demoSel.value.indexOf('A7 D7') === 0;
-                var kp = isBlues ? 9 : 0;
                 keySel.value = String(kp);
                 lastKeyPc = kp;
                 demoSel.value = '';

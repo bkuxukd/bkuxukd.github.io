@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-2">
-    <link rel="stylesheet" href="style.css?v=20261223-2">
-    <link rel="stylesheet" href="widget.css?v=20261223-2">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-3">
+    <link rel="stylesheet" href="style.css?v=20261223-3">
+    <link rel="stylesheet" href="widget.css?v=20261223-3">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-2" defer></script>
+    <script src="js/theme.js?v=20261223-3" defer></script>
 
 </head>
 <body class="container">
@@ -803,11 +803,23 @@
                 <label class="w-field">示例
                     <select id="progDemo" aria-label="示例进行">
                         <option value="">选一个</option>
-                        <option value="C G Am F">C G Am F</option>
-                        <option value="C Am F G">C Am F G</option>
-                        <option value="Am F C G">Am F C G</option>
-                        <option value="C G Am Em F C F G">卡农</option>
-                        <option value="A7 D7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7">十二小节布鲁斯</option>
+                        <option value="C G Am F" data-key="0">C G Am F · 1-5-6-4 流行四和弦</option>
+                        <option value="C Am F G" data-key="0">C Am F G · 1-6-4-5 五十年代</option>
+                        <option value="Am F C G" data-key="0">Am F C G · 6-4-1-5</option>
+                        <option value="C G Am Em F C F G" data-key="0">卡农进行 · C G Am Em F C F G</option>
+                        <option value="A7 D7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7" data-key="9">十二小节布鲁斯 · A 调</option>
+                        <option value="C F G C" data-key="0">C F G C · 1-4-5-1</option>
+                        <option value="C Am Dm G" data-key="0">C Am Dm G · 1-6-2-5</option>
+                        <option value="C Em F G" data-key="0">C Em F G · 1-3-4-5</option>
+                        <option value="F G Em Am" data-key="0">F G Em Am · 4-5-3-6</option>
+                        <option value="F G Em Am Dm G C" data-key="0">F G Em Am Dm G C · 4536251</option>
+                        <option value="Dm7 G7 Cmaj7" data-key="0">Dm7 G7 Cmaj7 · 2-5-1 爵士</option>
+                        <option value="G D Em C" data-key="7">G D Em C · G 调 1-5-6-4</option>
+                        <option value="D A Bm G" data-key="2">D A Bm G · D 调 1-5-6-4</option>
+                        <option value="Em C G D" data-key="7">Em C G D · 小调 6-4-1-5</option>
+                        <option value="G C D G" data-key="7">G C D G · G 调 1-4-5-1</option>
+                        <option value="C G/B Am C/G F C/E Dm G" data-key="0">C G/B Am C/G F C/E Dm G · 卡农低音下行</option>
+                        <option value="D A Bm F#m G D G A" data-key="2">D A Bm F#m G D G A · D 调卡农</option>
                     </select>
                 </label>
             </div>
@@ -1103,10 +1115,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-2"></script>
-    <script src="widget.js?v=20261223-2"></script>
-    <script src="js/site-search.js?v=20261223-2" defer></script>
-    <script src="js/pwa.js?v=20261223-2" defer></script>
+    <script src="js/wake-lock.js?v=20261223-3"></script>
+    <script src="widget.js?v=20261223-3"></script>
+    <script src="js/site-search.js?v=20261223-3" defer></script>
+    <script src="js/pwa.js?v=20261223-3" defer></script>
 </body>
 </html>
 

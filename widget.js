@@ -2841,14 +2841,214 @@
                 return '<svg class="ch-modal-svg" viewBox="0 0 168 204" role="img">' + parts.join('') + '</svg>';
             }
 
-            // 解析「C」「Am7」「F♯m7♭5」「B♭/D」这类写法
+            // ===== 进行练习的扩展和弦解析 =====
+            // 和弦速查仍只列 15 种带指型的类型；进行练习按通用和弦记号解析，覆盖 5、6/9、9、11、13、sus、add、变化音等写法
+            var EXT_CACHE = {};
+            var EXT_SPECIAL = {
+                '5':    { id: '5',    label: '强力和弦', suffix: '5',    degs: [1, 5],          ivs: [0, 7] },
+                '6/9':  { id: '6/9',  label: '六九',     suffix: '6/9',  degs: [1, 3, 5, 6, 9], ivs: [0, 4, 7, 9, 14] },
+                'm6/9': { id: 'm6/9', label: '小六九',   suffix: 'm6/9', degs: [1, 3, 5, 6, 9], ivs: [0, 3, 7, 9, 14] }
+            };
+            var DEG_SEMI = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11, 9: 14, 11: 17, 13: 21 };
+
+            function normSuffix(suf) {
+                var s = String(suf || '').trim();
+                s = s.replace(/♯/g, '#').replace(/♭/g, 'b');
+                s = s.replace(/[（）()\[\]{}\s,_]/g, '');
+                s = s.replace(/Δ|△/g, 'maj');
+                if (s === 'ø' || s === 'ø7') return 'm7b5';
+                if (/^[°º]$/.test(s) || s === 'o') return 'dim';
+                if (/^[°º]7$/.test(s) || s === 'o7') return 'dim7';
+                if (s === '+' || s === '+5') return 'aug';
+                if (s === '+7') return 'aug7';
+                if (s === '69') return '6/9';
+                if (s === 'm69') return 'm6/9';
+                if (s === '7M' || s === '7maj') return 'maj7';
+                if (/^-/.test(s)) s = 'm' + s.slice(1);
+                var mm = /^(?:min|Min|MIN|m)(?:maj|Maj|MAJ|M)(\d*)$/.exec(s);
+                if (mm) return 'mMaj' + mm[1];
+                s = s.replace(/major/gi, 'maj').replace(/minor/gi, 'm');
+                s = s.replace(/^min/i, 'm');
+                s = s.replace(/^MAJ/, 'maj').replace(/^Maj/, 'maj');
+                s = s.replace(/^DIM/i, 'dim').replace(/^AUG/i, 'aug').replace(/^SUS/i, 'sus');
+                s = s.replace(/^ADD/i, 'add').replace(/^NO/i, 'no').replace(/^OMIT/i, 'no');
+                s = s.replace(/^MA(?=\d|$)/, 'maj').replace(/^M(?=\d|$)/, 'maj');
+                s = s.replace(/^(\d+)-5$/, '$1b5').replace(/^(\d+)\+5$/, '$1#5');
+                s = s.replace(/^(m\d+)-5$/, '$1b5').replace(/^(m\d+)\+5$/, '$1#5');
+                return s;
+            }
+
+            // 通用后缀解析：maj7#11、9sus4、7b9#11、add9、no3、m7b5、13 等组合都能拆
+            function buildExtType(s) {
+                if (!s) return BY_ID.maj;
+                if (EXT_SPECIAL[s]) return EXT_SPECIAL[s];
+                if (EXT_CACHE[s]) return EXT_CACHE[s];
+
+                var quality = 'maj', rest = s, explicitMaj = false;
+                if (/^maj/.test(rest)) { explicitMaj = true; rest = rest.slice(3); }
+                else if (/^min/.test(rest)) { quality = 'min'; rest = rest.slice(3); }
+                else if (/^m/.test(rest)) { quality = 'min'; rest = rest.slice(1); }
+                else if (/^dim/.test(rest)) { quality = 'dim'; rest = rest.slice(3); }
+                else if (/^aug/.test(rest)) { quality = 'aug'; rest = rest.slice(3); }
+                else if (/^sus2/.test(rest)) { quality = 'sus2'; rest = rest.slice(4); }
+                else if (/^sus4/.test(rest)) { quality = 'sus4'; rest = rest.slice(4); }
+                else if (/^sus/.test(rest)) { quality = 'sus4'; rest = rest.slice(3); }
+
+                if (quality !== 'maj') {
+                    var mmaj = /^(?:maj|Maj|MAJ|M)/.exec(rest);
+                    if (mmaj) { explicitMaj = true; rest = rest.slice(mmaj[0].length); }
+                }
+
+                var tones = [];
+                function addTone(deg, semi) {
+                    for (var i = 0; i < tones.length; i++) {
+                        if (tones[i].deg === deg && tones[i].semi === semi) return;
+                    }
+                    tones.push({ deg: deg, semi: semi });
+                }
+                function setTone(deg, semi) {
+                    var found = false;
+                    for (var i = 0; i < tones.length; i++) {
+                        if (tones[i].deg === deg) { tones[i].semi = semi; found = true; }
+                    }
+                    if (!found) tones.push({ deg: deg, semi: semi });
+                }
+                function removeTone(deg) {
+                    tones = tones.filter(function (t) { return t.deg !== deg; });
+                }
+                function hasDeg(deg) {
+                    return tones.some(function (t) { return t.deg === deg; });
+                }
+
+                if (quality === 'maj') { addTone(1, 0); addTone(3, 4); addTone(5, 7); }
+                else if (quality === 'min') { addTone(1, 0); addTone(3, 3); addTone(5, 7); }
+                else if (quality === 'dim') { addTone(1, 0); addTone(3, 3); addTone(5, 6); }
+                else if (quality === 'aug') { addTone(1, 0); addTone(3, 4); addTone(5, 8); }
+                else if (quality === 'sus2') { addTone(1, 0); addTone(2, 2); addTone(5, 7); }
+                else if (quality === 'sus4') { addTone(1, 0); addTone(4, 5); addTone(5, 7); }
+
+                function seventhSemi() {
+                    if (explicitMaj) return 11;
+                    return quality === 'dim' ? 9 : 10;
+                }
+
+                var i = 0;
+                while (i < rest.length) {
+                    var sub = rest.slice(i);
+                    if (sub.indexOf('sus2') === 0) { removeTone(3); addTone(2, 2); i += 4; continue; }
+                    if (sub.indexOf('sus4') === 0) { removeTone(3); addTone(4, 5); i += 4; continue; }
+                    if (sub.indexOf('sus') === 0) { removeTone(3); addTone(4, 5); i += 3; continue; }
+                    if (sub.indexOf('alt') === 0) {
+                        if (!hasDeg(7)) addTone(7, 10);
+                        removeTone(5);
+                        removeTone(9);
+                        addTone(5, 6); addTone(5, 8);
+                        addTone(9, 13); addTone(9, 15);
+                        i += 3;
+                        continue;
+                    }
+                    if (sub.indexOf('maj') === 0) { explicitMaj = true; i += 3; continue; }
+
+                    var wm = /^(add|no|omit)([b#]?)(\d+)/.exec(sub);
+                    if (wm) {
+                        var wdeg = parseInt(wm[3], 10);
+                        if (!DEG_SEMI.hasOwnProperty(String(wdeg))) return null;
+                        var walt = wm[2] === 'b' ? -1 : wm[2] === '#' ? 1 : 0;
+                        if (wm[1] === 'add') addTone(wdeg, DEG_SEMI[wdeg] + walt);
+                        else removeTone(wdeg);
+                        i += wm[0].length;
+                        continue;
+                    }
+
+                    var tm = /^([b#]?)(\d+)/.exec(sub);
+                    if (!tm) return null;
+                    var deg = parseInt(tm[2], 10);
+                    if (!DEG_SEMI.hasOwnProperty(String(deg))) return null;
+                    var alter = tm[1] === 'b' ? -1 : tm[1] === '#' ? 1 : 0;
+                    if (alter) {
+                        if (deg === 3 || deg === 5 || deg === 6 || deg === 7) {
+                            setTone(deg, DEG_SEMI[deg] + alter);
+                        } else {
+                            // 降/升九音、十一音等替换掉同度自然音；同时写 b9 与 #9 时两个都保留
+                            for (var ti = tones.length - 1; ti >= 0; ti--) {
+                                if (tones[ti].deg === deg && tones[ti].semi === DEG_SEMI[deg]) tones.splice(ti, 1);
+                            }
+                            addTone(deg, DEG_SEMI[deg] + alter);
+                        }
+                    } else if (deg === 5) {
+                        removeTone(3);
+                        setTone(5, 7);
+                    } else if (deg === 6) {
+                        addTone(6, 9);
+                    } else if (deg === 7) {
+                        addTone(7, seventhSemi());
+                    } else if (deg === 9) {
+                        if (!hasDeg(7)) addTone(7, seventhSemi());
+                        addTone(9, 14);
+                    } else if (deg === 11) {
+                        if (!hasDeg(7)) addTone(7, seventhSemi());
+                        if (!hasDeg(9)) addTone(9, 14);
+                        addTone(11, 17);
+                    } else if (deg === 13) {
+                        if (!hasDeg(7)) addTone(7, seventhSemi());
+                        if (!hasDeg(9)) addTone(9, 14);
+                        addTone(13, 21);
+                    } else if (deg === 2 || deg === 4) {
+                        addTone(deg, DEG_SEMI[deg]);
+                    } else {
+                        return null;
+                    }
+                    i += tm[0].length;
+                }
+
+                if (!tones.length) return null;
+                tones.sort(function (a, b) { return a.semi - b.semi; });
+                var dispSuf = /^[b#]/.test(s) ? '(' + s + ')' : s;
+                var type = {
+                    id: 'ext:' + s,
+                    label: s,
+                    suffix: dispSuf,
+                    degs: tones.map(function (t) { return t.deg; }),
+                    ivs: tones.map(function (t) { return t.semi; })
+                };
+                EXT_CACHE[s] = type;
+                return type;
+            }
+
+            function lookupType(suf) {
+                if (SUFFIX.hasOwnProperty(suf)) return BY_ID[SUFFIX[suf]];
+                var ns = normSuffix(suf);
+                if (SUFFIX.hasOwnProperty(ns)) return BY_ID[SUFFIX[ns]];
+                if (EXT_SPECIAL[ns]) return EXT_SPECIAL[ns];
+                return buildExtType(ns);
+            }
+
+            // 解析「C」「Am7」「F♯m7♭5」「B♭/D」「C5」「C7b9#11」这类写法
             function parse(text) {
                 if (!text) return null;
                 var raw = String(text).trim();
                 if (!raw) return null;
-                raw = raw.split('/')[0].trim();
+                raw = raw.replace(/^\((.*)\)$/, '$1').trim();
 
-                var m = /^([A-Ga-g])([#♯b♭]{0,2})(.*)$/.exec(raw);
+                var bass = null, body = raw;
+                var bm = /^(.*)\/([A-Ga-g])([#♯b♭]{0,2})$/.exec(raw);
+                if (bm) {
+                    body = bm[1];
+                    var bli = LETTERS.indexOf(bm[2].toUpperCase());
+                    var bsemi = NAT[bli], bacc = bm[3], bdisp = '';
+                    for (var bi = 0; bi < bacc.length; bi++) {
+                        var bup = (bacc.charAt(bi) === '#' || bacc.charAt(bi) === '♯');
+                        bsemi += bup ? 1 : -1;
+                        bdisp += bup ? '♯' : '♭';
+                    }
+                    bass = {
+                        li: bli,
+                        semi: ((bsemi % 12) + 12) % 12,
+                        name: LETTERS[bli] + bdisp
+                    };
+                }
+
+                var m = /^([A-Ga-g])([#♯b♭]{0,2})(.*)$/.exec(body);
                 if (!m) return null;
 
                 var li = LETTERS.indexOf(m[1].toUpperCase());
@@ -2864,13 +3064,7 @@
                 }
                 semi = ((semi % 12) + 12) % 12;
 
-                var typeId = null;
-                if (SUFFIX.hasOwnProperty(suf)) {
-                    typeId = SUFFIX[suf];
-                } else if (SUFFIX.hasOwnProperty(suf.toLowerCase())) {
-                    typeId = SUFFIX[suf.toLowerCase()];
-                }
-                var type = typeId ? BY_ID[typeId] : null;
+                var type = lookupType(suf);
                 if (!type) return null;
 
                 var pc = -1, p;
@@ -2889,7 +3083,8 @@
                     li: li,
                     semi: semi,
                     rootName: LETTERS[li] + accDisp,
-                    label: LETTERS[li] + accDisp + type.suffix
+                    bass: bass,
+                    label: LETTERS[li] + accDisp + type.suffix + (bass ? '/' + bass.name : '')
                 };
             }
 
@@ -3635,23 +3830,15 @@ var pending = [];
                 var m = /^([A-Ga-g])([#♯b♭]{0,2})(.*)$/.exec(tok);
                 if (!m) return tok;
                 var rest = m[3];
-                var bass = '';
-                var slash = rest.indexOf('/');
-                if (slash >= 0) {
-                    bass = rest.slice(slash);
-                    rest = rest.slice(0, slash);
-                }
+                var sm = /^(.*)\/([A-Ga-g])([#♯b♭]{0,2})$/.exec(rest);
+                var bass = sm ? { letter: sm[2], acc: sm[3] } : null;
+                if (sm) rest = sm[1];
                 var np = ((parsed.semi + delta) % 12 + 12) % 12;
                 var out = names[np] + rest;
                 if (bass) {
-                    var bm = /^\/([A-Ga-g])([#♯b♭]{0,2})/.exec(bass);
-                    if (bm) {
-                        var bp = CHORD.parse(bm[1] + bm[2]);
-                        if (bp) out += '/' + names[((bp.semi + delta) % 12 + 12) % 12];
-                        else out += bass;
-                    } else {
-                        out += bass;
-                    }
+                    var bp = CHORD.parse(bass.letter + bass.acc);
+                    if (bp) out += '/' + names[((bp.semi + delta) % 12 + 12) % 12];
+                    else out += '/' + bass.letter + bass.acc;
                 }
                 return out;
             }

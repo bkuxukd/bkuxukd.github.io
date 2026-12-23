@@ -8954,7 +8954,7 @@ var earReady = false;
 
                 // 面板内快捷键：A 设 A，B 设 B，L 开关 A-B（空格由底部全局监听处理）
                 document.addEventListener('keydown', function (e) {
-                    if (typeof currentPanel === 'undefined' || currentPanel !== 'player') return;
+                    if (typeof currentTool === 'undefined' || currentTool !== 'player') return;
                     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
                     var t = e.target;
                     if (t && t.closest && t.closest('input, textarea, select, button, a, summary, [contenteditable="true"]')) return;
@@ -8994,7 +8994,7 @@ var earReady = false;
 
         // 把各工具卡底部的长说明收进「说明」折叠条
         (function initHintCollapse() {
-            var hints = document.querySelectorAll('.widget-card > .widget-hint');
+            var hints = document.querySelectorAll('.widget-card .widget-hint');
             Array.prototype.forEach.call(hints, function (p) {
                 var box = document.createElement('details');
                 box.className = 'widget-hint-box';
@@ -9011,45 +9011,74 @@ var earReady = false;
         var railItems = document.querySelectorAll('.widget-rail .rail-item');
         var railGroupBlocks = document.querySelectorAll('.widget-rail .rail-group-block');
         var groupChips = document.querySelectorAll('.rail-mobile-groups .rail-group-chip');
+        // 顶层导航：9 个入口，合并容器内再用页签切换子工具
         var PANELS = {
-            drums: 'drumCard',
-            metro: 'metroCard',
-            scaleTrain: 'scaleTrainCard',
-            caged: 'cagedCard',
-            staff: 'staffCard',
-            fret: 'fretCard',
-            ear: 'earCard',
-            interval: 'intervalCard',
-            circle: 'circleCard',
-            chord: 'chordCard',
+            beat: 'beatCard',
+            learn: 'learnCard',
+            scales: 'scalesCard',
+            chords: 'chordsCard',
+            intervals: 'intervalsCard',
             keyboard: 'keyboardCard',
-            scale: 'scaleCard',
-            prog: 'progCard',
-            tab: 'tabCard',
+            audio: 'audioCard',
             tuner: 'tunerCard',
-            rec: 'recCard',
-            player: 'playerCard'
+            tab: 'tabCard'
         };
         var PANEL_GROUP = {
-            drums: 'practice',
-            metro: 'practice',
-            scaleTrain: 'practice',
-            caged: 'practice',
-            staff: 'practice',
-            fret: 'practice',
-            ear: 'practice',
-            interval: 'theory',
-            circle: 'theory',
-            chord: 'theory',
+            beat: 'practice',
+            learn: 'practice',
+            scales: 'practice',
+            chords: 'theory',
+            intervals: 'theory',
             keyboard: 'theory',
-            scale: 'theory',
-            prog: 'theory',
-            tab: 'utility',
+            audio: 'utility',
             tuner: 'utility',
-            rec: 'utility',
-            player: 'utility'
+            tab: 'utility'
         };
-        var currentPanel = 'drums';
+        // 每个顶层容器里有哪些子工具（顺序即页签顺序）
+        var PANEL_TOOLS = {
+            beat: ['metro', 'drums'],
+            learn: ['ear', 'staff', 'fret'],
+            scales: ['scale', 'scaleTrain'],
+            chords: ['chord', 'prog', 'caged'],
+            intervals: ['interval', 'circle'],
+            keyboard: ['keyboard'],
+            audio: ['player', 'rec'],
+            tuner: ['tuner'],
+            tab: ['tab']
+        };
+        var PANEL_DEFAULT_TOOL = {
+            beat: 'metro',
+            learn: 'ear',
+            scales: 'scale',
+            chords: 'chord',
+            intervals: 'interval',
+            keyboard: 'keyboard',
+            audio: 'player',
+            tuner: 'tuner',
+            tab: 'tab'
+        };
+        // 旧地址/旧收藏里的工具名 → 新的顶层分组
+        var TOOL_MAP = {
+            metro: { panel: 'beat' },
+            drums: { panel: 'beat' },
+            ear: { panel: 'learn' },
+            staff: { panel: 'learn' },
+            fret: { panel: 'learn' },
+            scale: { panel: 'scales' },
+            scaleTrain: { panel: 'scales' },
+            chord: { panel: 'chords' },
+            prog: { panel: 'chords' },
+            caged: { panel: 'chords' },
+            interval: { panel: 'intervals' },
+            circle: { panel: 'intervals' },
+            keyboard: { panel: 'keyboard' },
+            player: { panel: 'audio' },
+            rec: { panel: 'audio' },
+            tuner: { panel: 'tuner' },
+            tab: { panel: 'tab' }
+        };
+        var currentPanel = 'beat';
+        var currentTool = 'metro';
         var activeGroup = 'practice';
 
         // 重型工具按需初始化：没点开的模块不建 DOM、不绑事件、不加载引擎
@@ -9072,13 +9101,59 @@ var earReady = false;
             player: ensurePlayer
         };
 
-        // ===== 常用工具收藏与最近使用 =====
-        var favs = WState.get('favs');
-        if (!Array.isArray(favs)) favs = [];
-        favs = favs.filter(function (p) { return !!PANELS[p]; });
-        var recentPanels = WState.get('recent');
-        if (!Array.isArray(recentPanels)) recentPanels = [];
-        recentPanels = recentPanels.filter(function (p) { return !!PANELS[p]; });
+        function stopAllExcept(tool) {
+            if (tool !== 'drums' && drumsApi) drumsApi.stop();
+            if (tool !== 'metro' && metroApi) metroApi.stop();
+            if (tool !== 'prog' && progApi) progApi.stop();
+            if (tool !== 'tuner' && tunerApi) tunerApi.stop();
+            if (tool !== 'scaleTrain' && scaleTrainApi) scaleTrainApi.stop();
+            if (tool !== 'scale' && scaleApi) scaleApi.stop();
+            if (tool !== 'caged' && cagedApi) cagedApi.stop();
+            if (tool !== 'fret' && fretApi) fretApi.stop();
+            if (tool !== 'staff' && staffApi) staffApi.stop();
+            if (tool !== 'tab' && tabApi) tabApi.stop();
+            if (tool !== 'rec' && recApi) recApi.stop();
+            if (tool !== 'player' && playerApi) playerApi.stop();
+        }
+
+        // ===== 常用工具收藏与最近使用（把旧工具键迁移到顶层分组） =====
+        function normalizePanelKey(p) {
+            if (PANELS[p]) return p;
+            if (TOOL_MAP[p]) return TOOL_MAP[p].panel;
+            return null;
+        }
+        function dedupePanels(arr) {
+            var out = [];
+            if (!Array.isArray(arr)) return out;
+            arr.forEach(function (it) {
+                var p = normalizePanelKey(it);
+                if (p && out.indexOf(p) < 0) out.push(p);
+            });
+            return out;
+        }
+        var favs = dedupePanels(WState.get('favs'));
+        WState.set('favs', favs.slice());
+        var recentPanels = dedupePanels(WState.get('recent'));
+        WState.set('recent', recentPanels.slice());
+        var panelToolMem = WState.get('panelTool');
+        if (!panelToolMem || typeof panelToolMem !== 'object') panelToolMem = {};
+        Object.keys(PANEL_TOOLS).forEach(function (p) {
+            if (PANEL_TOOLS[p].indexOf(panelToolMem[p]) < 0) panelToolMem[p] = PANEL_DEFAULT_TOOL[p];
+        });
+
+        function normalizeTool(panel, tool) {
+            var list = PANEL_TOOLS[panel] || [];
+            if (tool && list.indexOf(tool) >= 0) return tool;
+            var mem = panelToolMem[panel];
+            if (mem && list.indexOf(mem) >= 0) return mem;
+            return PANEL_DEFAULT_TOOL[panel] || list[0];
+        }
+        function resolveHash(h) {
+            if (!h) return null;
+            if (TOOL_MAP[h]) return { panel: TOOL_MAP[h].panel, tool: h };
+            if (PANELS[h]) return { panel: h, tool: null };
+            return null;
+        }
 
         function applyRailOrder() {
             Array.prototype.forEach.call(railGroupBlocks, function (block) {
@@ -9115,11 +9190,9 @@ var earReady = false;
         }
 
         function initPinButtons() {
-            var cardPanels = {};
-            Object.keys(PANELS).forEach(function (p) { cardPanels[PANELS[p]] = p; });
             Array.prototype.forEach.call(document.querySelectorAll('.widget-card'), function (card) {
-                var panel = cardPanels[card.id];
-                if (!panel || panel === 'drums') return;
+                var panel = card.dataset.panel;
+                if (!panel || !PANELS[panel]) return;
                 var head = card.querySelector('.widget-head');
                 if (!head || head.querySelector('.widget-pin')) return;
                 var btn = document.createElement('button');
@@ -9136,24 +9209,6 @@ var earReady = false;
                 pinButtons[panel] = btn;
                 head.appendChild(btn);
             });
-            // 鼓机也允许置顶（虽然默认在练习组第一位，收藏后仍可保持在前）
-            var drumCard = document.getElementById('drumCard');
-            var drumHead = drumCard && drumCard.querySelector('.widget-head');
-            if (drumHead && !drumHead.querySelector('.widget-pin')) {
-                var db = document.createElement('button');
-                db.type = 'button';
-                db.className = 'widget-pin';
-                db.dataset.panel = 'drums';
-                db.addEventListener('click', function () {
-                    var i = favs.indexOf('drums');
-                    if (i >= 0) favs.splice(i, 1);
-                    else favs.push('drums');
-                    WState.set('favs', favs.slice());
-                    syncPinButtons();
-                });
-                pinButtons.drums = db;
-                drumHead.appendChild(db);
-            }
             syncPinButtons();
         }
         initPinButtons();
@@ -9170,34 +9225,33 @@ var earReady = false;
             });
         }
 
-        function scrollActiveRailItem(silent) {
-            if (!window.matchMedia || !window.matchMedia('(max-width: 640px)').matches) return;
-            var activeRailBtn = null;
-            Array.prototype.forEach.call(railItems, function (b) {
-                if (b.dataset.panel === currentPanel) activeRailBtn = b;
-            });
-            if (!activeRailBtn) return;
-            var scroller = activeRailBtn.closest ? activeRailBtn.closest('.rail-group-block') : null;
-            if (!scroller || !scroller.scrollTo) return;
-            var rb = activeRailBtn.getBoundingClientRect();
-            var rl = scroller.getBoundingClientRect();
-            if (!rb.width && !rb.height) return;
-            var targetLeft = scroller.scrollLeft + (rb.left - rl.left) - (scroller.clientWidth - rb.width) / 2;
-            try {
-                scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: silent ? 'auto' : 'smooth' });
-            } catch (e2) {
-                scroller.scrollLeft = Math.max(0, targetLeft);
-            }
+        function scrollActiveRailItem() {
+            // 每组固定 3 个入口，手机端直接换行即可；不滚动容器，避免首项被推出可视区
         }
 
-        function showPanel(name, silent) {
-            if (!PANELS[name]) name = 'drums';
+        function showPanel(name, silent, requestedTool, opts) {
+            if (!PANELS[name]) name = 'beat';
+            var tool = normalizeTool(name, requestedTool);
             currentPanel = name;
+            currentTool = tool;
+            panelToolMem[name] = tool;
 
             Object.keys(PANELS).forEach(function (k) {
                 var panel = document.getElementById(PANELS[k]);
                 if (panel) panel.hidden = (k !== name);
             });
+
+            var currentCard = document.getElementById(PANELS[name]);
+            if (currentCard) {
+                Array.prototype.forEach.call(currentCard.querySelectorAll('.tool-panel'), function (p) {
+                    p.hidden = p.dataset.tool !== tool;
+                });
+                Array.prototype.forEach.call(currentCard.querySelectorAll('.tool-tab'), function (b) {
+                    var on = b.dataset.tool === tool;
+                    b.classList.toggle('is-active', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+            }
 
             Array.prototype.forEach.call(railItems, function (b) {
                 var on = b.dataset.panel === name;
@@ -9209,31 +9263,24 @@ var earReady = false;
             scrollActiveRailItem(silent);
 
             // 切走的组件不该继续响（没初始化过的模块不用管）
-            if (name !== 'drums' && drumsApi) drumsApi.stop();
-            if (name !== 'metro' && metroApi) metroApi.stop();
-            if (name !== 'prog' && progApi) progApi.stop();
-            if (name !== 'tuner' && tunerApi) tunerApi.stop();
-            if (name !== 'scaleTrain' && scaleTrainApi) scaleTrainApi.stop();
-            if (name !== 'scale' && scaleApi) scaleApi.stop();
-            if (name !== 'caged' && cagedApi) cagedApi.stop();
-            if (name !== 'fret' && fretApi) fretApi.stop();
-            if (name !== 'staff' && staffApi) staffApi.stop();
-            if (name !== 'tab' && tabApi) tabApi.stop();
-            if (name !== 'rec' && recApi) recApi.stop();
-            if (name !== 'player' && playerApi) playerApi.stop();
+            stopAllExcept(tool);
 
             // 第一次点开哪个工具，才初始化哪个模块
-            if (ENSURE_PANEL[name]) ENSURE_PANEL[name]();
+            if (ENSURE_PANEL[tool]) ENSURE_PANEL[tool]();
 
-            if (name === 'fret' && !silent && fretApi) fretApi.enter();
-            if (name === 'tab' && tabApi) tabApi.enter();
+            if (tool === 'fret' && !silent && fretApi) fretApi.enter();
+            if (tool === 'tab' && tabApi) tabApi.enter();
 
             if (!silent) {
-                history.replaceState(null, '', '#' + name);
+                history.replaceState(null, '', '#' + tool);
                 WState.set('panel', name);
+                WState.set('panelTool', panelToolMem);
                 recentPanels = [name].concat(recentPanels.filter(function (p) { return p !== name; })).slice(0, 6);
                 WState.set('recent', recentPanels.slice());
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (!opts || !opts.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                WState.set('panel', name);
+                WState.set('panelTool', panelToolMem);
             }
         }
 
@@ -9241,6 +9288,16 @@ var earReady = false;
             b.addEventListener('click', function () {
                 if (b.dataset.panel === currentPanel) return;
                 showPanel(b.dataset.panel);
+            });
+        });
+
+        // 工具卡内的页签：同一容器里切换子工具，不弹回页面顶部
+        Array.prototype.forEach.call(document.querySelectorAll('.widget-card .tool-tab'), function (btn) {
+            btn.addEventListener('click', function () {
+                var card = btn.closest ? btn.closest('.widget-card') : null;
+                var panel = card && card.dataset.panel;
+                if (!panel || btn.dataset.tool === currentTool) return;
+                showPanel(panel, false, btn.dataset.tool, { keepScroll: true });
             });
         });
 
@@ -9254,31 +9311,36 @@ var earReady = false;
 
         window.addEventListener('hashchange', function () {
             var h = (location.hash || '').replace('#', '');
-            if (PANELS[h] && h !== currentPanel) showPanel(h, true);
+            var target = resolveHash(h);
+            if (!target) return;
+            var tool = normalizeTool(target.panel, target.tool);
+            if (target.panel === currentPanel && tool === currentTool) return;
+            showPanel(target.panel, true, tool);
         });
 
-        // 空格键：播放/停止当前面板
+        // 空格键：播放/停止当前工具
         document.addEventListener('keydown', function (e) {
             if (e.code !== 'Space' && e.key !== ' ') return;
             if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
             var t = e.target;
             if (t && t.closest && t.closest('input, textarea, select, button, a, summary, [contenteditable="true"], [role="button"]')) return;
             var btn = null;
-            if (currentPanel === 'drums') btn = document.getElementById('drumPlay');
-            else if (currentPanel === 'metro') btn = document.getElementById('metroPlay');
-            else if (currentPanel === 'scaleTrain') btn = document.getElementById('sgPlay');
-            else if (currentPanel === 'prog') btn = document.getElementById('progPlay');
-            else if (currentPanel === 'player') btn = document.getElementById('plPlay');
+            if (currentTool === 'drums') btn = document.getElementById('drumPlay');
+            else if (currentTool === 'metro') btn = document.getElementById('metroPlay');
+            else if (currentTool === 'scaleTrain') btn = document.getElementById('sgPlay');
+            else if (currentTool === 'prog') btn = document.getElementById('progPlay');
+            else if (currentTool === 'player') btn = document.getElementById('plPlay');
             if (!btn) return;
             e.preventDefault();
             btn.click();
         });
 
-        var initialPanel = (location.hash || '').replace('#', '');
-        if (!PANELS[initialPanel]) {
+        var initial = resolveHash((location.hash || '').replace('#', ''));
+        if (!initial) {
             var savedPanel = WState.get('panel');
-            initialPanel = PANELS[savedPanel] ? savedPanel : 'drums';
+            initial = resolveHash(savedPanel);
         }
-        showPanel(initialPanel, true);
+        if (!initial) initial = { panel: 'beat', tool: 'metro' };
+        showPanel(initial.panel, true, initial.tool);
 
     })();

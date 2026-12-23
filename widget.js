@@ -2652,6 +2652,195 @@
                 return '<svg viewBox="0 0 116 148" role="img">' + parts.join('') + '</svg>';
             }
 
+            // 建议指法：1=食指 2=中指 3=无名指 4=小指。四指以内优先每弦一指，超过四指时用最少的横按/小横按覆盖
+            function fingerPlan(frets) {
+                var fingers = [0, 0, 0, 0, 0, 0];
+                var fretted = [], i;
+                for (i = 0; i < 6; i++) if (frets[i] > 0) fretted.push(i);
+                if (!fretted.length) return { fingers: fingers, barres: [], ok: true };
+
+                if (fretted.length <= 4) {
+                    var order = fretted.slice().sort(function (a, b) { return frets[a] - frets[b] || a - b; });
+                    for (i = 0; i < order.length; i++) fingers[order[i]] = i + 1;
+                    return { fingers: fingers, barres: [], ok: true };
+                }
+
+                // 候选横按：同一品两端有音、中间各弦品位不低于它且不是空弦/制音
+                var cands = [];
+                for (var a = 0; a < 6; a++) {
+                    var f = frets[a];
+                    if (f <= 0) continue;
+                    var b = a;
+                    while (b + 1 < 6 && frets[b + 1] > 0 && frets[b + 1] >= f) b++;
+                    while (b > a && frets[b] !== f) b--;
+                    if (b > a) {
+                        var covers = [];
+                        for (var j = a; j <= b; j++) if (frets[j] === f) covers.push(j);
+                        if (covers.length >= 2) cands.push({ a: a, b: b, fret: f, covers: covers });
+                    }
+                }
+
+                var used = [false, false, false, false, false, false];
+                var best = null;
+                function dfs(actions) {
+                    if (best && actions.length >= best.length) return;
+                    var first = -1;
+                    for (var s = 0; s < 6; s++) {
+                        if (frets[s] > 0 && !used[s]) { first = s; break; }
+                    }
+                    if (first < 0) {
+                        if (!best || actions.length < best.length) best = actions.slice();
+                        return;
+                    }
+                    if (actions.length >= 4) return;
+
+                    used[first] = true;
+                    actions.push({ type: 'single', a: first, b: first, fret: frets[first], covers: [first] });
+                    dfs(actions);
+                    actions.pop();
+                    used[first] = false;
+
+                    for (var ci = 0; ci < cands.length; ci++) {
+                        var c = cands[ci];
+                        if (c.a !== first) continue;
+                        for (var q = 0; q < c.covers.length; q++) used[c.covers[q]] = true;
+                        actions.push({ type: 'barre', a: c.a, b: c.b, fret: c.fret, covers: c.covers });
+                        dfs(actions);
+                        actions.pop();
+                        for (var q2 = 0; q2 < c.covers.length; q2++) used[c.covers[q2]] = false;
+                    }
+                }
+                dfs([]);
+
+                if (!best || best.length > 4) {
+                    return { fingers: [0, 0, 0, 0, 0, 0], barres: [], ok: false };
+                }
+                best.sort(function (x, y) {
+                    if (x.fret !== y.fret) return x.fret - y.fret;
+                    var xb = x.type === 'barre' ? 0 : 1;
+                    var yb = y.type === 'barre' ? 0 : 1;
+                    if (xb !== yb) return xb - yb;
+                    return x.a - y.a;
+                });
+                var barres = [];
+                for (var fi = 0; fi < best.length; fi++) {
+                    var act = best[fi];
+                    var fnum = fi + 1;
+                    for (var c2 = 0; c2 < act.covers.length; c2++) fingers[act.covers[c2]] = fnum;
+                    if (act.type === 'barre') {
+                        barres.push({ a: act.a, b: act.b, fret: act.fret, finger: fnum });
+                    }
+                }
+                return { fingers: fingers, barres: barres, ok: true };
+            }
+
+            // 把六弦品位数组解析成每根弦的音名、和弦音级和根音标记
+            function shapeDetail(frets, pc, type) {
+                var info = tonesOf(pc, type);
+                var byPc = {};
+                info.tones.forEach(function (t) { byPc[t.pc] = t; });
+                var notes = frets.map(function (f, i) {
+                    if (f < 0) {
+                        return { i: i, str: 6 - i, fret: -1, mute: true, open: false, pc: -1, name: '', deg: 0, alt: 0, isRoot: false };
+                    }
+                    var p = (SHAPE_STR[i] + f) % 12;
+                    var t = byPc[p];
+                    return {
+                        i: i, str: 6 - i, fret: f, mute: false, open: f === 0,
+                        pc: p,
+                        name: t ? t.name : ROOT_NAMES[p],
+                        deg: t ? t.deg : 0,
+                        alt: t ? t.alt : 0,
+                        isRoot: p === info.rootSemi
+                    };
+                });
+                var plan = fingerPlan(frets);
+                var sounding = 0;
+                notes.forEach(function (n) { if (!n.mute) sounding++; });
+                return {
+                    tones: info.tones,
+                    notes: notes,
+                    fingers: plan.fingers,
+                    barres: plan.barres,
+                    fingerOk: plan.ok,
+                    sounding: sounding
+                };
+            }
+
+            // 弹窗用大指板图：音名视图在圆点里写音名，指法视图写手指编号并画横按条
+            function detailSvg(frets, detail, view) {
+                var NStr = 6, NFret = 5;
+                var x0 = 34, y0 = 40, sx = 22, sy = 27, r = 10.2;
+                var maxF = 0, i, k, x, y;
+                frets.forEach(function (f) { if (f > maxF) maxF = f; });
+                var pressed = frets.filter(function (f) { return f > 0; });
+                var start = 1;
+                if (maxF > NFret && pressed.length) start = Math.min.apply(null, pressed);
+                var fingerView = view === 'finger' && detail.fingerOk;
+                var parts = [];
+
+                for (k = 0; k <= NFret; k++) {
+                    y = y0 + k * sy;
+                    parts.push('<line class="' + (k === 0 && start === 1 ? 'nut' : 'str') +
+                        '" x1="' + x0 + '" y1="' + y + '" x2="' + (x0 + (NStr - 1) * sx) + '" y2="' + y + '" />');
+                }
+                for (i = 0; i < NStr; i++) {
+                    x = x0 + i * sx;
+                    parts.push('<line class="str" x1="' + x + '" y1="' + y0 + '" x2="' + x + '" y2="' + (y0 + NFret * sy) + '" />');
+                    parts.push('<text class="str-no" x="' + x + '" y="' + (y0 + NFret * sy + 17) + '">' + (6 - i) + '</text>');
+                }
+
+                if (fingerView && detail.barres && detail.barres.length) {
+                    detail.barres.forEach(function (b) {
+                        var by = y0 + (b.fret - start + 0.5) * sy;
+                        var bx1 = x0 + b.a * sx - r + 1;
+                        var bx2 = x0 + b.b * sx + r - 1;
+                        parts.push('<rect class="barre" x="' + bx1 + '" y="' + (by - r + 1) +
+                            '" width="' + (bx2 - bx1) + '" height="' + (2 * r - 2) + '" rx="' + (r - 1) + '" />');
+                        parts.push('<text class="dot-txt is-finger" x="' + ((bx1 + bx2) / 2) + '" y="' + (by + 4.2) + '">' + b.finger + '</text>');
+                    });
+                }
+
+                frets.forEach(function (f, idx) {
+                    x = x0 + idx * sx;
+                    if (f < 0) {
+                        parts.push('<text class="mark" x="' + x + '" y="' + (y0 - 14) + '">×</text>');
+                    } else if (f === 0) {
+                        parts.push('<text class="mark" x="' + x + '" y="' + (y0 - 14) + '">○</text>');
+                    } else {
+                        var rel = f - start;
+                        if (rel < 0 || rel >= NFret) return;
+                        y = y0 + (rel + 0.5) * sy;
+                        var info = detail.notes[idx];
+                        if (fingerView) {
+                            var barCovered = false;
+                            if (detail.barres) {
+                                for (var bq = 0; bq < detail.barres.length; bq++) {
+                                    var bb = detail.barres[bq];
+                                    if (idx >= bb.a && idx <= bb.b && f === bb.fret) { barCovered = true; break; }
+                                }
+                            }
+                            if (barCovered) return;
+                            var fin = detail.fingers[idx];
+                            parts.push('<circle class="dot' + (info.isRoot ? ' is-root' : '') + '" cx="' + x + '" cy="' + y + '" r="' + r + '" />');
+                            if (fin) {
+                                parts.push('<text class="dot-txt is-finger' + (info.isRoot ? ' is-root' : '') + '" x="' + x +
+                                    '" y="' + (y + 4.2) + '">' + fin + '</text>');
+                            }
+                        } else {
+                            parts.push('<circle class="dot' + (info.isRoot ? ' is-root' : '') + '" cx="' + x + '" cy="' + y + '" r="' + r + '" />');
+                            var fs = info.name.length > 1 ? 10 : 12;
+                            parts.push('<text class="dot-txt' + (info.isRoot ? ' is-root' : '') + '" x="' + x + '" y="' +
+                                (y + fs * 0.36) + '" font-size="' + fs + '">' + info.name + '</text>');
+                        }
+                    }
+                });
+                if (start > 1) {
+                    parts.push('<text class="fret-no" x="11" y="' + (y0 + 0.5 * sy + 4) + '">' + start + 'fr</text>');
+                }
+                return '<svg class="ch-modal-svg" viewBox="0 0 168 204" role="img">' + parts.join('') + '</svg>';
+            }
+
             // 解析「C」「Am7」「F♯m7♭5」「B♭/D」这类写法
             function parse(text) {
                 if (!text) return null;
@@ -2779,6 +2968,8 @@
                 tonesOf: tonesOf,
                 shapes: shapes,
                 svg: svg,
+                shapeDetail: shapeDetail,
+                detailSvg: detailSvg,
                 parse: parse,
                 parseList: parseList,
                 identify: identify
@@ -2806,6 +2997,27 @@
             var capoOut = document.getElementById('chCapoOut');
             var capoApplyBtn = document.getElementById('chCapoApply');
 
+            var modal = document.getElementById('chModal');
+            var modalTitle = document.getElementById('chModalTitle');
+            var modalKicker = document.getElementById('chModalKicker');
+            var modalSvg = document.getElementById('chModalSvg');
+            var modalTags = document.getElementById('chModalTags');
+            var modalTones = document.getElementById('chModalTones');
+            var modalFingering = document.getElementById('chModalFingering');
+            var modalStrings = document.getElementById('chModalStrings');
+            var modalViewBtns = modal ? modal.querySelectorAll('[data-ch-view]') : [];
+            var modalCloseBtn = document.getElementById('chModalClose');
+            var modalPrev = document.getElementById('chModalPrev');
+            var modalNext = document.getElementById('chModalNext');
+            var modalCount = document.getElementById('chModalCount');
+            var modalNav = document.getElementById('chModalNav');
+            var modalPlay = document.getElementById('chModalPlay');
+            var modalPanel = modal ? modal.querySelector('.ch-modal-panel') : null;
+            var shapeList = [];
+            var modalIdx = -1;
+            var modalView = 'note';
+            var modalOpener = null;
+
             var cur = { pc: 0, type: 0 };
 
             function saveChord() {
@@ -2824,7 +3036,133 @@
                 return CHORD.svg(frets);
             }
 
+            function playChord() {
+                var info = toneOf(TYPES[cur.type]);
+                var base = 52 + info.rootSemi;
+                var midis = TYPES[cur.type].ivs.map(function (s) { return base + s; });
+                var c = audioCtx();
+                blip(c, midis, c.currentTime + 0.04, 1.0, 0.035, 0.12);
+            }
+
+            function renderModal() {
+                var s = shapeList[modalIdx];
+                if (!s || !modal) return;
+                var type = TYPES[cur.type];
+                var chordName = ROOT_NAMES[cur.pc] + type.suffix;
+                var info = toneOf(type);
+                var detail = CHORD.shapeDetail(s.frets, cur.pc, type);
+                if (modalView === 'finger' && !detail.fingerOk) modalView = 'note';
+
+                modalKicker.textContent = '和弦指型 · ' + type.label + (type.suffix ? '（' + type.suffix + '）' : '');
+                modalTitle.textContent = chordName;
+                modalSvg.innerHTML = CHORD.detailSvg(s.frets, detail, modalView);
+                var svgEl = modalSvg.querySelector('svg');
+                if (svgEl) svgEl.setAttribute('aria-label', chordName + ' ' + s.label + ' 指型图');
+
+                for (var bi = 0; bi < modalViewBtns.length; bi++) {
+                    var btn = modalViewBtns[bi];
+                    var v = btn.getAttribute('data-ch-view');
+                    var on = v === modalView;
+                    btn.classList.toggle('is-on', on);
+                    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    if (v === 'finger') {
+                        btn.disabled = !detail.fingerOk;
+                        btn.title = detail.fingerOk ? '' : '这个指型的自动指法暂时没法确定';
+                    }
+                }
+
+                var tags = ['<span class="ch-modal-tag is-strong">' + s.label + '</span>'];
+                if (s.st && s.st.span > 0) tags.push('<span class="ch-modal-tag">跨度 ' + s.st.span + ' 品</span>');
+                var maxFin = 0;
+                detail.fingers.forEach(function (f) { if (f > maxFin) maxFin = f; });
+                if (maxFin) tags.push('<span class="ch-modal-tag">用 ' + maxFin + ' 指</span>');
+                if (detail.barres && detail.barres.length) tags.push('<span class="ch-modal-tag">含横按</span>');
+                tags.push('<span class="ch-modal-tag">' + detail.sounding + ' 根弦发声</span>');
+                modalTags.innerHTML = tags.join('');
+
+                var used = {};
+                detail.notes.forEach(function (n) { if (!n.mute) used[n.pc] = true; });
+                modalTones.innerHTML = info.tones.map(function (t) {
+                    var lab = (ALTER_SYM[String(t.alt)] || '') + t.deg;
+                    var has = !!used[t.pc];
+                    return '<span class="ch-tone' + (has ? '' : ' is-omit') + '" title="' +
+                        (has ? '这个指型弹到了这个音' : '这个指型省略了这个音') + '"><b>' + t.name +
+                        '</b><i>' + lab + '</i></span>';
+                }).join('');
+
+                var fNames = { 1: '食指', 2: '中指', 3: '无名指', 4: '小指' };
+                var finParts = [];
+                if (detail.barres && detail.barres.length) {
+                    detail.barres.forEach(function (b) {
+                        var range = b.a === b.b ? (6 - b.a) + ' 弦' : (6 - b.b) + '–' + (6 - b.a) + ' 弦';
+                        finParts.push('<span class="ch-fin"><b>' + fNames[b.finger] + '</b>横按 ' + range + ' ' + b.fret + ' 品</span>');
+                    });
+                }
+                detail.notes.forEach(function (n, idx) {
+                    if (n.fret <= 0) return;
+                    var f = detail.fingers[idx];
+                    if (!f) return;
+                    if (detail.barres) {
+                        for (var q = 0; q < detail.barres.length; q++) {
+                            var b = detail.barres[q];
+                            if (idx >= b.a && idx <= b.b && n.fret === b.fret && f === b.finger) return;
+                        }
+                    }
+                    finParts.push('<span class="ch-fin"><b>' + fNames[f] + '</b>' + n.str + ' 弦 ' + n.fret + ' 品</span>');
+                });
+                if (!finParts.length) finParts.push('<span class="ch-fin">这个指型没有按弦</span>');
+                var legend = detail.fingerOk
+                    ? '<div class="ch-modal-legend">图上数字 1 食指 · 2 中指 · 3 无名指 · 4 小指；自动推算，仅供参考</div>'
+                    : '<div class="ch-modal-legend">这个指型的自动指法没法可靠确定，建议按音名自行安排。</div>';
+                modalFingering.innerHTML = '<div class="ch-modal-fin-list">' + finParts.join('') + '</div>' + legend;
+
+                modalStrings.innerHTML = detail.notes.map(function (n) {
+                    if (n.mute) return '<span class="is-mute"><b>' + n.str + ' 弦</b>×</span>';
+                    if (n.open) return '<span><b>' + n.str + ' 弦</b>空弦<em>' + n.name + '</em></span>';
+                    return '<span><b>' + n.str + ' 弦</b>' + n.fret + ' 品<em>' + n.name + '</em></span>';
+                }).join('');
+
+                if (modalNav) modalNav.hidden = shapeList.length <= 1;
+                if (modalCount) modalCount.textContent = (modalIdx + 1) + ' / ' + shapeList.length;
+                if (modalPrev) modalPrev.disabled = modalIdx <= 0;
+                if (modalNext) modalNext.disabled = modalIdx >= shapeList.length - 1;
+            }
+
+            function openModal(idx, opener) {
+                if (!modal || !shapeList[idx]) return;
+                modalIdx = idx;
+                modalView = 'note';
+                modalOpener = opener || document.activeElement;
+                modal.hidden = false;
+                document.body.classList.add('ch-modal-open');
+                renderModal();
+                if (modalCloseBtn) modalCloseBtn.focus();
+            }
+
+            function closeModal() {
+                if (!modal || modal.hidden) return;
+                modal.hidden = true;
+                document.body.classList.remove('ch-modal-open');
+                var back = modalOpener;
+                modalOpener = null;
+                if (back && back.focus) {
+                    try { back.focus(); } catch (e) {}
+                }
+            }
+
+            function stepModal(delta) {
+                if (!modal || modal.hidden) return;
+                var next = modalIdx + delta;
+                if (next < 0 || next >= shapeList.length) return;
+                modalIdx = next;
+                renderModal();
+                var target = delta > 0 ? modalNext : modalPrev;
+                if (target && target.disabled) target = delta > 0 ? modalPrev : modalNext;
+                if (target && !target.disabled && target.offsetParent !== null) target.focus();
+            }
+
             function render() {
+                if (modal && !modal.hidden) closeModal();
                 var type = TYPES[cur.type];
                 var info = toneOf(type);
                 var rootSemi = info.rootSemi;
@@ -2858,6 +3196,7 @@
                 }
 
                 var list = shapesFor(cur.pc, type);
+                shapeList = list;
                 shapesEl.innerHTML = '';
                 if (!list.length) {
                     var p = document.createElement('p');
@@ -2865,11 +3204,14 @@
                     p.textContent = '这个类型没配指型，看上面的组成音在琴上自己找位置吧。';
                     shapesEl.appendChild(p);
                 } else {
-                    list.forEach(function (s) {
-                        var fig = document.createElement('figure');
-                        fig.className = 'ch-shape';
-                        fig.innerHTML = shapeSVG(s.frets) + '<figcaption>' + s.label + '</figcaption>';
-                        shapesEl.appendChild(fig);
+                    list.forEach(function (s, idx) {
+                        var card = document.createElement('button');
+                        card.type = 'button';
+                        card.className = 'ch-shape';
+                        card.setAttribute('aria-label', nameEl.textContent + '，' + s.label + '，查看指型详情');
+                        card.innerHTML = shapeSVG(s.frets) + '<span class="cap">' + s.label + '</span>';
+                        card.addEventListener('click', function () { openModal(idx, card); });
+                        shapesEl.appendChild(card);
                     });
                 }
             }
@@ -2890,13 +3232,50 @@
                 saveChord();
             });
 
-            playBtn.addEventListener('click', function () {
-                var info = toneOf(TYPES[cur.type]);
-                var base = 52 + info.rootSemi;
-                var midis = TYPES[cur.type].ivs.map(function (s) { return base + s; });
-                var c = audioCtx();
-                blip(c, midis, c.currentTime + 0.04, 1.0, 0.035, 0.12);
-            });
+            playBtn.addEventListener('click', playChord);
+
+            if (modal) {
+                if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeModal);
+                var modalMask = modal.querySelector('.ch-modal-mask');
+                if (modalMask) modalMask.addEventListener('click', closeModal);
+                if (modalPlay) modalPlay.addEventListener('click', playChord);
+                if (modalPrev) modalPrev.addEventListener('click', function () { stepModal(-1); });
+                if (modalNext) modalNext.addEventListener('click', function () { stepModal(1); });
+                for (var vb = 0; vb < modalViewBtns.length; vb++) {
+                    modalViewBtns[vb].addEventListener('click', function () {
+                        if (this.disabled) return;
+                        modalView = this.getAttribute('data-ch-view');
+                        renderModal();
+                    });
+                }
+                document.addEventListener('keydown', function (e) {
+                    if (!modal || modal.hidden) return;
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeModal();
+                    } else if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        stepModal(-1);
+                    } else if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        stepModal(1);
+                    } else if (e.key === 'Tab' && modalPanel) {
+                        var focusables = Array.prototype.filter.call(
+                            modalPanel.querySelectorAll('button:not([disabled])'),
+                            function (el) { return el.offsetParent !== null; }
+                        );
+                        if (!focusables.length) return;
+                        var first = focusables[0], last = focusables[focusables.length - 1];
+                        if (e.shiftKey && document.activeElement === first) {
+                            e.preventDefault();
+                            last.focus();
+                        } else if (!e.shiftKey && document.activeElement === last) {
+                            e.preventDefault();
+                            first.focus();
+                        }
+                    }
+                });
+            }
 
             // ===== 变调夹 / 移调助手 =====
             var FLAT_KEY_PREF = { 0: false, 1: true, 2: false, 3: true, 4: false, 5: true, 6: false, 7: false, 8: true, 9: false, 10: true, 11: false };

@@ -6,6 +6,8 @@
       --at-accent: #5b3fbf;
       --at-paper: #ffffff;
       --at-edge: #d9d4e3;
+      --ch-dot-tone: #ebe7f8;
+      --ch-dot-ink: #2b2440;
     }
     [data-theme="dark"] {
       --drum-on: #63c46a;
@@ -14,6 +16,8 @@
       --at-accent: #9d8be8;
       --at-paper: #15131d;
       --at-edge: #3a3546;
+      --ch-dot-tone: #3a3550;
+      --ch-dot-ink: #f2eefc;
       /* Widget 页暗色下把辅助文字和边框稍微提亮，小字和分隔线更容易辨认 */
       --pico-muted-color: #96a0b3;
       --pico-muted-border-color: #2b3342;
@@ -843,20 +847,43 @@
     }
     .ch-shape {
       margin: 0;
-      text-align: center;
+      padding: 0.25rem 0.15rem 0.15rem;
+      width: auto;
       max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      box-shadow: none;
+      color: inherit;
+      font: inherit;
+      line-height: 1.2;
+      cursor: pointer;
+      text-align: center;
+    }
+    .ch-shape:hover {
+      background: rgba(128, 128, 128, 0.08);
+      border-color: var(--pico-muted-border-color);
+    }
+    .ch-shape:focus-visible {
+      outline: 2px solid var(--iv-accent);
+      outline-offset: 2px;
     }
     .ch-shape svg {
       display: block;
       width: 7.2rem;
       height: auto;
     }
-    .ch-shape figcaption {
+    .ch-shape .cap {
       font-size: 0.72rem;
       color: var(--pico-muted-color);
       margin-top: 0.15rem;
       white-space: nowrap;
     }
+    .ch-shape:hover .cap { color: var(--pico-color); }
     .ch-shape svg .str {
       stroke: var(--pico-muted-border-color);
       stroke-width: 1;
@@ -881,6 +908,320 @@
       margin: 0;
       font-size: 0.78rem;
       color: var(--pico-muted-color);
+    }
+
+    /* ===== 和弦指型详情弹窗 ===== */
+    body.ch-modal-open { overflow: hidden; }
+    .ch-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .ch-modal[hidden] { display: none; }
+    .ch-modal-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 12, 24, 0.52);
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+    }
+    .ch-modal-panel {
+      position: relative;
+      z-index: 1;
+      width: min(40rem, 100%);
+      max-height: min(88vh, 42rem);
+      overflow: auto;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 16px;
+      background: var(--pico-card-background-color);
+      color: var(--pico-color);
+      box-shadow: 0 18px 48px rgba(15, 12, 24, 0.28);
+      padding: 1.05rem 1.15rem 0.95rem;
+    }
+    .ch-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.8rem;
+      margin-bottom: 0.75rem;
+    }
+    .ch-modal-heading { min-width: 0; }
+    .ch-modal-kicker {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--pico-muted-color);
+      line-height: 1.4;
+    }
+    .ch-modal-head h3 {
+      margin: 0.12rem 0 0;
+      font-size: 1.35rem;
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--pico-color);
+    }
+    .ch-modal-close {
+      flex: 0 0 auto;
+      width: 2rem;
+      height: 2rem;
+      margin: 0;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 999px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--pico-muted-color);
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .ch-modal-close:hover { color: var(--pico-color); border-color: var(--pico-color); }
+    .ch-modal-body {
+      display: grid;
+      grid-template-columns: minmax(11rem, 0.95fr) minmax(0, 1.15fr);
+      gap: 1rem 1.2rem;
+      align-items: start;
+    }
+    .ch-modal-figure {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 0.35rem 0.55rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 12px;
+      background: rgba(128, 128, 128, 0.035);
+    }
+    .ch-modal-svg-wrap {
+      width: 100%;
+      max-width: 15rem;
+      display: flex;
+      justify-content: center;
+    }
+    .ch-modal-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+    .ch-modal-svg .str {
+      stroke: var(--pico-muted-border-color);
+      stroke-width: 1.2;
+    }
+    .ch-modal-svg .nut {
+      stroke: var(--pico-color);
+      stroke-width: 4.2;
+      stroke-linecap: round;
+    }
+    .ch-modal-svg .mark {
+      fill: var(--pico-muted-color);
+      font-size: 15px;
+      text-anchor: middle;
+    }
+    .ch-modal-svg .str-no {
+      fill: var(--pico-muted-color);
+      font-size: 10px;
+      text-anchor: middle;
+      opacity: 0.85;
+    }
+    .ch-modal-svg .fret-no {
+      fill: var(--pico-muted-color);
+      font-size: 11px;
+      text-anchor: middle;
+      font-weight: 600;
+    }
+    .ch-modal-svg .dot {
+      fill: var(--ch-dot-tone);
+      stroke: var(--pico-muted-border-color);
+      stroke-width: 1;
+    }
+    .ch-modal-svg .dot.is-root {
+      fill: var(--iv-accent);
+      stroke: var(--iv-accent);
+    }
+    .ch-modal-svg .barre {
+      fill: var(--ch-dot-tone);
+      stroke: var(--pico-muted-border-color);
+      stroke-width: 1;
+    }
+    .ch-modal-svg .dot-txt {
+      fill: var(--ch-dot-ink);
+      font-size: 12px;
+      font-weight: 600;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+    .ch-modal-svg .dot-txt.is-root { fill: #fff; }
+    .ch-modal-toggle {
+      display: inline-flex;
+      padding: 2px;
+      gap: 2px;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      background: var(--pico-card-background-color);
+    }
+    .ch-modal-toggle button {
+      margin: 0;
+      padding: 0.24rem 0.72rem;
+      width: auto;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--pico-muted-color);
+      font-size: 0.76rem;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .ch-modal-toggle button:hover { color: var(--pico-color); }
+    .ch-modal-toggle button.is-on {
+      background: rgba(91, 63, 191, 0.14);
+      color: var(--iv-accent);
+      font-weight: 600;
+    }
+    .ch-modal-toggle button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .ch-modal-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.68rem;
+    }
+    .ch-modal-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+    .ch-modal-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.12rem 0.46rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--pico-muted-color);
+    }
+    .ch-modal-tag.is-strong {
+      border-color: var(--iv-accent);
+      color: var(--iv-accent);
+      font-weight: 600;
+    }
+    .ch-modal-sec-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--pico-muted-color);
+      margin-bottom: 0.28rem;
+      letter-spacing: 0.02em;
+    }
+    .ch-modal-tones .ch-tone {
+      padding: 0.16rem 0.55rem;
+      font-size: 0.88rem;
+      background: var(--pico-card-background-color);
+    }
+    .ch-modal-tones .ch-tone b { font-size: 0.95rem; }
+    .ch-modal-tones .ch-tone i { font-size: 0.72rem; }
+    .ch-modal-tones .ch-tone.is-omit {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+    .ch-modal-fin-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem 0.42rem;
+    }
+    .ch-modal-fingering {
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+    .ch-fin {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.28rem;
+      padding: 0.16rem 0.48rem;
+      border-radius: 6px;
+      background: rgba(128, 128, 128, 0.08);
+    }
+    .ch-fin b { font-weight: 600; color: var(--pico-color); }
+    .ch-modal-legend {
+      margin-top: 0.32rem;
+      font-size: 0.68rem;
+      color: var(--pico-muted-color);
+      line-height: 1.5;
+    }
+    .ch-modal-strings {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.22rem 0.55rem;
+      font-size: 0.76rem;
+      line-height: 1.5;
+    }
+    .ch-modal-strings span {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.26rem;
+      white-space: nowrap;
+    }
+    .ch-modal-strings b { font-weight: 600; color: var(--pico-muted-color); min-width: 1.75rem; }
+    .ch-modal-strings em {
+      font-style: normal;
+      color: var(--iv-accent);
+      font-weight: 600;
+    }
+    .ch-modal-strings .is-mute { color: var(--pico-muted-color); opacity: 0.72; }
+    .ch-modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-top: 0.95rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--pico-muted-border-color);
+    }
+    .ch-modal-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+    }
+    .ch-modal-nav[hidden] { display: none; }
+    .ch-modal-btn {
+      margin: 0;
+      padding: 0.34rem 0.75rem;
+      width: auto;
+      min-width: 2rem;
+      border: 1px solid var(--pico-muted-border-color);
+      border-radius: 8px;
+      background: transparent;
+      box-shadow: none;
+      color: inherit;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .ch-modal-btn:hover:not(:disabled) { border-color: var(--iv-accent); color: var(--iv-accent); }
+    .ch-modal-btn:disabled { opacity: 0.36; cursor: default; }
+    .ch-modal-btn.is-main {
+      border-color: var(--iv-accent);
+      background: var(--iv-accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .ch-modal-btn.is-main:hover { color: #fff; filter: brightness(1.05); }
+    .ch-modal-count {
+      min-width: 2.7rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--pico-muted-color);
+      font-variant-numeric: tabular-nums;
     }
 
     /* ===== 左侧导航分组标题 ===== */
@@ -1497,7 +1838,23 @@
       .ch-pc { width: 2.15rem; font-size: 0.7rem; }
       .ch-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem 0.4rem; }
       .ch-shape svg { width: 5.4rem; }
-      .ch-shape figcaption { font-size: 0.64rem; }
+      .ch-shape .cap { font-size: 0.64rem; }
+      .ch-modal { padding: 0.55rem; align-items: flex-end; }
+      .ch-modal-panel {
+        width: 100%;
+        max-height: 90vh;
+        border-radius: 16px 16px 12px 12px;
+        padding: 0.9rem 0.85rem 0.8rem;
+      }
+      .ch-modal-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.8rem;
+      }
+      .ch-modal-figure { padding: 0.45rem 0.4rem 0.5rem; }
+      .ch-modal-svg-wrap { max-width: 13.5rem; }
+      .ch-modal-info { gap: 0.58rem; }
+      .ch-modal-strings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ch-modal-foot { margin-top: 0.75rem; padding-top: 0.65rem; }
       .widget-rail .rail-group { display: none; }
       .prog-strip { gap: 0.35rem; }
       .prog-cell { min-width: 3rem; padding: 0.25rem 0.4rem 0.3rem; }
@@ -2287,6 +2644,20 @@
     [data-theme="dark"] .c5-svg .seg-bg.is-alt { fill: rgba(255, 255, 255, 0.045); }
     [data-theme="dark"] .c5-svg .seg-bg:hover { fill: rgba(157, 139, 232, 0.24); }
     [data-theme="dark"] .ch-pc.is-on { background: rgba(157, 139, 232, 0.20); color: #c9beff; }
+    [data-theme="dark"] .ch-modal-figure { background: rgba(255, 255, 255, 0.025); }
+    [data-theme="dark"] .ch-fin { background: rgba(255, 255, 255, 0.06); }
+    [data-theme="dark"] .ch-modal-toggle button.is-on {
+      background: rgba(157, 139, 232, 0.20);
+      color: #c9beff;
+    }
+    [data-theme="dark"] .ch-modal-btn.is-main { color: var(--widget-accent-ink); }
+    [data-theme="dark"] .ch-modal-btn.is-main:hover { color: var(--widget-accent-ink); }
+    [data-theme="dark"] .ch-modal-svg .dot-txt.is-root { fill: var(--widget-accent-ink); }
+    [data-theme="dark"] .ch-modal-svg .mark,
+    [data-theme="dark"] .ch-modal-svg .str-no { fill: var(--pico-muted-color); }
+    [data-theme="dark"] .ch-modal-svg .dot { stroke: #514a6a; }
+    [data-theme="dark"] .ch-modal-svg .dot.is-root { stroke: var(--iv-accent); }
+    [data-theme="dark"] .ch-modal-svg .barre { stroke: #514a6a; }
     [data-theme="dark"] .ch-capo,
     [data-theme="dark"] .at-pres-bar { background: rgba(255, 255, 255, 0.035); }
     [data-theme="dark"] .ch-capo-item.is-bad { border-color: var(--widget-bad); color: var(--widget-bad); }

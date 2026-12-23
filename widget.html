@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261222-23">
-    <link rel="stylesheet" href="style.css?v=20261222-23">
-    <link rel="stylesheet" href="widget.css?v=20261222-23">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-1">
+    <link rel="stylesheet" href="style.css?v=20261223-1">
+    <link rel="stylesheet" href="widget.css?v=20261223-1">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261222-23" defer></script>
+    <script src="js/theme.js?v=20261223-1" defer></script>
 
 </head>
 <body class="container">
@@ -453,7 +453,7 @@
         <section class="widget-card" id="chordCard" hidden>
             <div class="widget-head">
                 <h3>和弦速查</h3>
-                <p>选根音和类型 · 组成音、十二音位置、吉他指型</p>
+                <p>选根音和类型 · 组成音、十二音位置、吉他指型 · 点指型看大图</p>
             </div>
 
             <div class="w-bar">
@@ -522,7 +522,7 @@
             </div>
 
             <p class="widget-hint">
-                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。每个类型和根音都会给出最多 6 个不同把位的正位指型（开放把位、E/A 型横按，再到高把位），都是根音在最低音的弹法，起始品写在图的左上角；× 是不弹的弦，○ 是空弦。七、九、六、加九和弦的指型常省掉五音，保留根、三、七、九等特征音，上面列的是完整和弦音。下面的「变调夹助手」选原调和夹几品，会把一串和弦换算成实际要按的指型（例如原调 D、夹 2 品，D 就按 C 指型）；点「按这个调改写」可把和弦串直接改写成换算后的按法。
+                组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。每个类型和根音都会给出最多 6 个不同把位的正位指型（开放把位、E/A 型横按，再到高把位），都是根音在最低音的弹法，起始品写在图的左上角；× 是不弹的弦，○ 是空弦。七、九、六、加九和弦的指型常省掉五音，保留根、三、七、九等特征音，上面列的是完整和弦音。上面的「变调夹助手」选原调和夹几品，会把一串和弦换算成实际要按的指型（例如原调 D、夹 2 品，D 就按 C 指型）；点「按这个调改写」可把和弦串直接改写成换算后的按法。点击任意指型图会弹出详情：放大指板可切换「音名 / 指法」查看，还能看构成音、建议指法和六根弦的按法。
             </p>
         </section>
 
@@ -1053,14 +1053,60 @@
         </section>
     </main>
 
+    <!-- 和弦指型详情弹窗 -->
+    <div class="ch-modal" id="chModal" hidden>
+        <div class="ch-modal-mask" data-ch-close="1"></div>
+        <div class="ch-modal-panel" role="dialog" aria-modal="true" aria-labelledby="chModalTitle">
+            <div class="ch-modal-head">
+                <div class="ch-modal-heading">
+                    <span class="ch-modal-kicker" id="chModalKicker">和弦指型</span>
+                    <h3 id="chModalTitle">C</h3>
+                </div>
+                <button type="button" class="ch-modal-close" id="chModalClose" aria-label="关闭">×</button>
+            </div>
+            <div class="ch-modal-body">
+                <div class="ch-modal-figure">
+                    <div class="ch-modal-svg-wrap" id="chModalSvg"></div>
+                    <div class="ch-modal-toggle" role="group" aria-label="图上显示方式">
+                        <button type="button" data-ch-view="note" class="is-on" aria-pressed="true">音名</button>
+                        <button type="button" data-ch-view="finger" aria-pressed="false">指法</button>
+                    </div>
+                </div>
+                <div class="ch-modal-info">
+                    <div class="ch-modal-tags" id="chModalTags"></div>
+                    <div class="ch-modal-sec">
+                        <div class="ch-modal-sec-title">构成音</div>
+                        <div class="ch-tones ch-modal-tones" id="chModalTones"></div>
+                    </div>
+                    <div class="ch-modal-sec">
+                        <div class="ch-modal-sec-title">建议指法</div>
+                        <div class="ch-modal-fingering" id="chModalFingering"></div>
+                    </div>
+                    <div class="ch-modal-sec">
+                        <div class="ch-modal-sec-title">六弦按法</div>
+                        <div class="ch-modal-strings" id="chModalStrings"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ch-modal-foot">
+                <div class="ch-modal-nav" id="chModalNav">
+                    <button type="button" class="ch-modal-btn" id="chModalPrev" aria-label="上一个指型">←</button>
+                    <span class="ch-modal-count" id="chModalCount">1 / 6</span>
+                    <button type="button" class="ch-modal-btn" id="chModalNext" aria-label="下一个指型">→</button>
+                </div>
+                <button type="button" class="ch-modal-btn is-main" id="chModalPlay">▶ 试听</button>
+            </div>
+        </div>
+    </div>
+
     <footer>
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261222-23"></script>
-    <script src="widget.js?v=20261222-23"></script>
-    <script src="js/site-search.js?v=20261222-23" defer></script>
-    <script src="js/pwa.js?v=20261222-23" defer></script>
+    <script src="js/wake-lock.js?v=20261223-1"></script>
+    <script src="widget.js?v=20261223-1"></script>
+    <script src="js/site-search.js?v=20261223-1" defer></script>
+    <script src="js/pwa.js?v=20261223-1" defer></script>
 </body>
 </html>
 

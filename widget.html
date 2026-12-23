@@ -4,20 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、音阶跟练、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等练习工具。">
+    <meta name="description" content="bxd.info 音乐工坊：鼓机、节拍器、音阶跟练、五线谱认音、音阶指板、五度圈、调音工具、乐谱工具、和弦与指板速认等练习工具。">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="bxd.info">
     <meta property="og:title" content="Widget · bxd.info">
-    <meta property="og:description" content="鼓机、节拍器、音阶跟练、五线谱认音、音阶指板、五度圈、调音器、六线谱、和弦与指板速认等音乐练习工具。">
+    <meta property="og:description" content="鼓机、节拍器、音阶跟练、五线谱认音、音阶指板、五度圈、调音工具、乐谱工具、和弦与指板速认等音乐练习工具。">
     <meta name="theme-color" content="#ffffff">
     <title>Widget · bxd.info</title>
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261223-10">
-    <link rel="stylesheet" href="style.css?v=20261223-10">
-    <link rel="stylesheet" href="widget.css?v=20261223-10">
+    <link rel="stylesheet" href="pico.min.css?v=20261223-11">
+    <link rel="stylesheet" href="style.css?v=20261223-11">
+    <link rel="stylesheet" href="widget.css?v=20261223-11">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261223-10" defer></script>
+    <script src="js/theme.js?v=20261223-11" defer></script>
 
 </head>
 <body class="container">
@@ -108,8 +108,8 @@
                         <div class="rail-group-block" data-group="utility">
                             <span class="rail-group">辅助</span>
                             <button type="button" class="rail-item" data-panel="audio" aria-pressed="false">录音回放</button>
-                            <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音器</button>
-                            <button type="button" class="rail-item" data-panel="tab" aria-pressed="false">六线谱</button>
+                            <button type="button" class="rail-item" data-panel="tuner" aria-pressed="false">调音工具</button>
+                            <button type="button" class="rail-item" data-panel="tab" aria-pressed="false">乐谱工具</button>
                         </div>
                     </nav>
                 </div>
@@ -748,7 +748,7 @@
         </section>
 
         <!-- ===== 键盘对照 ===== -->
-<section class="widget-card" data-panel="keyboard" id="keyboardCard" hidden>
+        <section class="widget-card" data-panel="keyboard" id="keyboardCard" hidden>
             <div class="widget-head">
                 <h3>键盘对照</h3>
                 <p>音名、和弦、音程三种看法 · 在琴键上直接看位置并试听</p>
@@ -925,10 +925,10 @@
             </div>
         </section>
 
-        <!-- ===== 调音器 ===== -->
-<section class="widget-card" data-panel="tuner" id="tunerCard" hidden>
+        <!-- ===== 调音工具 ===== -->
+        <section class="widget-card" data-panel="tuner" id="tunerCard" hidden>
             <div class="widget-head">
-                <h3>调音器</h3>
+                <h3>调音工具</h3>
                 <p>麦克风收音 · 音名与音分偏差 · 声音不出本机</p>
             </div>
 
@@ -977,10 +977,10 @@
             </p>
         </section>
 
-        <!-- ===== 六线谱 ===== -->
-<section class="widget-card" data-panel="tab" id="tabCard" hidden>
+        <!-- ===== 乐谱工具 ===== -->
+        <section class="widget-card" data-panel="tab" id="tabCard" hidden>
             <div class="widget-head">
-                <h3>六线谱</h3>
+                <h3>乐谱工具</h3>
                 <p>把 Guitar Pro 谱丢进来，看谱、听一遍、调速度</p>
             </div>
 
@@ -1051,7 +1051,7 @@
             <div id="atStatus" class="at-status"></div>
 
             <p class="widget-hint">
-                渲染与播放用 alphaTab，整个库随页面一起放在站内，不连外网；只有第一次点开「六线谱」时才加载约 1.2 MB 的谱面引擎，之后走浏览器缓存。支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号，全局音量和静音同样作用于试听。谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>tools\更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。精练模式可圈定 A–B 小节循环、开起拍倒数（1～4 拍）和跟谱节拍器，方便反复磨难点段落。
+                渲染与播放用 alphaTab，整个库随页面一起放在站内，不连外网；只有第一次点开「乐谱工具」时才加载约 1.2 MB 的谱面引擎，之后走浏览器缓存。支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号，全局音量和静音同样作用于试听。谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>tools\更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。精练模式可圈定 A–B 小节循环、开起拍倒数（1～4 拍）和跟谱节拍器，方便反复磨难点段落。
             </p>
         </section>
 
@@ -1110,10 +1110,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261223-10"></script>
-    <script src="widget.js?v=20261223-10"></script>
-    <script src="js/site-search.js?v=20261223-10" defer></script>
-    <script src="js/pwa.js?v=20261223-10" defer></script>
+    <script src="js/wake-lock.js?v=20261223-11"></script>
+    <script src="widget.js?v=20261223-11"></script>
+    <script src="js/site-search.js?v=20261223-11" defer></script>
+    <script src="js/pwa.js?v=20261223-11" defer></script>
 </body>
 </html>
 

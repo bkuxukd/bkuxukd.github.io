@@ -22,8 +22,8 @@
     { id: 'keyboard', title: '键盘对照', desc: '音名 / 和弦 / 音程，支持电脑键盘和 MIDI', kw: '键盘 钢琴 音名 和弦 音程 midi qwerty' },
     { id: 'scale', title: '音阶指板', desc: '各调音阶在指板上的位置', kw: '音阶 指板 位置 scale' },
     { id: 'prog', title: '和弦进行', desc: '进行编辑、播放与分享', kw: '和弦 进行 伴奏 播放 分享 progression' },
-    { id: 'tab', title: '六线谱', desc: '曲库、播放与跟练', kw: '六线谱 曲库 吉他 谱 tab alphaTab 跟练' },
-    { id: 'tuner', title: '调音器', desc: '标准调弦与麦克风调音', kw: '调音 调音器 吉他 麦克风 tuner' }
+    { id: 'tab', title: '乐谱工具', desc: '曲库、播放与跟练', kw: '六线谱 乐谱工具 曲库 吉他 谱 tab alphaTab 跟练' },
+    { id: 'tuner', title: '调音工具', desc: '标准调弦与麦克风调音', kw: '调音 调音器 调音工具 吉他 麦克风 tuner' }
   ];
   var PAGES = [
     { title: '首页', desc: '站点说明与入口', url: '/index.html', kw: 'home 首页 主页' },

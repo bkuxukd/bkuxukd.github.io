@@ -1658,10 +1658,11 @@
 
     /* ===== 五线谱认音 ===== */
     .st-wrap {
+      max-width: 30rem;
+      margin: 0 auto 0.75rem;
       border: 1px solid var(--pico-muted-border-color);
       border-radius: 12px;
       padding: 0.45rem 0.7rem;
-      margin-bottom: 0.75rem;
       overflow-x: auto;
     }
     .st-svg {
@@ -1903,7 +1904,7 @@
       .ear-opt { padding: 0.6rem 0.3rem; font-size: 0.83rem; }
       .sc-wrap { max-width: none; margin-left: 0; margin-right: 0; padding: 0.4rem 0.45rem; }
       .sc-svg { min-width: 300px; max-width: none; }
-      .st-wrap { padding: 0.35rem 0.45rem; }
+      .st-wrap { max-width: none; margin-left: 0; margin-right: 0; padding: 0.35rem 0.45rem; }
       .st-keys { gap: 0.25rem; }
       .st-key { padding: 0.42rem 0.05rem; font-size: 0.78rem; }
     }

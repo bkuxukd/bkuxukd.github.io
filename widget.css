@@ -1590,6 +1590,16 @@
       opacity: 0.16;
       cursor: default;
     }
+    .sc-dot.is-muted {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .sc-overlap-band {
+      fill: var(--iv-accent);
+      opacity: 0.09;
+      pointer-events: none;
+    }
+    [data-theme="dark"] .sc-overlap-band { opacity: 0.16; }
     .sc-dot.is-now {
       stroke: var(--pico-color);
       stroke-width: 2.4;
@@ -1610,6 +1620,26 @@
       gap: 0.35rem 0.9rem;
       margin-bottom: 0.4rem;
       font-size: 0.86rem;
+    }
+    .sc-posbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem 0.55rem;
+      margin: 0 0 0.5rem;
+    }
+    .sc-posbar[hidden] { display: none; }
+    .sc-posbar .w-btn {
+      padding: 0.28rem 0.62rem;
+      font-size: 0.78rem;
+    }
+    .sc-pos-info {
+      font-size: 0.8rem;
+      color: var(--pico-color);
+    }
+    .sc-pos-legend {
+      font-size: 0.74rem;
+      color: var(--pico-muted-color);
     }
     .sc-readout b {
       font-size: 1.05rem;

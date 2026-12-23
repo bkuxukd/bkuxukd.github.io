@@ -4961,6 +4961,45 @@ var earReady = false;
             { id: 'harmonic',   label: '和声小调',   ivs: [0, 2, 3, 5, 7, 8, 11],     degs: ['1', '2', '♭3', '4', '5', '♭6', '7'] }
         ];
 
+        var SCALE_RANGES = {
+            full: { lo: 0, hi: 12 },
+            pos0: { lo: 0, hi: 4 },
+            pos1: { lo: 4, hi: 8 },
+            pos2: { lo: 8, hi: 12 }
+        };
+        var SCALE_POS_KEYS = ['pos0', 'pos1', 'pos2'];
+        function normalizeScaleRange(v) {
+            if (SCALE_RANGES[v]) return v;
+            if (v === '0-12') return 'full';
+            if (v === '0-5') return 'pos0';
+            if (v === '5-12') return 'pos2';
+            return 'pos0';
+        }
+        function parseScaleRange(v) {
+            var key = normalizeScaleRange(v);
+            var r = SCALE_RANGES[key];
+            return { key: key, full: key === 'full', pos: key === 'full' ? -1 : SCALE_POS_KEYS.indexOf(key), lo: r.lo, hi: r.hi };
+        }
+        function isScaleSkeletonDeg(deg) {
+            return /[135]$/.test(String(deg || ''));
+        }
+        function persistScaleContext(key, ctx) {
+            var s = WState.get(key) || {};
+            s.root = ctx.root;
+            s.mode = ctx.mode;
+            s.range = ctx.range;
+            WState.set(key, s);
+        }
+        function syncScaleContext(source, ctx) {
+            if (source === 'scale') {
+                persistScaleContext('scaleTrain', ctx);
+                if (scaleTrainApi && scaleTrainApi.sync) scaleTrainApi.sync(ctx);
+            } else {
+                persistScaleContext('scale', ctx);
+                if (scaleApi && scaleApi.sync) scaleApi.sync(ctx);
+            }
+        }
+
         // ===================================================================
         // 十一、音阶指板
         // ===================================================================
@@ -4975,9 +5014,13 @@ var earReady = false;
             var rootSel = document.getElementById('scRoot');
             var modeSel = document.getElementById('scMode');
             var rangeSel = document.getElementById('scRange');
+            var layerSel = document.getElementById('scLayer');
             var labelSel = document.getElementById('scLabel');
-            var ascBtn = document.getElementById('scAsc');
-            var descBtn = document.getElementById('scDesc');
+            var playBtn = document.getElementById('scPlay');
+            var posBar = document.getElementById('scPosBar');
+            var posInfo = document.getElementById('scPosInfo');
+            var posPrev = document.getElementById('scPosPrev');
+            var posNext = document.getElementById('scPosNext');
             var readoutEl = document.getElementById('scReadout');
             var nowEl = document.getElementById('scNow');
             var svg = document.getElementById('scSvg');
@@ -5039,8 +5082,8 @@ var earReady = false;
             var modeId = saved.mode || 'major';
             if (!MODES.some(function (m) { return m.id === modeId; })) modeId = 'major';
             var labelVal = saved.label === 'note' ? 'note' : 'deg';
-            var rangeVal = saved.range || '0-5';
-            if (!Array.prototype.some.call(rangeSel.options, function (o) { return o.value === rangeVal; })) rangeVal = '0-5';
+            var layerVal = saved.layer === 'skeleton' || saved.layer === 'root' ? saved.layer : 'all';
+            var rangeVal = normalizeScaleRange(saved.range || 'pos0');
 
             function getMode() {
                 for (var i = 0; i < MODES.length; i++) if (MODES[i].id === modeId) return MODES[i];
@@ -5063,8 +5106,11 @@ var earReady = false;
             }
 
             function activeRange() {
-                var parts = String(rangeSel.value || '0-5').split('-');
-                return { lo: parseInt(parts[0], 10) || 0, hi: parseInt(parts[1], 10) || 12 };
+                return parseScaleRange(rangeSel.value);
+            }
+
+            function skeletonDegs(mode) {
+                return mode.degs.filter(isScaleSkeletonDeg).join(' ');
             }
 
             function renderReadout() {
@@ -5072,28 +5118,84 @@ var earReady = false;
                 var names = mode.ivs.map(function (iv) {
                     return noteNamePc((rootPc + iv) % 12);
                 });
+                var layerText = layerVal === 'root' ? '仅显示根音' :
+                    layerVal === 'skeleton' ? '只显示骨架音：' + skeletonDegs(mode) : '骨架音：' + skeletonDegs(mode);
                 readoutEl.innerHTML = '<b>' + noteNamePc(rootPc) + ' ' + mode.label + '</b>' +
                     '<span>级数：' + mode.degs.join(' ') + '</span>' +
-                    '<span>音名：' + names.join(' ') + '</span>';
+                    '<span>音名：' + names.join(' ') + '</span>' +
+                    '<span>' + layerText + '</span>';
+            }
+
+            function overlapFrets(rng) {
+                if (rng.full || rng.pos < 0) return [];
+                var out = [];
+                [rng.pos - 1, rng.pos + 1].forEach(function (p) {
+                    if (p < 0 || p >= SCALE_POS_KEYS.length) return;
+                    var nb = SCALE_RANGES[SCALE_POS_KEYS[p]];
+                    var lo = Math.max(rng.lo, nb.lo);
+                    var hi = Math.min(rng.hi, nb.hi);
+                    for (var f = lo; f <= hi; f++) if (out.indexOf(f) < 0) out.push(f);
+                });
+                return out.sort(function (a, b) { return a - b; });
+            }
+
+            function updateOverlapLayer(rng) {
+                Array.prototype.slice.call(svg.querySelectorAll('.sc-overlap-band')).forEach(function (n) {
+                    n.parentNode.removeChild(n);
+                });
+                if (rng.full || rng.pos < 0) {
+                    posBar.hidden = true;
+                    return;
+                }
+                posBar.hidden = false;
+                var overlap = overlapFrets(rng);
+                var first = svg.firstChild;
+                var bottom = Y0 + 5 * DY;
+                overlap.forEach(function (f) {
+                    if (f < 1) return;
+                    var rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    rect.setAttribute('class', 'sc-overlap-band');
+                    rect.setAttribute('x', String(X0 + (f - 1) * DX));
+                    rect.setAttribute('y', String(Y0));
+                    rect.setAttribute('width', String(DX));
+                    rect.setAttribute('height', String(bottom - Y0));
+                    svg.insertBefore(rect, first);
+                });
+                posInfo.textContent = '把位窗 ' + (rng.pos + 1) + '/' + SCALE_POS_KEYS.length +
+                    ' · ' + rng.lo + '–' + rng.hi + ' 品' +
+                    (overlap.length ? ' · 重叠品位：' + overlap.join('、') : '');
+                posPrev.disabled = rng.pos <= 0;
+                posNext.disabled = rng.pos >= SCALE_POS_KEYS.length - 1;
             }
 
             function paint() {
                 var rng = activeRange();
                 var useNote = labelSel.value === 'note';
+                var focused = layerVal !== 'all';
                 dotEls.forEach(function (d, i) {
                     var s = parseInt(d.getAttribute('data-s'), 10);
                     var f = parseInt(d.getAttribute('data-f'), 10);
                     var inRange = f >= rng.lo && f <= rng.hi;
                     var pc = pcAt(s, f);
                     var info = scaleInfo(pc);
+                    var layerMatch = !focused || (info.inScale && (
+                        (layerVal === 'root' && info.root) ||
+                        (layerVal === 'skeleton' && isScaleSkeletonDeg(info.deg))
+                    ));
+                    var visible = inRange && layerMatch;
                     d.classList.toggle('is-in', !!(inRange && info.inScale));
                     d.classList.toggle('is-root', !!(inRange && info.inScale && info.root));
                     d.classList.toggle('is-out', !inRange);
+                    d.classList.toggle('is-muted', !!(inRange && !visible));
                     var posLabel = (s + 1) + ' 弦 ' + (f === 0 ? '空弦' : f + ' 品');
                     if (!inRange) {
                         d.setAttribute('tabindex', '-1');
                         d.setAttribute('aria-disabled', 'true');
                         d.setAttribute('aria-label', posLabel + '，不在当前音域');
+                    } else if (!visible) {
+                        d.setAttribute('tabindex', '-1');
+                        d.setAttribute('aria-disabled', 'true');
+                        d.setAttribute('aria-label', posLabel + '，当前分层未显示');
                     } else {
                         d.setAttribute('tabindex', '0');
                         d.setAttribute('aria-disabled', 'false');
@@ -5101,12 +5203,13 @@ var earReady = false;
                             (info.inScale ? '，' + info.deg + ' 级' : '，不在当前音阶'));
                     }
                     var lab = labEls[i];
-                    if (!inRange || !info.inScale) {
+                    if (!visible) {
                         lab.textContent = '';
                     } else {
                         lab.textContent = useNote ? noteNamePc(pc) : info.deg;
                     }
                 });
+                updateOverlapLayer(rng);
             }
 
             function render() {
@@ -5114,9 +5217,8 @@ var earReady = false;
                 paint();
             }
 
-            var seqDir = null;
+            var seqPlaying = false;
             var seqTimers = [];
-            var seqNowTimer = null;
 
             function clearNowDots() {
                 dotEls.forEach(function (d) { d.classList.remove('is-now'); });
@@ -5126,10 +5228,9 @@ var earReady = false;
                 wakeOff('scale');
                 seqTimers.forEach(function (t) { clearTimeout(t); });
                 seqTimers = [];
-                if (seqNowTimer) { clearTimeout(seqNowTimer); seqNowTimer = null; }
-                seqDir = null;
-                ascBtn.classList.remove('is-playing');
-                descBtn.classList.remove('is-playing');
+                seqPlaying = false;
+                playBtn.classList.remove('is-playing');
+                playBtn.textContent = '▶ 试听';
                 clearNowDots();
                 if (!silent) nowEl.textContent = '已停止';
             }
@@ -5138,64 +5239,56 @@ var earReady = false;
                 stopSeq(true);
             }
 
-            function playSeq(dir) {
-                var prev = seqDir;
-                stopSeq(true);
-                if (prev === dir) {
+            function playSeq() {
+                if (seqPlaying) {
+                    stopSeq(true);
                     nowEl.textContent = '已停止';
                     return;
                 }
-                seqDir = dir;
+                stopSeq(true);
+                seqPlaying = true;
                 wakeOn('scale');
                 practiceTouch('scale');
-                (dir === 'asc' ? ascBtn : descBtn).classList.add('is-playing');
+                playBtn.classList.add('is-playing');
+                playBtn.textContent = '■ 停止';
                 var mode = getMode();
                 var rootMidi = 48 + rootPc;
-                var midis = [];
-                var degs = [];
+                var notes = [];
                 mode.ivs.forEach(function (iv, i) {
-                    midis.push(rootMidi + iv);
-                    degs.push(mode.degs[i]);
+                    notes.push({ midi: rootMidi + iv, pc: (rootPc + iv) % 12, deg: mode.degs[i] });
                 });
-                midis.push(rootMidi + 12);
-                degs.push('1');
-                if (dir === 'desc') {
-                    midis.reverse();
-                    degs.reverse();
-                }
+                notes.push({ midi: rootMidi + 12, pc: rootPc, deg: '1' });
+                var seq = notes.concat(notes.slice(0, -1).reverse());
                 var idx = 0;
                 function step() {
-                    if (!seqDir) return;
+                    if (!seqPlaying) return;
                     var c = audioCtx();
-                    var midi = midis[idx];
-                    var pc = midi % 12;
-                    pluck(c, midi, c.currentTime + 0.02, 0.13);
+                    var item = seq[idx];
+                    pluck(c, item.midi, c.currentTime + 0.02, 0.13);
                     clearNowDots();
                     dotEls.forEach(function (d) {
-                        if (pcAt(parseInt(d.getAttribute('data-s'), 10), parseInt(d.getAttribute('data-f'), 10)) === pc) {
+                        if (d.classList.contains('is-out') || d.classList.contains('is-muted')) return;
+                        if (pcAt(parseInt(d.getAttribute('data-s'), 10), parseInt(d.getAttribute('data-f'), 10)) === item.pc) {
                             d.classList.add('is-now');
                         }
                     });
-                    var info = scaleInfo(pc);
-                    nowEl.textContent = '播放：' + noteNamePc(pc) + ' · ' + (info.deg || '') + ' 级';
+                    nowEl.textContent = '试听：' + noteNamePc(item.pc) + ' · ' + item.deg + ' 级';
                     idx++;
-                    if (idx < midis.length) {
-                        seqTimers.push(setTimeout(step, 340));
+                    if (idx < seq.length) {
+                        seqTimers.push(setTimeout(step, 300));
                     } else {
                         seqTimers.push(setTimeout(function () {
-                            if (seqNowTimer) { clearTimeout(seqNowTimer); seqNowTimer = null; }
-                            seqNowTimer = setTimeout(function () {
-                                if (!seqDir) return;
-                                stopSeq(true);
-                                nowEl.textContent = '播放结束';
-                            }, 420);
-                        }, 340));
+                            if (!seqPlaying) return;
+                            stopSeq(true);
+                            nowEl.textContent = '试听结束';
+                        }, 360));
                     }
                 }
                 step();
             }
 
-            function scaleDotTap(s, f) {
+            function scaleDotTap(s, f, dot) {
+                if (dot && dot.classList.contains('is-muted')) return;
                 var rng = activeRange();
                 if (f < rng.lo || f > rng.hi) return;
                 var pc = pcAt(s, f);
@@ -5210,14 +5303,14 @@ var earReady = false;
             svg.addEventListener('click', function (e) {
                 var t = e.target;
                 if (!t || !t.classList || !t.classList.contains('sc-dot')) return;
-                scaleDotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10));
+                scaleDotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10), t);
             });
             svg.addEventListener('keydown', function (e) {
                 if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
                 var t = e.target;
                 if (!t || !t.classList || !t.classList.contains('sc-dot')) return;
                 e.preventDefault();
-                scaleDotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10));
+                scaleDotTap(parseInt(t.getAttribute('data-s'), 10), parseInt(t.getAttribute('data-f'), 10), t);
             });
 
             // 填充调式选项
@@ -5230,44 +5323,89 @@ var earReady = false;
             rootSel.value = String(rootPc);
             modeSel.value = modeId;
             rangeSel.value = rangeVal;
+            layerSel.value = layerVal;
             labelSel.value = labelVal;
+
+            function currentCtx() {
+                return { root: rootPc, mode: modeId, range: rangeSel.value };
+            }
+
+            function applyRangeKey(key) {
+                rangeSel.value = normalizeScaleRange(key);
+                stopSeq(true);
+                render();
+                syncScaleContext('scale', currentCtx());
+                saveScale();
+                nowEl.textContent = '把位窗已移动；「试听」按一个八度上下行播放。';
+            }
 
             rootSel.addEventListener('change', function () {
                 rootSel.blur();
                 stopSeq(true);
                 rootPc = parseInt(rootSel.value, 10) || 0;
                 render();
+                syncScaleContext('scale', currentCtx());
                 saveScale();
-                nowEl.textContent = '点任意位置试听；上行 / 下行按一个八度播放';
+                nowEl.textContent = '点任意位置试听；「试听」按一个八度上下行播放。';
             });
             modeSel.addEventListener('change', function () {
                 modeSel.blur();
                 stopSeq(true);
                 modeId = modeSel.value;
                 render();
+                syncScaleContext('scale', currentCtx());
                 saveScale();
-                nowEl.textContent = '点任意位置试听；上行 / 下行按一个八度播放';
+                nowEl.textContent = '点任意位置试听；「试听」按一个八度上下行播放。';
             });
             rangeSel.addEventListener('change', function () {
                 stopSeq(true);
                 render();
+                syncScaleContext('scale', currentCtx());
+                saveScale();
+            });
+            layerSel.addEventListener('change', function () {
+                stopSeq(true);
+                layerVal = layerSel.value;
+                renderReadout();
+                paint();
                 saveScale();
             });
             labelSel.addEventListener('change', function () {
                 paint();
                 saveScale();
             });
-            ascBtn.addEventListener('click', function () { playSeq('asc'); ascBtn.blur(); });
-            descBtn.addEventListener('click', function () { playSeq('desc'); descBtn.blur(); });
+            playBtn.addEventListener('click', function () { playSeq(); playBtn.blur(); });
+            posPrev.addEventListener('click', function () {
+                var rng = activeRange();
+                if (!rng.full && rng.pos > 0) applyRangeKey(SCALE_POS_KEYS[rng.pos - 1]);
+                posPrev.blur();
+            });
+            posNext.addEventListener('click', function () {
+                var rng = activeRange();
+                if (!rng.full && rng.pos < SCALE_POS_KEYS.length - 1) applyRangeKey(SCALE_POS_KEYS[rng.pos + 1]);
+                posNext.blur();
+            });
 
             function saveScale() {
-                WState.set('scale', { root: rootPc, mode: modeId, range: rangeSel.value, label: labelSel.value });
+                WState.set('scale', { root: rootPc, mode: modeId, range: rangeSel.value, label: labelSel.value, layer: layerVal });
             }
 
             buildBoard();
             render();
 
-            return { stop: stop };
+            return {
+                stop: stop,
+                sync: function (ctx) {
+                    stopSeq(true);
+                    rootPc = ctx.root;
+                    modeId = ctx.mode;
+                    rangeVal = normalizeScaleRange(ctx.range);
+                    rootSel.value = String(rootPc);
+                    modeSel.value = modeId;
+                    rangeSel.value = rangeVal;
+                    render();
+                }
+            };
         })();
             return scaleApi;
         }
@@ -5282,12 +5420,15 @@ var earReady = false;
             var rootSel = document.getElementById('sgRoot');
             var modeSel = document.getElementById('sgMode');
             var rangeSel = document.getElementById('sgRange');
+            var patternSel = document.getElementById('sgPattern');
+            var subdivSel = document.getElementById('sgSubdiv');
             var octSel = document.getElementById('sgOct');
             var dirSel = document.getElementById('sgDir');
             var bpmIn = document.getElementById('sgBpm');
             var playBtn = document.getElementById('sgPlay');
             var loopChk = document.getElementById('sgLoop');
             var soundChk = document.getElementById('sgSound');
+            var accentChk = document.getElementById('sgAccent');
             var readoutEl = document.getElementById('sgReadout');
             var nowEl = document.getElementById('sgNow');
             var svg = document.getElementById('sgSvg');
@@ -5350,12 +5491,15 @@ var earReady = false;
             if (isNaN(rootPc) || rootPc < 0 || rootPc > 11) rootPc = 0;
             var modeId = saved.mode || 'major';
             if (!SCALE_MODES.some(function (m) { return m.id === modeId; })) modeId = 'major';
-            var rangeVal = saved.range || '0-5';
-            if (!Array.prototype.some.call(rangeSel.options, function (o) { return o.value === rangeVal; })) rangeVal = '0-5';
+            var rangeVal = normalizeScaleRange(saved.range || 'pos0');
+            var patternVal = saved.pattern === 'third' || saved.pattern === 'group4' ? saved.pattern : 'seq';
+            var subdivVal = parseInt(saved.subdiv, 10);
+            if (subdivVal !== 2 && subdivVal !== 4) subdivVal = 1;
             var octVal = parseInt(saved.oct, 10) === 2 ? 2 : 1;
             var dirVal = saved.dir === 'up' || saved.dir === 'down' || saved.dir === 'updown' ? saved.dir : 'updown';
             var loopVal = saved.loop !== false;
             var soundVal = saved.sound !== false;
+            var accentVal = saved.accent !== false;
 
             var seq = [];
             var playing = false;
@@ -5381,8 +5525,7 @@ var earReady = false;
                 return { inScale: false, root: false, deg: '', index: -1 };
             }
             function activeRange() {
-                var parts = String(rangeSel.value || '0-5').split('-');
-                return { lo: parseInt(parts[0], 10) || 0, hi: parseInt(parts[1], 10) || 12 };
+                return parseScaleRange(rangeSel.value);
             }
             function bpm() {
                 var v = parseInt(bpmIn.value, 10);
@@ -5394,11 +5537,14 @@ var earReady = false;
                     root: rootPc,
                     mode: modeId,
                     range: rangeSel.value,
+                    pattern: patternVal,
+                    subdiv: subdivVal,
                     oct: octVal,
                     dir: dirVal,
                     bpm: bpm(),
                     loop: loopChk.checked,
-                    sound: soundChk.checked
+                    sound: soundChk.checked,
+                    accent: accentChk.checked
                 });
             }
 
@@ -5428,7 +5574,14 @@ var earReady = false;
                 dotEls.forEach(function (d) { d.classList.remove('is-now'); });
             }
 
-            function buildSeq() {
+            function patternLabel() {
+                return patternVal === 'third' ? '三度模进' : patternVal === 'group4' ? '四音一组' : '顺阶';
+            }
+            function subdivLabel() {
+                return subdivVal === 4 ? '每拍 4 音' : subdivVal === 2 ? '每拍 2 音' : '每拍 1 音';
+            }
+
+            function buildBaseSeq() {
                 var rng = activeRange();
                 var mode = getMode();
                 var posByMidi = {};
@@ -5461,6 +5614,18 @@ var earReady = false;
                 return out;
             }
 
+            function applyPattern(base) {
+                if (!base.length || patternVal === 'seq') return base.slice();
+                var out = [];
+                var i;
+                if (patternVal === 'third') {
+                    for (i = 0; i + 2 < base.length; i++) out.push(base[i], base[i + 2]);
+                } else if (patternVal === 'group4') {
+                    for (i = 0; i + 3 < base.length; i++) out.push(base[i], base[i + 1], base[i + 2], base[i + 3]);
+                }
+                return out.length ? out : base.slice();
+            }
+
             function applyDir(base) {
                 if (!base.length) return [];
                 if (dirVal === 'down') return base.slice().reverse();
@@ -5472,8 +5637,12 @@ var earReady = false;
                 return base.slice();
             }
 
+            function buildSeq() {
+                return applyDir(applyPattern(buildBaseSeq()));
+            }
+
             function refreshSeq() {
-                seq = applyDir(buildSeq());
+                seq = buildSeq();
                 if (playing) return;
                 clearNow();
                 if (!seq.length) {
@@ -5481,7 +5650,8 @@ var earReady = false;
                     return;
                 }
                 var dirName = dirVal === 'up' ? '上行' : dirVal === 'down' ? '下行' : '上下行';
-                nowEl.textContent = '共 ' + seq.length + ' 个音（' + dirName + '）· 点「开始」跟着高亮弹';
+                nowEl.textContent = '共 ' + seq.length + ' 个音 · ' + patternLabel() + ' · ' + subdivLabel() +
+                    ' · ' + dirName + ' · 点「开始」跟着高亮弹';
             }
 
             function clickAt(c, t, accent) {
@@ -5500,12 +5670,13 @@ var earReady = false;
 
             function schedule(t, n, c) {
                 var item = seq[n % seq.length];
-                if (soundChk.checked) pluck(c, item.midi, t, 0.13);
-                else clickAt(c, t, n % 4 === 0);
-                pending.push({ t: t, n: n, item: item });
+                var accent = accentChk.checked && n % subdivVal === 0;
+                if (soundChk.checked) pluck(c, item.midi, t, accent ? 0.17 : 0.11);
+                else clickAt(c, t, accent);
+                pending.push({ t: t, n: n, item: item, accent: accent });
             }
 
-            function markNow(item, n) {
+            function markNow(item, n, accent) {
                 clearNow();
                 var posSet = {};
                 item.pos.forEach(function (p) { posSet[p.s + '-' + p.f] = true; });
@@ -5518,8 +5689,8 @@ var earReady = false;
                 var pos = item.pos.map(function (p) {
                     return (p.s + 1) + ' 弦 ' + (p.f === 0 ? '空弦' : p.f + ' 品');
                 }).join(' / ');
-                nowEl.textContent = '第 ' + disp + '/' + seq.length + ' 音 · ' +
-                    noteNamePc(item.pc) + oct + ' · ' + item.deg + ' 级 · ' + pos;
+                nowEl.textContent = '第 ' + disp + '/' + seq.length + ' 音' + (accent ? ' · 重音' : '') +
+                    ' · ' + noteNamePc(item.pc) + oct + ' · ' + item.deg + ' 级 · ' + pos;
             }
 
             function scheduler() {
@@ -5529,7 +5700,7 @@ var earReady = false;
                 while (audioAt < horizon) {
                     if (!loopChk.checked && nextStep >= seq.length) return;
                     schedule(audioAt, nextStep, c);
-                    audioAt += 60 / bpm();
+                    audioAt += (60 / bpm()) / subdivVal;
                     nextStep++;
                 }
             }
@@ -5539,7 +5710,7 @@ var earReady = false;
                 var now = audioCtx().currentTime;
                 while (pending.length && pending[0].t <= now) {
                     var ev = pending.shift();
-                    markNow(ev.item, ev.n);
+                    markNow(ev.item, ev.n, ev.accent);
                 }
                 if (!loopChk.checked && nextStep >= seq.length && !pending.length) {
                     stop(true);
@@ -5593,6 +5764,8 @@ var earReady = false;
             rootSel.value = String(rootPc);
             modeSel.value = modeId;
             rangeSel.value = rangeVal;
+            patternSel.value = patternVal;
+            subdivSel.value = String(subdivVal);
             octSel.value = String(octVal);
             dirSel.value = dirVal;
             var savedBpm = parseInt(saved.bpm, 10);
@@ -5600,20 +5773,37 @@ var earReady = false;
             bpmIn.value = String(bpm());
             loopChk.checked = loopVal;
             soundChk.checked = soundVal;
+            accentChk.checked = accentVal;
+
+            function currentCtx() {
+                return { root: rootPc, mode: modeId, range: rangeSel.value };
+            }
 
             rootSel.addEventListener('change', function () {
                 rootSel.blur();
                 rootPc = parseInt(rootSel.value, 10) || 0;
                 renderReadout();
                 rebuild(true);
+                syncScaleContext('scaleTrain', currentCtx());
             });
             modeSel.addEventListener('change', function () {
                 modeSel.blur();
                 modeId = modeSel.value;
                 renderReadout();
                 rebuild(true);
+                syncScaleContext('scaleTrain', currentCtx());
             });
             rangeSel.addEventListener('change', function () {
+                rebuild(true);
+                syncScaleContext('scaleTrain', currentCtx());
+            });
+            patternSel.addEventListener('change', function () {
+                patternVal = patternSel.value;
+                rebuild(true);
+            });
+            subdivSel.addEventListener('change', function () {
+                subdivVal = parseInt(subdivSel.value, 10);
+                if (subdivVal !== 2 && subdivVal !== 4) subdivVal = 1;
                 rebuild(true);
             });
             octSel.addEventListener('change', function () {
@@ -5637,6 +5827,7 @@ var earReady = false;
             });
             loopChk.addEventListener('change', saveScaleTrain);
             soundChk.addEventListener('change', saveScaleTrain);
+            accentChk.addEventListener('change', saveScaleTrain);
             playBtn.addEventListener('click', function () {
                 if (playing) stop(false); else start();
                 playBtn.blur();
@@ -5665,7 +5856,18 @@ var earReady = false;
             refreshSeq();
 
             return {
-                stop: function () { stop(true); }
+                stop: function () { stop(true); },
+                sync: function (ctx) {
+                    stop(true);
+                    rootPc = ctx.root;
+                    modeId = ctx.mode;
+                    rangeVal = normalizeScaleRange(ctx.range);
+                    rootSel.value = String(rootPc);
+                    modeSel.value = modeId;
+                    rangeSel.value = rangeVal;
+                    renderReadout();
+                    rebuild(false);
+                }
             };
         })();
             return scaleTrainApi;

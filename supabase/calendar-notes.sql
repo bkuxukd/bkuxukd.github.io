@@ -28,6 +28,9 @@ create unique index if not exists notes_calendar_date_uidx
 
 commit;
 
+-- 让 PostgREST 立即刷新字段缓存，避免刚加完字段仍提示找不到列
+notify pgrst, 'reload schema';
+
 -- ============================================================
 -- 执行完自查（单独跑）：
 --

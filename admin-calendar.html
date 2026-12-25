@@ -12,9 +12,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-11">
-    <link rel="stylesheet" href="style.css?v=20261225-11">
-    <link rel="stylesheet" href="calendar.css?v=20261225-11">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-12">
+    <link rel="stylesheet" href="style.css?v=20261225-12">
+    <link rel="stylesheet" href="calendar.css?v=20261225-12">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -22,7 +22,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-11" defer></script>
+    <script src="js/theme.js?v=20261225-12" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -101,6 +101,11 @@
                 <div class="cal-admin-toolbar">
                     <input type="month" id="filterMonth" aria-label="按月份筛选">
                     <input type="search" id="filterSearch" placeholder="搜索标题或备注" aria-label="搜索日程">
+                    <select id="sortSelect" aria-label="日程排序方式">
+                        <option value="created">按发布时间</option>
+                        <option value="start">按开始时间</option>
+                        <option value="deadline" selected>按截止时间</option>
+                    </select>
                     <button type="button" id="filterAll" class="outline">全部</button>
                 </div>
                 <div id="adminList" class="cal-admin-list"></div>
@@ -178,9 +183,9 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-11"></script>
-    <script src="assets/vendor/supabase.js?v=20261225-11"></script>
-    <script src="js/calendar-common.js?v=20261225-11"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-12"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-12"></script>
+    <script src="js/calendar-common.js?v=20261225-12"></script>
     <script>
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
@@ -222,6 +227,7 @@
     var evFormMsg = document.getElementById('evFormMsg');
     var filterMonth = document.getElementById('filterMonth');
     var filterSearch = document.getElementById('filterSearch');
+    var sortSelect = document.getElementById('sortSelect');
     var filterAll = document.getElementById('filterAll');
     var adminList = document.getElementById('adminList');
     var adminEmpty = document.getElementById('adminEmpty');
@@ -237,7 +243,8 @@
       loadError: '',
       weather: {},
       weatherLoaded: false,
-      syncingNotes: false
+      syncingNotes: false,
+      sortMode: 'deadline'
     };
 
     var NOTE_WEATHER_CACHE_KEY = 'bxd.calendar.weather.v1';
@@ -605,17 +612,161 @@
       return true;
     }
 
-    function groupByDate(events) {
-      var groups = [];
-      var map = {};
-      events.forEach(function (ev) {
-        if (!map[ev.event_date]) {
-          map[ev.event_date] = { date: ev.event_date, items: [] };
-          groups.push(map[ev.event_date]);
+    /* ===== 日程列表排序：按发布时间 / 开始时间 / 截止时间 ===== */
+    // 开始时间：全天或未填开始时间按当天 00:00；否则按 event_date + start_time
+    function eventStartTs(ev) {
+      if (!ev || !BxdCalendar.validDateKey(ev.event_date)) return 0;
+      var d = BxdCalendar.parseDateKey(ev.event_date);
+      var t = ev.all_day ? '' : BxdCalendar.normTime(ev.start_time);
+      if (!t) { d.setHours(0, 0, 0, 0); return d.getTime(); }
+      var p = t.split(':');
+      d.setHours(Number(p[0]), Number(p[1]), 0, 0);
+      return d.getTime();
+    }
+
+    // 截止时间：有结束时间取结束时间；没填结束时间时按开始时间；全天或没填时间按当天结束
+    function eventDeadlineTs(ev) {
+      if (!ev || !BxdCalendar.validDateKey(ev.event_date)) return 0;
+      var d = BxdCalendar.parseDateKey(ev.event_date);
+      if (ev.all_day) { d.setHours(23, 59, 59, 999); return d.getTime(); }
+      var end = BxdCalendar.normTime(ev.end_time);
+      var start = BxdCalendar.normTime(ev.start_time);
+      var t = end || start;
+      if (!t) { d.setHours(23, 59, 59, 999); return d.getTime(); }
+      var p = t.split(':');
+      d.setHours(Number(p[0]), Number(p[1]), 0, 0);
+      return d.getTime();
+    }
+
+    function eventCreatedTs(ev) {
+      var ts = Date.parse((ev && ev.created_at) || '');
+      return isNaN(ts) ? 0 : ts;
+    }
+
+    // 当前没有手动“完成”字段：以截止时间已过作为已完成/已结束
+    function isEventDone(ev, now) {
+      return eventDeadlineTs(ev) < (now || Date.now());
+    }
+
+    function fmtCreatedAt(ev) {
+      var ts = eventCreatedTs(ev);
+      if (!ts) return '';
+      var d = new Date(ts);
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+        pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+
+    function sortEventsForList(events, mode, now) {
+      var list = events.slice();
+      var nowMs = now || Date.now();
+      // 按发布时间：最新发布在最上，不再按完成状态分组
+      if (mode === 'created') {
+        list.sort(function (a, b) {
+          var d = eventCreatedTs(b) - eventCreatedTs(a);
+          if (d) return d;
+          return eventDeadlineTs(a) - eventDeadlineTs(b);
+        });
+        return list;
+      }
+      // 按开始 / 截止时间：未完成在上（越接近越靠上），已完成在下（刚过去的在上）
+      list.sort(function (a, b) {
+        var ad = isEventDone(a, nowMs);
+        var bd = isEventDone(b, nowMs);
+        if (ad !== bd) return ad ? 1 : -1;
+        if (mode === 'start') {
+          var as = eventStartTs(a), bs = eventStartTs(b);
+          if (as !== bs) return ad ? bs - as : as - bs;
+          var adl = eventDeadlineTs(a), bdl = eventDeadlineTs(b);
+          if (adl !== bdl) return ad ? bdl - adl : adl - bdl;
+        } else {
+          var at = eventDeadlineTs(a), bt = eventDeadlineTs(b);
+          if (at !== bt) return ad ? bt - at : at - bt;
+          var ast = eventStartTs(a), bst = eventStartTs(b);
+          if (ast !== bst) return ad ? bst - ast : ast - bst;
         }
-        map[ev.event_date].items.push(ev);
+        return eventCreatedTs(b) - eventCreatedTs(a);
+      });
+      return list;
+    }
+
+    // 按相邻日期切段：同一天可能有“已完成”和“未完成”两组，不能按日期全局合并
+    function groupByDateRuns(events) {
+      var groups = [];
+      events.forEach(function (ev) {
+        var last = groups[groups.length - 1];
+        if (!last || last.date !== ev.event_date) {
+          last = { date: ev.event_date, items: [] };
+          groups.push(last);
+        }
+        last.items.push(ev);
       });
       return groups;
+    }
+
+    function buildAdminItem(ev, opts) {
+      opts = opts || {};
+      var type = BxdCalendar.typeDef(ev.type);
+      var done = opts.done != null ? opts.done : isEventDone(ev);
+      var item = document.createElement('div');
+      item.className = 'cal-admin-item type-' + type.v + (done ? ' is-past' : '');
+
+      var main = document.createElement('div');
+      main.className = 'cal-admin-item-main';
+      var title = document.createElement('p');
+      title.className = 'cal-admin-item-title';
+      title.textContent = ev.title || '未命名日程';
+      main.appendChild(title);
+
+      var metaParts = [];
+      if (opts.showDate) metaParts.push(BxdCalendar.fmtFullDate(ev.event_date));
+      metaParts.push(type.label);
+      metaParts.push(BxdCalendar.fmtEventTime(ev));
+      metaParts.push('提醒：' + BxdCalendar.remindLabel(ev.remind_minutes));
+      if (opts.showCreated) {
+        var createdText = fmtCreatedAt(ev);
+        if (createdText) metaParts.push('发布：' + createdText);
+      }
+      if (opts.showDoneTag && done) metaParts.push('已完成');
+      var meta = document.createElement('p');
+      meta.className = 'cal-admin-item-meta';
+      meta.textContent = metaParts.join(' · ');
+      main.appendChild(meta);
+
+      if (ev.detail) {
+        var detail = document.createElement('p');
+        detail.className = 'cal-admin-item-meta';
+        detail.textContent = ev.detail;
+        detail.style.whiteSpace = 'pre-wrap';
+        main.appendChild(detail);
+      }
+      item.appendChild(main);
+
+      var actions = document.createElement('div');
+      actions.className = 'cal-admin-item-actions';
+
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'outline';
+      editBtn.textContent = '编辑';
+      editBtn.addEventListener('click', function () { startEdit(ev); });
+      actions.appendChild(editBtn);
+
+      var expBtn = document.createElement('button');
+      expBtn.type = 'button';
+      expBtn.className = 'outline';
+      expBtn.textContent = '导出';
+      expBtn.addEventListener('click', function () { BxdCalendar.downloadICS([ev], 'bxd-event'); });
+      actions.appendChild(expBtn);
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'outline';
+      delBtn.textContent = '删除';
+      delBtn.addEventListener('click', function () { deleteEvent(ev); });
+      actions.appendChild(delBtn);
+
+      item.appendChild(actions);
+      return item;
     }
 
     function renderList() {
@@ -629,8 +780,33 @@
         return;
       }
       adminEmpty.hidden = true;
-      var today = BxdCalendar.todayKey();
-      groupByDate(filtered).forEach(function (g) {
+      var now = Date.now();
+      var mode = state.sortMode === 'created' || state.sortMode === 'start' ? state.sortMode : 'deadline';
+      var sorted = sortEventsForList(filtered, mode, now);
+
+      // 按发布时间排序时顺序会跨日期跳转，直接平铺并在每条里显示日期和发布时间
+      if (mode === 'created') {
+        sorted.forEach(function (ev) {
+          adminList.appendChild(buildAdminItem(ev, {
+            done: isEventDone(ev, now),
+            showDate: true,
+            showCreated: true,
+            showDoneTag: true
+          }));
+        });
+        return;
+      }
+
+      var doneTitleShown = false;
+      groupByDateRuns(sorted).forEach(function (g) {
+        var groupDone = isEventDone(g.items[0], now);
+        if (groupDone && !doneTitleShown) {
+          var sep = document.createElement('p');
+          sep.className = 'cal-admin-section-title';
+          sep.textContent = '已完成';
+          adminList.appendChild(sep);
+          doneTitleShown = true;
+        }
         var info = BxdCalendar.lunarInfo(g.date);
         var heading = document.createElement('p');
         heading.className = 'cal-admin-group-title';
@@ -641,57 +817,7 @@
         adminList.appendChild(heading);
 
         g.items.forEach(function (ev) {
-          var type = BxdCalendar.typeDef(ev.type);
-          var item = document.createElement('div');
-          item.className = 'cal-admin-item type-' + type.v + (g.date < today ? ' is-past' : '');
-
-          var main = document.createElement('div');
-          main.className = 'cal-admin-item-main';
-          var title = document.createElement('p');
-          title.className = 'cal-admin-item-title';
-          title.textContent = ev.title || '未命名日程';
-          main.appendChild(title);
-
-          var meta = document.createElement('p');
-          meta.className = 'cal-admin-item-meta';
-          meta.textContent = type.label + ' · ' + BxdCalendar.fmtEventTime(ev) + ' · 提醒：' + BxdCalendar.remindLabel(ev.remind_minutes);
-          main.appendChild(meta);
-
-          if (ev.detail) {
-            var detail = document.createElement('p');
-            detail.className = 'cal-admin-item-meta';
-            detail.textContent = ev.detail;
-            detail.style.whiteSpace = 'pre-wrap';
-            main.appendChild(detail);
-          }
-          item.appendChild(main);
-
-          var actions = document.createElement('div');
-          actions.className = 'cal-admin-item-actions';
-
-          var editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'outline';
-          editBtn.textContent = '编辑';
-          editBtn.addEventListener('click', function () { startEdit(ev); });
-          actions.appendChild(editBtn);
-
-          var expBtn = document.createElement('button');
-          expBtn.type = 'button';
-          expBtn.className = 'outline';
-          expBtn.textContent = '导出';
-          expBtn.addEventListener('click', function () { BxdCalendar.downloadICS([ev], 'bxd-event'); });
-          actions.appendChild(expBtn);
-
-          var delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'outline';
-          delBtn.textContent = '删除';
-          delBtn.addEventListener('click', function () { deleteEvent(ev); });
-          actions.appendChild(delBtn);
-
-          item.appendChild(actions);
-          adminList.appendChild(item);
+          adminList.appendChild(buildAdminItem(ev, { done: isEventDone(ev, now) }));
         });
       });
     }
@@ -818,6 +944,10 @@
 
     filterMonth.addEventListener('change', renderList);
     filterSearch.addEventListener('input', renderList);
+    sortSelect.addEventListener('change', function () {
+      state.sortMode = sortSelect.value;
+      renderList();
+    });
     filterAll.addEventListener('click', function () {
       filterMonth.value = '';
       filterSearch.value = '';
@@ -933,7 +1063,7 @@
     buildSelects();
     resetForm();
     </script>
-    <script src="js/site-search.js?v=20261225-11" defer></script>
-    <script src="js/pwa.js?v=20261225-11" defer></script>
+    <script src="js/site-search.js?v=20261225-12" defer></script>
+    <script src="js/pwa.js?v=20261225-12" defer></script>
 </body>
 </html>

@@ -828,6 +828,15 @@ dialog.cal-login-dialog::backdrop {
   padding: 0.36rem 0.55rem;
 }
 
+.cal-admin-toolbar select {
+  width: auto;
+  margin: 0;
+  font-size: 0.82rem;
+  height: auto;
+  padding: 0.36rem 2rem 0.36rem 0.55rem;
+  line-height: 1.4;
+}
+
 .cal-admin-list {
   display: flex;
   flex-direction: column;
@@ -843,6 +852,20 @@ dialog.cal-login-dialog::backdrop {
 
 .cal-admin-group-title:first-child {
   margin-top: 0;
+}
+
+/* 已完成分组：截止时间已过的日程统一靠下 */
+.cal-admin-section-title {
+  margin: 0.85rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--pico-muted-color);
+}
+
+.cal-admin-section-title + .cal-admin-group-title {
+  margin-top: 0.35rem;
 }
 
 .cal-admin-item {

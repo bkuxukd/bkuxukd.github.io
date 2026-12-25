@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-17">
-    <link rel="stylesheet" href="style.css?v=20261225-17">
-    <link rel="stylesheet" href="calendar.css?v=20261225-17">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-18">
+    <link rel="stylesheet" href="style.css?v=20261225-18">
+    <link rel="stylesheet" href="calendar.css?v=20261225-18">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-17" defer></script>
+    <script src="js/theme.js?v=20261225-18" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -106,7 +106,7 @@
                 <div class="cal-weekdays" aria-hidden="true">
                     <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
                 </div>
-                <div id="calGrid" class="cal-grid" role="group" aria-label="月历"></div>
+                <div id="calGrid" class="cal-grid" role="region" aria-label="月历"></div>
             </div>
         </section>
 
@@ -155,8 +155,8 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-17"></script>
-    <script src="js/calendar-common.js?v=20261225-17"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-18"></script>
+    <script src="js/calendar-common.js?v=20261225-18"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -926,7 +926,7 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/site-search.js?v=20261225-17" defer></script>
-    <script src="js/pwa.js?v=20261225-17" defer></script>
+    <script src="js/site-search.js?v=20261225-18" defer></script>
+    <script src="js/pwa.js?v=20261225-18" defer></script>
 </body>
 </html>

@@ -63,13 +63,18 @@
       '.nav-search-btn:focus{box-shadow:none}',
       '.nav-search-btn:focus-visible{outline:2px solid var(--pico-primary);outline-offset:2px}',
       '.nav-search-btn svg{width:0.8rem;height:0.8rem;display:block;stroke:currentColor}',
-      '.ss-overlay{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.42);display:flex;align-items:flex-start;justify-content:center;padding:12vh 14px 24px;box-sizing:border-box}',
+      '.ss-overlay{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.34);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);display:flex;align-items:flex-start;justify-content:center;padding:12vh 14px 24px;box-sizing:border-box}',
       '.ss-overlay[hidden]{display:none}',
-      '.ss-panel{width:min(640px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--pico-card-background-color,#fff);color:var(--pico-color);border:1px solid var(--pico-muted-border-color);border-radius:0;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden}',
+      '[data-theme="dark"] .ss-overlay{background:rgba(0,0,0,.55)}',
+      '@keyframes ssPaletteIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}',
+      '.ss-panel{width:min(640px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--pico-card-background-color,#fff);color:var(--pico-color);border:1px solid var(--pico-muted-border-color);border-radius:14px;box-shadow:0 24px 60px -24px rgba(15,23,42,.55);overflow:hidden;animation:ssPaletteIn .16s ease}',
+      '[data-theme="dark"] .ss-panel{box-shadow:0 24px 64px -22px rgba(0,0,0,.9)}',
       '.ss-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--pico-muted-border-color)}',
       '.ss-head svg{width:1rem;height:1rem;flex:none;opacity:.65}',
       '.ss-input{flex:1;min-width:0;margin:0!important;padding:.35rem .2rem!important;border:0!important;box-shadow:none!important;background:transparent!important;font-size:1rem;outline:none}',
-      '.ss-kbd{font-size:.72rem;color:var(--pico-muted-color);border:1px solid var(--pico-muted-border-color);padding:1px 5px;white-space:nowrap}',
+      '.ss-close{width:1.9rem;height:1.9rem;min-width:1.9rem;margin:0 0 0 2px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--pico-muted-color);font-size:1.1rem;line-height:1;cursor:pointer;flex:none}',
+      '.ss-close:hover{background:rgba(148,163,184,.16);color:var(--pico-color)}',
+      '.ss-close:focus-visible{outline:2px solid var(--pico-primary);outline-offset:2px}',
       '.ss-list{overflow:auto;padding:6px;flex:1}',
       '.ss-group{font-size:.72rem;color:var(--pico-muted-color);padding:8px 8px 4px;letter-spacing:.04em}',
       '.ss-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:8px 9px;border:0;background:transparent;color:inherit;cursor:pointer;border-radius:0}',
@@ -79,7 +84,7 @@
       '.ss-item-desc{display:block;font-size:.78rem;color:var(--pico-muted-color);line-height:1.4;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:480px}',
       '.ss-item-tag{font-size:.7rem;color:var(--pico-muted-color);flex:none}',
       '.ss-empty{padding:22px 12px;text-align:center;color:var(--pico-muted-color);font-size:.86rem}',
-      '@media(max-width:640px){.ss-overlay{padding:8vh 8px 16px}.ss-panel{max-height:78vh}.ss-item-desc{max-width:64vw}.ss-kbd{display:none}}'
+      '@media(max-width:640px){.ss-overlay{padding:8vh 8px 16px}.ss-panel{max-height:78vh}.ss-item-desc{max-width:64vw}}'
     ].join('\n');
     var st = document.createElement('style');
     st.id = 'siteSearchStyle';
@@ -119,7 +124,7 @@
       '  <div class="ss-head">',
       '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>',
       '    <input id="siteSearchInput" class="ss-input" type="search" placeholder="搜工具、页面或笔记…" autocomplete="off" spellcheck="false">',
-      '    <span class="ss-kbd">Esc</span>',
+      '    <button type="button" class="ss-close" aria-label="关闭搜索" title="关闭（Esc）">×</button>',
       '  </div>',
       '  <div id="siteSearchList" class="ss-list" role="listbox"></div>',
       '</div>'
@@ -127,10 +132,12 @@
     document.body.appendChild(overlay);
     input = overlay.querySelector('#siteSearchInput');
     listEl = overlay.querySelector('#siteSearchList');
+    var closeBtn = overlay.querySelector('.ss-close');
 
     overlay.addEventListener('click', function (e) {
       if (e.target === overlay) closePalette();
     });
+    if (closeBtn) closeBtn.addEventListener('click', closePalette);
     input.addEventListener('input', renderResults);
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }

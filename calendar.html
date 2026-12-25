@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-10">
-    <link rel="stylesheet" href="style.css?v=20261225-10">
-    <link rel="stylesheet" href="calendar.css?v=20261225-10">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-11">
+    <link rel="stylesheet" href="style.css?v=20261225-11">
+    <link rel="stylesheet" href="calendar.css?v=20261225-11">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-10" defer></script>
+    <script src="js/theme.js?v=20261225-11" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -116,7 +116,7 @@
 
     <div id="calWxTip" class="cal-wx-tip" role="tooltip" aria-hidden="true"></div>
 
-    <!-- ===== 当天日程浮层：沿用首页点击方块的弹窗样式，只在当天有日程时弹出 ===== -->
+    <!-- ===== 当天日程浮层：沿用首页点击方块的弹窗样式；登录后任意日期都可弹出并新建日程 ===== -->
     <div id="calDayModal" class="heat-modal cal-day-modal" hidden>
         <div class="heat-modal-card cal-day-modal-card" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle">
             <div class="heat-modal-top">
@@ -127,6 +127,9 @@
             <p class="cal-day-modal-lunar" id="calDayModalLunar"></p>
             <div class="cal-day-modal-wx" id="calDayModalWx" hidden></div>
             <div class="heat-modal-body cal-day-modal-body" id="calDayModalBody"></div>
+            <div class="cal-day-modal-actions" id="calDayModalActions" hidden>
+                <button type="button" id="calDayAddBtn" class="cal-small-btn">新建日程</button>
+            </div>
         </div>
     </div>
 
@@ -154,8 +157,8 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-10"></script>
-    <script src="js/calendar-common.js?v=20261225-10"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-11"></script>
+    <script src="js/calendar-common.js?v=20261225-11"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -177,6 +180,8 @@
     var calDayModalLunar = document.getElementById('calDayModalLunar');
     var calDayModalWx = document.getElementById('calDayModalWx');
     var calDayModalBody = document.getElementById('calDayModalBody');
+    var calDayModalActions = document.getElementById('calDayModalActions');
+    var calDayAddBtn = document.getElementById('calDayAddBtn');
     var calWxTip = document.getElementById('calWxTip');
     var calRemindBar = document.getElementById('calRemindBar');
     var calLegend = document.getElementById('calLegend');
@@ -209,7 +214,8 @@
       weatherAt: 0,
       loadedMonth: '',
       loadError: '',
-      pendingOpenDate: ''
+      pendingOpenDate: '',
+      modalDate: ''
     };
 
     function pad2(n) { return BxdCalendar.pad2(n); }
@@ -540,9 +546,11 @@
       hideWxTip();
       var list = state.loggedIn ? (state.eventsByDate[key] || []).slice().sort(eventStartSort) : [];
       var wx = state.weather[key] || null;
-      if (!list.length && !wx) return;
+      // 未登录只在有天气时弹出公开信息；登录后任意日期都可弹出（空白日期也能新建日程）
+      if (!state.loggedIn && !list.length && !wx) return;
+      state.modalDate = key;
       calDayModalTitle.textContent = BxdCalendar.fmtFullDate(key);
-      calDayModalMeta.textContent = list.length ? (list.length + ' 项日程') : '哈尔滨天气';
+      calDayModalMeta.textContent = list.length ? (list.length + ' 项日程') : (wx ? '哈尔滨天气' : '暂无日程');
       calDayModalLunar.textContent = dayLunarLine(key);
 
       calDayModalWx.innerHTML = '';
@@ -567,6 +575,7 @@
         calDayModalBody.appendChild(makeEl('p', 'cal-day-modal-hint', '日程为私密内容，登录后可查看。'));
       }
 
+      calDayModalActions.hidden = !state.loggedIn;
       calDayModal.hidden = false;
       document.body.classList.add('dialog-open');
       setTimeout(function () { try { calDayModalClose.focus(); } catch (e) {} }, 30);
@@ -575,9 +584,11 @@
     function closeDayModal() {
       if (!calDayModal || calDayModal.hidden) return;
       calDayModal.hidden = true;
+      state.modalDate = '';
       calDayModalWx.innerHTML = '';
       calDayModalWx.hidden = true;
       calDayModalBody.innerHTML = '';
+      calDayModalActions.hidden = true;
       document.body.classList.remove('dialog-open');
     }
 
@@ -822,6 +833,11 @@
     calLoginBtn.addEventListener('click', openLogin);
 
     calDayModalClose.addEventListener('click', closeDayModal);
+    calDayAddBtn.addEventListener('click', function () {
+      var key = state.modalDate || state.selected;
+      if (!BxdCalendar.validDateKey(key)) return;
+      location.href = 'admin-calendar.html?date=' + encodeURIComponent(key) + '&new=1';
+    });
     calDayModal.addEventListener('click', function (e) {
       if (e.target === calDayModal) closeDayModal();
     });
@@ -887,7 +903,7 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/site-search.js?v=20261225-10" defer></script>
-    <script src="js/pwa.js?v=20261225-10" defer></script>
+    <script src="js/site-search.js?v=20261225-11" defer></script>
+    <script src="js/pwa.js?v=20261225-11" defer></script>
 </body>
 </html>

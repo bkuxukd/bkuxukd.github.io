@@ -486,6 +486,19 @@ a.cal-small-btn:hover {
   margin-top: 0.35rem;
 }
 
+.cal-day-modal-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+}
+
+.cal-day-modal-actions[hidden] {
+  display: none;
+}
+
 .cal-event-list {
   display: flex;
   flex-direction: column;

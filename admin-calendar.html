@@ -12,9 +12,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-10">
-    <link rel="stylesheet" href="style.css?v=20261225-10">
-    <link rel="stylesheet" href="calendar.css?v=20261225-10">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-11">
+    <link rel="stylesheet" href="style.css?v=20261225-11">
+    <link rel="stylesheet" href="calendar.css?v=20261225-11">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -22,7 +22,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-10" defer></script>
+    <script src="js/theme.js?v=20261225-11" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -178,9 +178,9 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-10"></script>
-    <script src="assets/vendor/supabase.js?v=20261225-10"></script>
-    <script src="js/calendar-common.js?v=20261225-10"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-11"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-11"></script>
+    <script src="js/calendar-common.js?v=20261225-11"></script>
     <script>
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
@@ -231,6 +231,7 @@
       events: [],
       editingId: '',
       idParamApplied: false,
+      newParamApplied: false,
       reminderCtl: null,
       loaded: false,
       loadError: '',
@@ -851,6 +852,7 @@
       appView.hidden = true;
       state.user = null;
       state.idParamApplied = false;
+      state.newParamApplied = false;
       state.events = [];
       state.loaded = false;
       state.loadError = '';
@@ -868,7 +870,18 @@
       document.title = '日程管理 · bxd.info';
       buildSelects();
       var params = new URLSearchParams(location.search);
-      resetForm(params.get('date') && BxdCalendar.validDateKey(params.get('date')) ? params.get('date') : BxdCalendar.todayKey());
+      var dateParam = params.get('date') && BxdCalendar.validDateKey(params.get('date')) ? params.get('date') : BxdCalendar.todayKey();
+      resetForm(dateParam);
+      // 从日历页点「新建日程」跳转过来：自动打开已填好日期的新建浮窗
+      if (params.get('new') === '1' && !state.newParamApplied) {
+        state.newParamApplied = true;
+        try {
+          params.delete('new');
+          history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        } catch (e) {}
+        resetForm(dateParam);
+        openEventDialog();
+      }
       initReminderUi();
       loadEvents();
     }
@@ -920,7 +933,7 @@
     buildSelects();
     resetForm();
     </script>
-    <script src="js/site-search.js?v=20261225-10" defer></script>
-    <script src="js/pwa.js?v=20261225-10" defer></script>
+    <script src="js/site-search.js?v=20261225-11" defer></script>
+    <script src="js/pwa.js?v=20261225-11" defer></script>
 </body>
 </html>

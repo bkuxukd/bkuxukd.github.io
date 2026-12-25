@@ -1936,6 +1936,73 @@
     }
     .at-btn.is-main:disabled { opacity: 0.45; cursor: default; }
 
+    .at-full-btn {
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .at-full-btn[aria-pressed="true"] {
+      border-color: var(--at-accent);
+      color: var(--at-accent);
+    }
+    [data-theme="dark"] .at-full-btn[aria-pressed="true"] {
+      border-color: var(--pico-primary-hover);
+      color: var(--pico-primary-hover);
+    }
+
+    /* 乐谱全屏：隐藏站点头尾、工具导航、标题和谱库，只留控制栏与谱面 */
+    html.score-fs,
+    html.score-fs body {
+      background: var(--pico-background-color, #fff);
+      overflow-anchor: none;
+    }
+    html.score-fs body.container {
+      max-width: none !important;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    html.score-fs header,
+    html.score-fs footer,
+    html.score-fs .page-widget > section:first-of-type,
+    html.score-fs .widget-sound-bar,
+    html.score-fs .widget-meta-bar,
+    html.score-fs .widget-nav {
+      display: none !important;
+    }
+    html.score-fs .page-widget {
+      padding: 0.65rem 1rem 0.8rem !important;
+    }
+    html.score-fs .page-widget > section + section { margin-top: 0; }
+    html.score-fs .widget-shell { display: block; }
+    html.score-fs .widget-stage { width: 100%; }
+    html.score-fs #tabCard {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding: 0;
+      box-shadow: none;
+    }
+    html.score-fs #tabCard .widget-head,
+    html.score-fs #tabCard .at-lib { display: none !important; }
+    html.score-fs #tabCard .at-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      margin: 0 -1rem 0.55rem;
+      padding: 0.45rem 1rem 0.6rem;
+      background: var(--pico-background-color, #fff);
+      border-bottom: 1px solid var(--pico-muted-border-color);
+    }
+    html.score-fs #tabCard .at-pres-bar { margin-bottom: 0.55rem; }
+    html.score-fs #tabCard .at-stage {
+      border-radius: 10px;
+      padding: 0.5rem 0.35rem 1rem;
+      overflow: visible;
+      min-height: calc(100vh - 7rem);
+      min-height: calc(100svh - 7rem);
+    }
+    html.score-fs #tabCard .at-status { margin-bottom: 0.25rem; }
+
     .at-field {
       display: flex;
       align-items: center;

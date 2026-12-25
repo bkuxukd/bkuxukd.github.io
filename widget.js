@@ -6365,6 +6365,8 @@ var earReady = false;
             var emptyBox = document.getElementById('atEmpty');
             var host = document.getElementById('atHost');
             var statusEl = document.getElementById('atStatus');
+            var fullBtn = document.getElementById('atFull');
+            var tabCard = document.getElementById('tabCard') || (stage && stage.parentNode);
             if (!fileInput || !host || !stage || !statusEl) {
                 return { enter: function () {}, stop: function () {} };
             }
@@ -7120,15 +7122,17 @@ var earReady = false;
                 if (f) loadFile(f);
             });
 
-            // 窗口跨过断点就重排（转屏、拖窗口大小）
+            // 窗口跨过断点、进入或退出全屏时重排谱面
             var lastNarrow = narrow();
-            function relayoutIfNarrowChanged() {
-                if (!api || !score) {
-                    lastNarrow = narrow();
-                    return;
-                }
-                if (narrow() === lastNarrow) return;
-                lastNarrow = narrow();
+            var fullOn = false;
+            var fullLayoutTimer = 0;
+            var savedScrollY = 0;
+            var pendingRestoreScroll = false;
+            var rootEl = document.documentElement;
+
+            function relayoutTabScore() {
+                if (!api || !score) return;
+                if (tabCard && tabCard.hidden) return;
                 forceTwoStaves(score);
                 api.updateSettings(settings());
                 applyTabLoop();
@@ -7136,6 +7140,107 @@ var earReady = false;
                 var t = score.tracks && score.tracks[i];
                 if (t) api.renderTracks([t]); else api.render();
             }
+
+            function relayoutIfNarrowChanged() {
+                if (!api || !score) {
+                    lastNarrow = narrow();
+                    return;
+                }
+                if (narrow() === lastNarrow) return;
+                lastNarrow = narrow();
+                relayoutTabScore();
+            }
+
+            function scheduleFullRelayout(restoreScroll) {
+                if (restoreScroll) pendingRestoreScroll = true;
+                if (fullLayoutTimer) clearTimeout(fullLayoutTimer);
+                fullLayoutTimer = setTimeout(function () {
+                    fullLayoutTimer = 0;
+                    relayoutTabScore();
+                    if (!fullOn && pendingRestoreScroll) {
+                        pendingRestoreScroll = false;
+                        window.scrollTo(0, savedScrollY || 0);
+                        savedScrollY = 0;
+                    }
+                }, 80);
+            }
+
+            function paintFullUi(on) {
+                fullOn = !!on;
+                rootEl.classList.toggle('score-fs', fullOn);
+                if (fullBtn) {
+                    fullBtn.textContent = fullOn ? '退出全屏' : '全屏';
+                    fullBtn.title = fullOn ? '退出全屏（Esc）' : '乐谱全屏（Esc 退出）';
+                    fullBtn.setAttribute('aria-pressed', fullOn ? 'true' : 'false');
+                }
+            }
+
+            function enterFull() {
+                if (fullOn) return;
+                savedScrollY = window.pageYOffset || document.documentElement.scrollTop || window.scrollY || 0;
+                pendingRestoreScroll = false;
+                paintFullUi(true);
+                try {
+                    if (rootEl.requestFullscreen) {
+                        var p = rootEl.requestFullscreen();
+                        if (p && typeof p.catch === 'function') {
+                            p.catch(function () { /* 浏览器不允许时保留页内全屏 */ });
+                        }
+                    } else if (rootEl.webkitRequestFullscreen) {
+                        rootEl.webkitRequestFullscreen();
+                    }
+                } catch (e) {}
+                scheduleFullRelayout();
+            }
+
+            function exitFull(restoreScroll) {
+                if (!fullOn) return;
+                paintFullUi(false);
+                try {
+                    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+                    if (fsEl) {
+                        var ex = document.exitFullscreen || document.webkitExitFullscreen;
+                        if (ex) {
+                            var p = ex.call(document);
+                            if (p && typeof p.catch === 'function') p.catch(function () {});
+                        }
+                    }
+                } catch (e) {}
+                scheduleFullRelayout(restoreScroll !== false);
+            }
+
+            function onFullscreenChange() {
+                var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+                if (fsEl) {
+                    if (!fullOn) paintFullUi(true);
+                    scheduleFullRelayout();
+                } else if (fullOn) {
+                    // 浏览器原生全屏被 Esc 退出时，页内全屏样式一并收掉
+                    paintFullUi(false);
+                    scheduleFullRelayout(true);
+                }
+            }
+
+            function onFullscreenKey(e) {
+                if ((e.key === 'Escape' || e.key === 'Esc') && fullOn) {
+                    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+                    if (!fsEl) {
+                        e.preventDefault();
+                        exitFull();
+                    }
+                }
+            }
+
+            if (fullBtn) {
+                fullBtn.addEventListener('click', function () {
+                    if (fullOn) exitFull(); else enterFull();
+                    fullBtn.blur();
+                });
+            }
+            document.addEventListener('fullscreenchange', onFullscreenChange);
+            document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+            document.addEventListener('keydown', onFullscreenKey);
+
             var rt = 0;
             window.addEventListener('resize', function () {
                 clearTimeout(rt);
@@ -7162,6 +7267,7 @@ var earReady = false;
             function stop() {
                 cancelCountIn();
                 wakeOff('tab');
+                if (fullOn) exitFull(false);
                 if (!api) return;
                 try { api.stop(); } catch (e) {}
                 playing = false;

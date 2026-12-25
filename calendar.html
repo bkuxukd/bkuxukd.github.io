@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-16">
-    <link rel="stylesheet" href="style.css?v=20261225-16">
-    <link rel="stylesheet" href="calendar.css?v=20261225-16">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-17">
+    <link rel="stylesheet" href="style.css?v=20261225-17">
+    <link rel="stylesheet" href="calendar.css?v=20261225-17">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-16" defer></script>
+    <script src="js/theme.js?v=20261225-17" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -155,8 +155,8 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-16"></script>
-    <script src="js/calendar-common.js?v=20261225-16"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-17"></script>
+    <script src="js/calendar-common.js?v=20261225-17"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -370,14 +370,22 @@
       if (reminderCtl) reminderCtl.updateButton();
     }
 
-    function ariaForDay(cell, info, count, wx) {
+    function ariaForDay(cell, info, evs, wx) {
       var d = BxdCalendar.parseDateKey(cell.key);
       var text = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
         BxdCalendar.weekdayCN(cell.key) + '，农历' + info.lunarText;
       if (info.jieQi) text += '，节气' + info.jieQi;
       if (info.holidayName) text += '，' + info.holidayName + (info.isWork ? '调休上班' : '放假');
       if (wx) text += '，' + weatherAria(wx);
-      if (state.loggedIn) text += '，' + (count ? count + ' 项日程' : '没有日程');
+      if (state.loggedIn) {
+        if (evs.length) {
+          text += '，' + evs.length + ' 项日程：' + evs.map(function (ev) {
+            return ev.title || '未命名日程';
+          }).join('、');
+        } else {
+          text += '，没有日程';
+        }
+      }
       return text;
     }
 
@@ -421,7 +429,7 @@
       matrix.forEach(function (cell) {
         var d = BxdCalendar.parseDateKey(cell.key);
         var info = BxdCalendar.lunarInfo(cell.key);
-        var evs = state.loggedIn ? (state.eventsByDate[cell.key] || []) : [];
+        var evs = state.loggedIn ? (state.eventsByDate[cell.key] || []).slice().sort(eventStartSort) : [];
         var wx = state.weather[cell.key] || null;
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -430,9 +438,17 @@
         if (d.getDay() === 0 || d.getDay() === 6) cls.push('is-weekend');
         if (cell.key === today) cls.push('is-today');
         if (cell.key === state.selected) cls.push('is-selected');
+        if (wx) cls.push('has-wx');
+        if (evs.length) {
+          cls.push('has-ev');
+          evs.forEach(function (ev) {
+            var tv = BxdCalendar.typeDef(ev.type).v;
+            if (cls.indexOf('ev-' + tv) < 0) cls.push('ev-' + tv);
+          });
+        }
         btn.className = cls.join(' ');
         btn.setAttribute('data-date', cell.key);
-        btn.setAttribute('aria-label', ariaForDay(cell, info, evs.length, wx));
+        btn.setAttribute('aria-label', ariaForDay(cell, info, evs, wx));
         btn.setAttribute('aria-pressed', cell.key === state.selected ? 'true' : 'false');
 
         var num = document.createElement('span');
@@ -452,6 +468,33 @@
           btn.appendChild(badge);
         }
 
+        if (evs.length) {
+          var evBox = document.createElement('span');
+          evBox.className = 'cal-day-evs';
+          evs.slice(0, 2).forEach(function (ev, idx) {
+            var row = document.createElement('span');
+            row.className = 'cal-day-ev';
+            var dot = document.createElement('span');
+            var tv = BxdCalendar.typeDef(ev.type).v;
+            dot.className = 'cal-dot type-' + tv;
+            row.appendChild(dot);
+            var titleText = ev.title || '未命名日程';
+            var evTitle = document.createElement('span');
+            evTitle.className = 'cal-day-ev-title';
+            evTitle.textContent = titleText;
+            row.appendChild(evTitle);
+            if (idx === 1 && evs.length > 2) {
+              var more = document.createElement('span');
+              more.className = 'cal-day-ev-more';
+              more.textContent = '+' + (evs.length - 2);
+              row.appendChild(more);
+            }
+            row.setAttribute('title', titleText);
+            evBox.appendChild(row);
+          });
+          btn.appendChild(evBox);
+        }
+
         if (wx) {
           var wxs = document.createElement('span');
           wxs.className = 'cal-day-wx kind-' + wx.kind;
@@ -460,24 +503,6 @@
           wxs.appendChild(makeEl('span', 'cal-day-temp', fmtTemp(wx.max) + '/' + fmtTemp(wx.min)));
           btn.appendChild(wxs);
         }
-
-        var dots = document.createElement('span');
-        dots.className = 'cal-day-dots';
-        if (evs.length) {
-          evs.slice(0, 3).forEach(function (ev) {
-            var dot = document.createElement('span');
-            var t = BxdCalendar.typeDef(ev.type).v;
-            dot.className = 'cal-dot type-' + t;
-            dots.appendChild(dot);
-          });
-          if (evs.length > 3) {
-            var more = document.createElement('span');
-            more.className = 'cal-day-more';
-            more.textContent = '+' + (evs.length - 3);
-            dots.appendChild(more);
-          }
-        }
-        btn.appendChild(dots);
         calGrid.appendChild(btn);
       });
     }
@@ -901,7 +926,7 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/site-search.js?v=20261225-16" defer></script>
-    <script src="js/pwa.js?v=20261225-16" defer></script>
+    <script src="js/site-search.js?v=20261225-17" defer></script>
+    <script src="js/pwa.js?v=20261225-17" defer></script>
 </body>
 </html>

@@ -21,7 +21,7 @@ create table if not exists public.calendar_events (
   start_time time,
   end_time time,
   all_day boolean not null default false,
-  type text not null default 'life' check (type in ('work', 'life', 'family', 'music')),
+  type text not null default 'life' check (type in ('work', 'life')),
   detail text not null default '',
   remind_minutes integer not null default 15 check (remind_minutes in (-1, 0, 5, 15, 30, 60, 1440)),
   reminded_at timestamptz,
@@ -38,6 +38,12 @@ create table if not exists public.calendar_events (
     or (start_time is null and end_time is null)
   )
 );
+
+-- 分类简化为“工作 / 生活”两类：旧数据“家庭 / 练琴”归入“生活”
+update public.calendar_events set type = 'life' where type in ('family', 'music');
+alter table public.calendar_events drop constraint if exists calendar_events_type_check;
+alter table public.calendar_events
+  add constraint calendar_events_type_check check (type in ('work', 'life'));
 
 -- 按月 / 按日读取都走 (user_id, event_date)
 create index if not exists calendar_events_user_date_idx

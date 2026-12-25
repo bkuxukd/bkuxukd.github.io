@@ -3,11 +3,12 @@
   'use strict';
 
   var TYPES = [
-    { v: 'work',   label: '工作' },
-    { v: 'life',   label: '生活' },
-    { v: 'family', label: '家庭' },
-    { v: 'music',  label: '练琴' }
+    { v: 'work', label: '工作' },
+    { v: 'life', label: '生活' }
   ];
+
+  // 兼容历史数据：早期的“家庭 / 练琴”统一归入“生活”
+  var LEGACY_TYPE_MAP = { family: 'life', music: 'life' };
 
   var REMIND_OPTIONS = [
     { v: -1,   label: '不提醒' },
@@ -182,6 +183,7 @@
   }
 
   function typeDef(v) {
+    if (LEGACY_TYPE_MAP[v]) v = LEGACY_TYPE_MAP[v];
     for (var i = 0; i < TYPES.length; i++) if (TYPES[i].v === v) return TYPES[i];
     return TYPES[0];
   }

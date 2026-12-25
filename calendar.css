@@ -1,22 +1,12 @@
 /* bxd.info Calendar 页面样式：沿用全站 Pico 变量与分类色，不另起色系 */
 .calendar-page {
-  --cal-general: 200, 155, 94;
-  --cal-music: 91, 63, 191;
-  --cal-language: 255, 122, 69;
-  --cal-tools: 107, 107, 107;
-  --cal-links: 77, 163, 232;
-  --cal-work: var(--cal-links);
-  --cal-life: var(--cal-language);
-  --cal-family: var(--cal-general);
-  --cal-music-type: var(--cal-music);
+  --cal-work: 77, 163, 232;
+  --cal-life: 255, 122, 69;
 }
 
 [data-theme="dark"] .calendar-page {
-  --cal-general: 217, 178, 122;
-  --cal-music: 157, 139, 232;
-  --cal-language: 255, 160, 122;
-  --cal-tools: 158, 158, 158;
-  --cal-links: 121, 191, 240;
+  --cal-work: 121, 191, 240;
+  --cal-life: 255, 160, 122;
 }
 
 main.page-calendar {
@@ -280,6 +270,52 @@ a.cal-small-btn:hover {
   background: rgba(1, 170, 255, 0.16);
 }
 
+/* 有日程的日期：底色对应分类颜色；同日两类时用斜向双色底 */
+.cal-day.has-ev {
+  --day-tint: 0.11;
+}
+
+.cal-day.has-ev.ev-work {
+  background-color: rgba(var(--cal-work), var(--day-tint));
+}
+
+.cal-day.has-ev.ev-life {
+  background-color: rgba(var(--cal-life), var(--day-tint));
+}
+
+.cal-day.has-ev.ev-work.ev-life {
+  background-color: transparent;
+  background-image: linear-gradient(
+    135deg,
+    rgba(var(--cal-work), var(--day-tint)) 0 48%,
+    rgba(var(--cal-life), var(--day-tint)) 52% 100%
+  );
+}
+
+[data-theme="dark"] .cal-day.has-ev {
+  --day-tint: 0.16;
+}
+
+.cal-day.has-ev:hover,
+.cal-day.has-ev:focus-visible {
+  --day-tint: 0.17;
+}
+
+[data-theme="dark"] .cal-day.has-ev:hover,
+[data-theme="dark"] .cal-day.has-ev:focus-visible {
+  --day-tint: 0.23;
+}
+
+.cal-day.has-ev.is-selected {
+  --day-tint: 0.21;
+  border-color: var(--pico-primary);
+  box-shadow: inset 0 0 0 1px var(--pico-primary);
+}
+
+[data-theme="dark"] .cal-day.has-ev.is-selected {
+  --day-tint: 0.28;
+}
+
 .cal-day-num {
   font-size: 0.94rem;
   font-weight: 600;
@@ -400,18 +436,48 @@ a.cal-small-btn:hover {
   transform: translateY(0);
 }
 
-.cal-day-dots {
+.cal-day-evs {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 2px;
+  width: 100%;
+  min-width: 0;
   margin-top: auto;
-  min-height: 5px;
   padding-top: 2px;
 }
 
+.cal-day.has-wx .cal-day-evs {
+  padding-bottom: 15px;
+}
+
+.cal-day-ev {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--pico-color);
+}
+
+.cal-day-ev-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-day-ev-more {
+  flex: none;
+  font-size: 0.6rem;
+  font-weight: 500;
+  color: var(--pico-muted-color);
+}
+
 .cal-dot {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   display: inline-block;
   flex: none;
@@ -419,8 +485,19 @@ a.cal-small-btn:hover {
 
 .cal-dot.type-work { background: rgb(var(--cal-work)); }
 .cal-dot.type-life { background: rgb(var(--cal-life)); }
-.cal-dot.type-family { background: rgb(var(--cal-family)); }
-.cal-dot.type-music { background: rgb(var(--cal-music-type)); }
+
+.cal-dot.cal-legend-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+}
+
+.cal-day-ev .cal-dot {
+  width: 9px;
+  height: 9px;
+}
+
+.cal-day-ev .cal-dot.type-work { box-shadow: 0 0 0 2px rgba(var(--cal-work), 0.22); }
+.cal-day-ev .cal-dot.type-life { box-shadow: 0 0 0 2px rgba(var(--cal-life), 0.24); }
 
 /* 当月日程浮层：复用首页 .heat-modal 结构，只补日历内的事件列表排版 */
 .cal-day-modal-card {
@@ -517,8 +594,6 @@ a.cal-small-btn:hover {
 
 .cal-event.type-work { --ev-color: var(--cal-work); }
 .cal-event.type-life { --ev-color: var(--cal-life); }
-.cal-event.type-family { --ev-color: var(--cal-family); }
-.cal-event.type-music { --ev-color: var(--cal-music-type); }
 
 .cal-event-top {
   display: flex;
@@ -883,8 +958,6 @@ dialog.cal-login-dialog::backdrop {
 
 .cal-admin-item.type-work { --ev-color: var(--cal-work); }
 .cal-admin-item.type-life { --ev-color: var(--cal-life); }
-.cal-admin-item.type-family { --ev-color: var(--cal-family); }
-.cal-admin-item.type-music { --ev-color: var(--cal-music-type); }
 
 .cal-admin-item.is-past {
   opacity: 0.62;
@@ -1091,9 +1164,41 @@ dialog.cal-login-dialog::backdrop {
   }
 
   .cal-day {
-    min-height: 56px;
+    min-height: 60px;
     padding: 4px 3px 3px;
     border-radius: 2px;
+  }
+
+  .cal-day.has-wx .cal-day-evs {
+    padding-bottom: 12px;
+  }
+
+  .cal-day-ev {
+    gap: 3px;
+    font-size: 0.56rem;
+    line-height: 1.15;
+  }
+
+  .cal-day-ev:nth-child(n+2) {
+    display: none;
+  }
+
+  .cal-day-ev .cal-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .cal-day-ev .cal-dot.type-work {
+    box-shadow: 0 0 0 1.5px rgba(var(--cal-work), 0.24);
+  }
+
+  .cal-day-ev .cal-dot.type-life {
+    box-shadow: 0 0 0 1.5px rgba(var(--cal-life), 0.26);
+  }
+
+  .cal-dot.cal-legend-dot {
+    width: 0.4rem;
+    height: 0.4rem;
   }
 
   .cal-day-wx {
@@ -1124,11 +1229,6 @@ dialog.cal-login-dialog::backdrop {
     font-size: 0.52rem;
     line-height: 1.2;
     padding: 0 1px;
-  }
-
-  .cal-dot {
-    width: 4px;
-    height: 4px;
   }
 
   .cal-form-row,

@@ -18,8 +18,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-20">
-    <link rel="stylesheet" href="style.css?v=20261225-20">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-21">
+    <link rel="stylesheet" href="style.css?v=20261225-21">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-20" defer></script>
+    <script src="js/theme.js?v=20261225-21" defer></script>
 </head>
 <body class="container">
 
@@ -72,12 +72,12 @@
     <!-- 阅读浮层由 js/note-modal.js 注入，页面里不再写一份 -->
 
     <footer>
-        <small class="footer-stat" id="heatSummary"></small>
+        <small class="footer-stat" id="todaySummary"></small>
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/purify.min.js?v=20261225-20"></script>
-    <script src="js/note-modal.js?v=20261225-20"></script>
+    <script src="assets/vendor/purify.min.js?v=20261225-21"></script>
+    <script src="js/note-modal.js?v=20261225-21"></script>
     <script>
 
     // ===== 首页笔记一览：一类一列，一条笔记一个方块，越往下越旧越浅 =====
@@ -86,10 +86,12 @@
     var MAX_PER_COL = 12; // 每列最多显示多少个方块（实际按屏幕高度再收）
 
     var heatGrid = document.getElementById('heatGrid');
-    var heatSummary = document.getElementById('heatSummary');
+    var todaySummary = document.getElementById('todaySummary');
     var heatTip = document.getElementById('heatTip');
     var heatTimeline = document.getElementById('heatTimeline');
     var heatById = {};
+    var todayTaskCount = 0;
+    var todaySb = null;
 
     var CAT_DEFS = [
         { v: 'general',  label: '通识' },
@@ -136,13 +138,6 @@
     }
 
     function renderHeat(notes) {
-        var total = notes.length;
-
-        // 本月（本地时区，当月 1 日至今）
-        var now = new Date();
-        var monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        var monthCount = 0;
-
         var byCat = {};
         CAT_DEFS.forEach(function (c) { byCat[c.v] = []; });
         heatById = {};
@@ -150,7 +145,6 @@
         notes.forEach(function (n) {
             byCat[normCat(n.category)].push(n);
             heatById[n.id] = n;
-            if (new Date(n.created_at) >= monthStart) monthCount++;
         });
 
         // 一类一列，列内按时间倒序：最新的压在最上面
@@ -272,10 +266,6 @@
                 draw(limit);
             }
         }
-
-        heatSummary.textContent = total === 0
-            ? 'No notes yet'
-            : monthCount + (monthCount === 1 ? ' note' : ' notes') + ' this month';
     }
 
     // ===== 悬停浮层：跟随鼠标显示标题 =====
@@ -471,15 +461,103 @@
         });
     }
 
-    function updateSummary() {
-        if (!monthNames || !monthNames.length) return;
-        var idx = anchorIndex();
-        var newest = monthNames[idx];
-        var oldestKey = monthNames[Math.min(idx + WINDOW_MONTHS - 1, monthNames.length - 1)].key;
-        var range = oldestKey === newest.key
-            ? newest.label
-            : monthLabel(oldestKey) + '–' + monthLabel(newest.key).replace(/^\d+年/, '');
-        heatSummary.textContent = range + ' · ' + (lastNotes ? lastNotes.length : 0) + ' 条';
+    // ===== 页脚：当前日期 + 当日日程数量（仅登录后读取，只展示条数） =====
+    var TODAY_TASKS_CACHE = 'bxd.cache.today-tasks.v1';
+
+    function localDateKey(d) {
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
+    function renderTodaySummary() {
+        var d = new Date();
+        var dateLabel = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+        todaySummary.textContent = dateLabel + ' · 今天有 ' + todayTaskCount + ' 条待处理任务';
+    }
+
+    function hasStoredSession() {
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i) || '';
+                if (k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > 0) return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    var supabaseLoading = null;
+    function loadSupabaseScript() {
+        if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
+        if (supabaseLoading) return supabaseLoading;
+        supabaseLoading = new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = 'assets/vendor/supabase.js';
+            s.onload = function () {
+                if (window.supabase && window.supabase.createClient) resolve(window.supabase);
+                else reject(new Error('登录组件初始化失败'));
+            };
+            s.onerror = function () { reject(new Error('登录组件加载失败')); };
+            document.head.appendChild(s);
+        });
+        return supabaseLoading;
+    }
+
+    function readTodayTaskCache(dateKey) {
+        try {
+            var raw = localStorage.getItem(TODAY_TASKS_CACHE);
+            if (!raw) return null;
+            var obj = JSON.parse(raw);
+            if (!obj || obj.date !== dateKey || typeof obj.count !== 'number' || obj.count < 0) return null;
+            return obj.count;
+        } catch (e) { return null; }
+    }
+
+    function writeTodayTaskCache(dateKey, count) {
+        try {
+            localStorage.setItem(TODAY_TASKS_CACHE, JSON.stringify({ date: dateKey, count: count }));
+        } catch (e) {}
+    }
+
+    async function loadTodayTasks() {
+        var dateKey = localDateKey(new Date());
+        if (!hasStoredSession()) {
+            todayTaskCount = 0;
+            renderTodaySummary();
+            return;
+        }
+        renderTodaySummary();
+        try {
+            await loadSupabaseScript();
+            if (!todaySb) {
+                todaySb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+                    auth: { persistSession: true, autoRefreshToken: true }
+                });
+                todaySb.auth.onAuthStateChange(function (_event, session) {
+                    if (!session || !session.user) {
+                        todayTaskCount = 0;
+                        renderTodaySummary();
+                    }
+                });
+            }
+            var sessionRes = await todaySb.auth.getSession();
+            var session = sessionRes && sessionRes.data && sessionRes.data.session;
+            if (!session || !session.user) {
+                todayTaskCount = 0;
+                renderTodaySummary();
+                return;
+            }
+            var cached = readTodayTaskCache(dateKey);
+            if (cached !== null) {
+                todayTaskCount = cached;
+                renderTodaySummary();
+            }
+            var res = await todaySb.from('calendar_events').select('id').eq('event_date', dateKey);
+            if (res.error) throw res.error;
+            todayTaskCount = (res.data || []).length;
+            writeTodayTaskCache(dateKey, todayTaskCount);
+            renderTodaySummary();
+        } catch (e) {
+            // 读取失败时保留缓存或 0，不影响首页其它内容
+        }
     }
 
     // ===== 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒） =====
@@ -528,7 +606,6 @@
         return apiGet(url).then(function (rows) {
             lastNotes = rows || [];
             renderHeat(lastNotes);
-            updateSummary();
             heatGrid.classList.remove('is-loading');
             writeCache({ at: Date.now(), anchor: anchorKey, months: monthNames, list: lastNotes });
         }).catch(function (e) {
@@ -548,7 +625,6 @@
             lastNotes = cached.list;
             renderTimeline();
             renderHeat(cached.list);
-            updateSummary();
         }
 
         // 第一枪只取时间戳：很轻，用来画时间条并确认有哪些月份
@@ -561,7 +637,6 @@
                 heatTimeline.hidden = true;
                 lastNotes = [];
                 renderHeat(lastNotes);
-                heatSummary.textContent = 'No notes yet';
                 return;
             }
 
@@ -571,9 +646,7 @@
 
             renderTimeline();
             return loadWindow();
-        }).catch(function () {
-            if (!cached) heatSummary.textContent = 'Stats unavailable';
-        });
+        }).catch(function () { });
     }
 
     // 点刻度：把那个月当窗口最新端，重新取数
@@ -598,9 +671,13 @@
     });
 
     loadHeat();
+    loadTodayTasks();
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) loadTodayTasks();
+    });
     </script>
 
-    <script src="/js/site-search.js?v=20261225-20" defer></script>
-    <script src="/js/pwa.js?v=20261225-20" defer></script>
+    <script src="/js/site-search.js?v=20261225-21" defer></script>
+    <script src="/js/pwa.js?v=20261225-21" defer></script>
 </body>
 </html>

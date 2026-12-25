@@ -12,9 +12,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-2">
-    <link rel="stylesheet" href="style.css?v=20261225-2">
-    <link rel="stylesheet" href="calendar.css?v=20261225-2">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-3">
+    <link rel="stylesheet" href="style.css?v=20261225-3">
+    <link rel="stylesheet" href="calendar.css?v=20261225-3">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -22,7 +22,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-2" defer></script>
+    <script src="js/theme.js?v=20261225-3" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -76,6 +76,7 @@
                     <p>新增、编辑、删除私密日程；设置提前提醒，或导出到系统日历。</p>
                 </hgroup>
                 <div class="admin-cal-actions">
+                    <button type="button" id="newEventBtn" class="cal-small-btn">新增日程</button>
                     <a href="calendar.html" class="cal-small-btn outline">返回 Calendar</a>
                     <button type="button" id="adminExportAll" class="outline cal-small-btn">导出全部 .ics</button>
                     <button type="button" id="adminLogout" class="outline cal-small-btn">登出</button>
@@ -94,76 +95,91 @@
                 </div>
             </div>
 
-            <div class="cal-admin-grid">
-                <section class="cal-panel">
-                    <h3 id="formTitle">新增日程</h3>
-                    <form id="eventForm" class="cal-event-form">
-                        <input type="hidden" id="evId">
-                        <label for="evTitle">标题</label>
-                        <input type="text" id="evTitle" maxlength="80" placeholder="例如：给儿子打疫苗" required>
-
-                        <div class="cal-form-row date-type">
-                            <div>
-                                <label for="evDate">日期</label>
-                                <input type="date" id="evDate" required>
-                            </div>
-                            <div>
-                                <label for="evType">类型</label>
-                                <select id="evType"></select>
-                            </div>
-                        </div>
-
-                        <div class="cal-form-row three">
-                            <label class="cal-form-check" for="evAllDay">
-                                <input type="checkbox" id="evAllDay">
-                                <span>全天</span>
-                            </label>
-                            <div>
-                                <label for="evStart">开始时间</label>
-                                <input type="time" id="evStart">
-                            </div>
-                            <div>
-                                <label for="evEnd">结束时间</label>
-                                <input type="time" id="evEnd">
-                            </div>
-                        </div>
-
-                        <label for="evRemind">提醒</label>
-                        <select id="evRemind"></select>
-
-                        <label for="evDetail">备注</label>
-                        <textarea id="evDetail" rows="3" maxlength="1000" placeholder="可留空"></textarea>
-
-                        <div class="cal-form-actions">
-                            <button type="submit" id="evSaveBtn">保存日程</button>
-                            <button type="button" id="evCancelBtn" class="outline" hidden>取消编辑</button>
-                        </div>
-                        <p id="evFormMsg" class="cal-form-msg" role="alert"></p>
-                    </form>
-                    <p class="cal-admin-hint">全天日程默认按当天 09:00 作为提醒基准；例如“提前 1 天”会在前一天 09:00 提醒。单次日程，不做重复规则。</p>
-                </section>
-
-                <section class="cal-panel">
-                    <h3>日程列表</h3>
-                    <div class="cal-admin-toolbar">
-                        <input type="month" id="filterMonth" aria-label="按月份筛选">
-                        <input type="search" id="filterSearch" placeholder="搜索标题或备注" aria-label="搜索日程">
-                        <button type="button" id="filterAll" class="outline">全部</button>
-                    </div>
-                    <div id="adminList" class="cal-admin-list"></div>
-                    <div id="adminEmpty" class="cal-day-empty" hidden>还没有日程，先在左侧新增一条。</div>
-                </section>
-            </div>
+            <section class="cal-panel">
+                <h3>日程列表</h3>
+                <div class="cal-admin-toolbar">
+                    <input type="month" id="filterMonth" aria-label="按月份筛选">
+                    <input type="search" id="filterSearch" placeholder="搜索标题或备注" aria-label="搜索日程">
+                    <button type="button" id="filterAll" class="outline">全部</button>
+                </div>
+                <div id="adminList" class="cal-admin-list"></div>
+                <div id="adminEmpty" class="cal-day-empty" hidden>还没有日程，点右上角“新增日程”添加一条。</div>
+            </section>
         </section>
     </main>
+
+    <!-- ===== 新增 / 编辑日程浮窗：沿用 Notes 管理页的新建笔记模式 ===== -->
+    <dialog id="eventDialog" class="editor-dialog cal-event-dialog" aria-labelledby="formTitle">
+        <form id="eventForm" class="editor-form">
+            <header class="editor-head">
+                <h3 id="formTitle">新增日程</h3>
+                <button type="button" id="evCloseBtn" class="editor-close" aria-label="关闭日程浮窗">×</button>
+            </header>
+
+            <div class="editor-body">
+                <input type="hidden" id="evId">
+
+                <div class="editor-row">
+                    <div>
+                        <label for="evTitle">标题</label>
+                        <input type="text" id="evTitle" maxlength="80" placeholder="例如：给儿子打疫苗" required>
+                    </div>
+                    <div>
+                        <label for="evType">类型</label>
+                        <select id="evType"></select>
+                    </div>
+                </div>
+
+                <div class="cal-dialog-grid">
+                    <div>
+                        <label for="evDate">日期</label>
+                        <input type="date" id="evDate" required>
+                    </div>
+                    <div>
+                        <label for="evRemind">提醒</label>
+                        <select id="evRemind"></select>
+                    </div>
+                </div>
+
+                <div class="cal-dialog-time-row" id="evTimeRow">
+                    <div>
+                        <label for="evStart">开始时间</label>
+                        <input type="time" id="evStart">
+                    </div>
+                    <div>
+                        <label for="evEnd">结束时间</label>
+                        <input type="time" id="evEnd">
+                    </div>
+                </div>
+
+                <label class="switch-row cal-event-switch" for="evAllDay">
+                    <input type="checkbox" role="switch" id="evAllDay">
+                    <span>全天日程</span>
+                </label>
+
+                <label for="evDetail">备注</label>
+                <textarea id="evDetail" rows="3" maxlength="1000" placeholder="可留空"></textarea>
+                <div class="field-hint">
+                    <span>全天日程按当天 09:00 计算提醒；页面关闭后不会提醒，可导出 .ics 到系统日历。</span>
+                </div>
+                <p id="evFormMsg" class="cal-form-msg" role="alert"></p>
+            </div>
+
+            <footer class="editor-foot">
+                <span class="editor-hint">Ctrl / ⌘ + Enter 保存</span>
+                <button type="button" id="evCancelBtn" class="outline">取消</button>
+                <button type="submit" id="evSaveBtn">保存日程</button>
+            </footer>
+        </form>
+    </dialog>
 
     <footer>
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-2"></script>
-    <script src="assets/vendor/supabase.js?v=20261225-2"></script>
-    <script src="js/calendar-common.js?v=20261225-2"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-3"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-3"></script>
+    <script src="js/calendar-common.js?v=20261225-3"></script>
     <script>
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
@@ -185,6 +201,10 @@
     var remindStatus = document.getElementById('adminRemindStatus');
 
     var form = document.getElementById('eventForm');
+    var eventDialog = document.getElementById('eventDialog');
+    var newEventBtn = document.getElementById('newEventBtn');
+    var evCloseBtn = document.getElementById('evCloseBtn');
+    var evTimeRow = document.getElementById('evTimeRow');
     var formTitle = document.getElementById('formTitle');
     var evId = document.getElementById('evId');
     var evTitle = document.getElementById('evTitle');
@@ -256,16 +276,33 @@
 
     function setFormMsg(msg) {
       evFormMsg.textContent = msg || '';
+      if (msg) showToast(msg, true);
     }
 
     function syncAllDay() {
       var all = evAllDay.checked;
       evStart.disabled = all;
       evEnd.disabled = all;
+      if (evTimeRow) evTimeRow.classList.toggle('is-disabled', all);
       if (all) {
         evStart.value = '';
         evEnd.value = '';
       }
+    }
+
+    function openEventDialog() {
+      if (!eventDialog.open) {
+        if (typeof eventDialog.showModal === 'function') eventDialog.showModal();
+        else eventDialog.setAttribute('open', '');
+      }
+      document.body.classList.add('dialog-open');
+      setTimeout(function () { try { evTitle.focus(); } catch (e) {} }, 30);
+    }
+
+    function closeEventDialog() {
+      if (eventDialog.open && typeof eventDialog.close === 'function') eventDialog.close();
+      else eventDialog.removeAttribute('open');
+      document.body.classList.remove('dialog-open');
     }
 
     function resetForm(defaultDate) {
@@ -278,7 +315,6 @@
       evDate.value = defaultDate || BxdCalendar.todayKey();
       formTitle.textContent = '新增日程';
       evSaveBtn.textContent = '保存日程';
-      evCancelBtn.hidden = true;
       setFormMsg('');
       syncAllDay();
     }
@@ -296,14 +332,9 @@
       evDetail.value = ev.detail || '';
       formTitle.textContent = '编辑日程';
       evSaveBtn.textContent = '保存修改';
-      evCancelBtn.hidden = false;
       setFormMsg('');
       syncAllDay();
-      if (window.matchMedia('(max-width: 900px)').matches) {
-        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        evTitle.focus();
-      }
+      openEventDialog();
     }
 
     function initReminderUi() {
@@ -383,7 +414,7 @@
         adminEmpty.hidden = false;
         adminEmpty.textContent = state.loadError
           ? ('读取日程失败：' + state.loadError)
-          : (state.events.length ? '没有符合筛选条件的日程。' : '还没有日程，先在左侧新增一条。');
+          : (state.events.length ? '没有符合筛选条件的日程。' : '还没有日程，点右上角“新增日程”添加一条。');
         return;
       }
       adminEmpty.hidden = true;
@@ -462,7 +493,10 @@
           showToast('删除失败：' + friendlyError(res.error), true);
           return;
         }
-        if (state.editingId === ev.id) resetForm();
+        if (state.editingId === ev.id) {
+          resetForm();
+          closeEventDialog();
+        }
         showToast('已删除');
         await loadEvents();
       } catch (e) {
@@ -519,6 +553,7 @@
         } catch (e) {}
         var keepDate = date;
         resetForm(keepDate);
+        closeEventDialog();
         showToast('日程已保存');
         await loadEvents();
       } catch (err) {
@@ -530,7 +565,35 @@
     });
 
     evAllDay.addEventListener('change', syncAllDay);
-    evCancelBtn.addEventListener('click', function () { resetForm(); });
+
+    newEventBtn.addEventListener('click', function () {
+      resetForm();
+      openEventDialog();
+    });
+
+    function cancelEdit() {
+      resetForm();
+      closeEventDialog();
+    }
+
+    evCancelBtn.addEventListener('click', cancelEdit);
+    evCloseBtn.addEventListener('click', cancelEdit);
+
+    // 浮窗只认「取消」和右上角 ×：点遮罩不关，Esc 也不关，避免误触丢失已填内容
+    eventDialog.addEventListener('cancel', function (e) { e.preventDefault(); });
+
+    // Ctrl / ⌘ + Enter 或 Ctrl / ⌘ + S 保存
+    form.addEventListener('keydown', function (e) {
+      var mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      var key = (e.key || '').toLowerCase();
+      if (key === 'enter' || key === 's') {
+        e.preventDefault();
+        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    });
+
     filterMonth.addEventListener('change', renderList);
     filterSearch.addEventListener('input', renderList);
     filterAll.addEventListener('click', function () {
@@ -561,6 +624,8 @@
     }
 
     function showLogin() {
+      if (eventDialog.open) closeEventDialog();
+      resetForm();
       loginView.hidden = false;
       appView.hidden = true;
       state.user = null;
@@ -574,6 +639,7 @@
 
     function showApp(user) {
       state.user = user;
+      if (eventDialog.open) closeEventDialog();
       loginView.hidden = true;
       appView.hidden = false;
       document.title = '日程管理 · bxd.info';
@@ -631,6 +697,6 @@
     buildSelects();
     resetForm();
     </script>
-    <script src="js/pwa.js?v=20261225-2" defer></script>
+    <script src="js/pwa.js?v=20261225-3" defer></script>
 </body>
 </html>

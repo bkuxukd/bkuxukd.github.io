@@ -854,6 +854,75 @@ dialog.cal-login-dialog::backdrop {
   color: rgb(var(--cal-life));
 }
 
+/* ===== 新增 / 编辑日程浮窗：沿用 Notes 编辑浮窗的卡片与顶底栏 ===== */
+.cal-event-dialog {
+  width: min(40rem, calc(100vw - 1.5rem));
+  max-width: 40rem;
+}
+
+.cal-event-dialog .editor-body {
+  padding-bottom: 0.85rem;
+}
+
+.cal-event-dialog label {
+  display: block;
+}
+
+.cal-dialog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.cal-dialog-grid input,
+.cal-dialog-grid select {
+  margin-bottom: 0.85rem;
+}
+
+.cal-dialog-time-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+  transition: opacity 0.15s ease;
+}
+
+.cal-dialog-time-row.is-disabled {
+  opacity: 0.45;
+}
+
+.cal-event-dialog input[type="date"],
+.cal-event-dialog input[type="time"] {
+  margin-bottom: 0.85rem;
+  font-size: 0.9rem;
+}
+
+.cal-event-dialog textarea {
+  margin-bottom: 0.35rem;
+  min-height: 5rem;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.cal-event-dialog .field-hint {
+  margin: 0 0 0.3rem;
+}
+
+.cal-event-dialog .cal-form-msg {
+  min-height: 0;
+  margin: 0.15rem 0 0.55rem;
+}
+
+.cal-event-dialog .switch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.85rem;
+}
+
+.cal-event-dialog .switch-row span {
+  font-size: 0.82rem;
+}
+
 @media (max-width: 900px) {
   .cal-shell,
   .cal-admin-grid {
@@ -972,5 +1041,20 @@ dialog.cal-login-dialog::backdrop {
 
   .cal-admin-item-actions {
     justify-content: flex-start;
+  }
+
+  .cal-dialog-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .cal-event-dialog .editor-body {
+    padding: 0.85rem 0.9rem 0.5rem;
+  }
+
+  .cal-event-dialog .editor-head,
+  .cal-event-dialog .editor-foot {
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
   }
 }

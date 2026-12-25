@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-6">
-    <link rel="stylesheet" href="style.css?v=20261225-6">
-    <link rel="stylesheet" href="calendar.css?v=20261225-6">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-7">
+    <link rel="stylesheet" href="style.css?v=20261225-7">
+    <link rel="stylesheet" href="calendar.css?v=20261225-7">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-6" defer></script>
+    <script src="js/theme.js?v=20261225-7" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -114,6 +114,8 @@
         <p id="calFootnote" class="cal-footnote">农历与节气由本地历法计算；法定节假日与调休以官方公布为准；天气为哈尔滨未来 15 天预报（Open-Meteo）。</p>
     </main>
 
+    <div id="calWxTip" class="cal-wx-tip" role="tooltip" aria-hidden="true"></div>
+
     <!-- ===== 当天日程浮层：沿用首页点击方块的弹窗样式，只在当天有日程时弹出 ===== -->
     <div id="calDayModal" class="heat-modal cal-day-modal" hidden>
         <div class="heat-modal-card cal-day-modal-card" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle">
@@ -152,8 +154,8 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-6"></script>
-    <script src="js/calendar-common.js?v=20261225-6"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-7"></script>
+    <script src="js/calendar-common.js?v=20261225-7"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -175,6 +177,7 @@
     var calDayModalLunar = document.getElementById('calDayModalLunar');
     var calDayModalWx = document.getElementById('calDayModalWx');
     var calDayModalBody = document.getElementById('calDayModalBody');
+    var calWxTip = document.getElementById('calWxTip');
     var calRemindBar = document.getElementById('calRemindBar');
     var calLegend = document.getElementById('calLegend');
     var calAuthState = document.getElementById('calAuthState');
@@ -374,7 +377,38 @@
       return text;
     }
 
+    function hideWxTip() {
+      if (!calWxTip) return;
+      calWxTip.classList.remove('show');
+      calWxTip.setAttribute('aria-hidden', 'true');
+    }
+
+    function placeWxTip(target) {
+      var r = target.getBoundingClientRect();
+      var tw = calWxTip.offsetWidth;
+      var th = calWxTip.offsetHeight;
+      var gap = 8;
+      var left = r.left + r.width / 2 - tw / 2;
+      var top = r.top - th - gap;
+      if (top < 8) top = r.bottom + gap;
+      if (left < 8) left = 8;
+      if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
+      if (top + th > window.innerHeight - 8) top = Math.max(8, window.innerHeight - th - 8);
+      calWxTip.style.left = Math.round(left) + 'px';
+      calWxTip.style.top = Math.round(top) + 'px';
+    }
+
+    function showWxTip(target) {
+      var text = target.getAttribute('data-wx-tip');
+      if (!text) { hideWxTip(); return; }
+      if (calWxTip.textContent !== text) calWxTip.textContent = text;
+      calWxTip.classList.add('show');
+      calWxTip.setAttribute('aria-hidden', 'false');
+      placeWxTip(target);
+    }
+
     function renderCalendar() {
+      hideWxTip();
       calTitle.textContent = state.year + '年' + state.month + '月';
       calGrid.innerHTML = '';
       var matrix = BxdCalendar.getMonthMatrix(state.year, state.month);
@@ -417,7 +451,7 @@
         if (wx) {
           var wxs = document.createElement('span');
           wxs.className = 'cal-day-wx kind-' + wx.kind;
-          wxs.title = WEATHER_LABELS[wx.kind] + ' · 最高 ' + fmtTemp(wx.max) + ' / 最低 ' + fmtTemp(wx.min);
+          wxs.setAttribute('data-wx-tip', WEATHER_LABELS[wx.kind] + ' · 最高 ' + fmtTemp(wx.max) + ' / 最低 ' + fmtTemp(wx.min));
           wxs.appendChild(makeWxIcon(wx.kind, 'cal-wx-icon'));
           wxs.appendChild(makeEl('span', 'cal-day-temp', fmtTemp(wx.max) + '/' + fmtTemp(wx.min)));
           btn.appendChild(wxs);
@@ -503,6 +537,7 @@
     }
 
     function openDayModal(key) {
+      hideWxTip();
       var list = state.loggedIn ? (state.eventsByDate[key] || []).slice().sort(eventStartSort) : [];
       var wx = state.weather[key] || null;
       if (!list.length && !wx) return;
@@ -809,8 +844,26 @@
     calGrid.addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('.cal-day') : null;
       if (!btn) return;
+      hideWxTip();
       selectDate(btn.getAttribute('data-date'));
     });
+
+    calGrid.addEventListener('mouseover', function (e) {
+      var wxEl = e.target.closest ? e.target.closest('.cal-day-wx') : null;
+      if (wxEl) showWxTip(wxEl);
+      else hideWxTip();
+    });
+
+    calGrid.addEventListener('mouseout', function (e) {
+      var wxEl = e.target.closest ? e.target.closest('.cal-day-wx') : null;
+      if (!wxEl) return;
+      if (e.relatedTarget && wxEl.contains(e.relatedTarget)) return;
+      hideWxTip();
+    });
+
+    calGrid.addEventListener('mouseleave', hideWxTip);
+    window.addEventListener('scroll', hideWxTip, true);
+    window.addEventListener('resize', hideWxTip);
 
     async function checkExistingSession() {
       if (!hasStoredSession()) return;
@@ -834,6 +887,6 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/pwa.js?v=20261225-6" defer></script>
+    <script src="js/pwa.js?v=20261225-7" defer></script>
 </body>
 </html>

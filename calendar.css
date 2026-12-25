@@ -135,29 +135,15 @@ a.cal-small-btn:hover {
 }
 
 .cal-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 1rem;
-  align-items: start;
-}
-
-.cal-main,
-.cal-side {
-  border: 1px solid var(--pico-muted-border-color);
-  border-radius: var(--pico-border-radius);
-  background: var(--pico-card-background-color);
+  display: block;
 }
 
 .cal-main {
-  padding: 0.9rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-background-color);
+  padding: 0.95rem;
   min-width: 0;
-}
-
-.cal-side {
-  padding: 0.9rem;
-  position: sticky;
-  top: 0.8rem;
-  min-height: 260px;
 }
 
 .cal-toolbar {
@@ -244,7 +230,7 @@ a.cal-small-btn:hover {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  min-height: 76px;
+  min-height: 94px;
   width: 100%;
   margin: 0;
   padding: 6px 6px 5px;
@@ -366,55 +352,38 @@ a.cal-small-btn:hover {
 .cal-dot.type-family { background: rgb(var(--cal-family)); }
 .cal-dot.type-music { background: rgb(var(--cal-music-type)); }
 
-.cal-side-head {
-  padding-bottom: 0.65rem;
-  border-bottom: 1px solid var(--pico-muted-border-color);
-  margin-bottom: 0.75rem;
+/* 当月日程浮层：复用首页 .heat-modal 结构，只补日历内的事件列表排版 */
+.cal-day-modal-card {
+  width: min(34rem, 100%);
 }
 
-.cal-sel-date {
-  margin: 0 0 0.2rem;
-  font-size: 0.98rem;
-  font-weight: 600;
-}
-
-.cal-sel-lunar {
-  margin: 0;
+.cal-day-modal-lunar {
+  margin: -0.2rem 0 0.75rem;
   font-size: 0.78rem;
-  color: var(--pico-muted-color);
   line-height: 1.5;
-}
-
-.cal-sel-holiday {
-  margin: 0.25rem 0 0;
-  font-size: 0.78rem;
-  color: rgb(var(--cal-life));
-}
-
-.cal-locked {
-  padding: 1rem 0.75rem;
-  border: 1px dashed var(--pico-muted-border-color);
-  border-radius: var(--pico-border-radius);
-  text-align: center;
-}
-
-.cal-locked p {
-  margin-bottom: 0.65rem;
-  font-size: 0.82rem;
   color: var(--pico-muted-color);
 }
 
-.cal-locked button {
-  width: auto;
+.cal-day-modal-body {
+  padding-right: 0.1rem;
+}
+
+.cal-day-modal-body .cal-event {
   margin: 0;
-  font-size: 0.8rem;
-  padding: 0.38rem 0.7rem;
 }
 
-.cal-day-empty {
-  padding: 0.8rem 0.2rem;
-  font-size: 0.82rem;
-  color: var(--pico-muted-color);
+.cal-day-modal-body .cal-event-meta {
+  margin-top: 0.25rem;
+  line-height: 1.4;
+}
+
+.cal-day-modal-body .cal-event-detail {
+  margin: 0.32rem 0 0;
+  line-height: 1.55;
+}
+
+.cal-day-modal-body .cal-event-actions {
+  margin-top: 0.35rem;
 }
 
 .cal-event-list {
@@ -425,6 +394,7 @@ a.cal-small-btn:hover {
 
 .cal-event {
   --ev-color: var(--cal-work);
+  margin: 0;
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--pico-muted-border-color);
   border-left: 3px solid rgb(var(--ev-color));
@@ -924,14 +894,8 @@ dialog.cal-login-dialog::backdrop {
 }
 
 @media (max-width: 900px) {
-  .cal-shell,
   .cal-admin-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .cal-side {
-    position: static;
-    min-height: 0;
   }
 }
 
@@ -957,8 +921,7 @@ dialog.cal-login-dialog::backdrop {
     justify-content: flex-start;
   }
 
-  .cal-main,
-  .cal-side {
+  .cal-main {
     padding: 0.65rem;
   }
 

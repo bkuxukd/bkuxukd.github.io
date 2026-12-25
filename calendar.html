@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-3">
-    <link rel="stylesheet" href="style.css?v=20261225-3">
-    <link rel="stylesheet" href="calendar.css?v=20261225-3">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-4">
+    <link rel="stylesheet" href="style.css?v=20261225-4">
+    <link rel="stylesheet" href="calendar.css?v=20261225-4">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-3" defer></script>
+    <script src="js/theme.js?v=20261225-4" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -90,24 +90,23 @@
                 </div>
                 <div id="calGrid" class="cal-grid" role="group" aria-label="月历"></div>
             </div>
-
-            <aside class="cal-side" id="calDayPanel" aria-live="polite">
-                <div class="cal-side-head">
-                    <p id="calSelDate" class="cal-sel-date"></p>
-                    <p id="calSelLunar" class="cal-sel-lunar"></p>
-                    <p id="calSelHoliday" class="cal-sel-holiday" hidden></p>
-                </div>
-                <div id="calDayEvents"></div>
-                <div id="calLocked" class="cal-locked">
-                    <p>日程属于私密内容，登录后查看。</p>
-                    <button type="button" id="calSideLoginBtn" class="outline">登录查看日程</button>
-                </div>
-                <div id="calDayEmpty" class="cal-day-empty" hidden>这一天没有安排。</div>
-            </aside>
         </section>
 
         <p id="calFootnote" class="cal-footnote">农历与节气由本地历法计算；法定节假日与调休以官方公布为准。</p>
     </main>
+
+    <!-- ===== 当天日程浮层：沿用首页点击方块的弹窗样式，只在当天有日程时弹出 ===== -->
+    <div id="calDayModal" class="heat-modal cal-day-modal" hidden>
+        <div class="heat-modal-card cal-day-modal-card" role="dialog" aria-modal="true" aria-labelledby="calDayModalTitle">
+            <div class="heat-modal-top">
+                <span class="heat-modal-meta" id="calDayModalMeta"></span>
+                <button type="button" class="heat-modal-close" id="calDayModalClose" aria-label="关闭日程浮窗">×</button>
+            </div>
+            <h3 class="heat-modal-title" id="calDayModalTitle"></h3>
+            <p class="cal-day-modal-lunar" id="calDayModalLunar"></p>
+            <div class="heat-modal-body cal-day-modal-body" id="calDayModalBody"></div>
+        </div>
+    </div>
 
     <dialog id="calLoginDialog" class="cal-login-dialog" aria-labelledby="calLoginTitle">
         <div class="cal-dialog-inner">
@@ -133,24 +132,25 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-3"></script>
-    <script src="js/calendar-common.js?v=20261225-3"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-4"></script>
+    <script src="js/calendar-common.js?v=20261225-4"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
+    var DEFAULT_FOOTNOTE = '农历与节气由本地历法计算；法定节假日与调休以官方公布为准。';
 
     var calGrid = document.getElementById('calGrid');
     var calTitle = document.getElementById('calTitle');
     var calPrev = document.getElementById('calPrev');
     var calNext = document.getElementById('calNext');
     var calToday = document.getElementById('calToday');
-    var calSelDate = document.getElementById('calSelDate');
-    var calSelLunar = document.getElementById('calSelLunar');
-    var calSelHoliday = document.getElementById('calSelHoliday');
-    var calDayEvents = document.getElementById('calDayEvents');
-    var calLocked = document.getElementById('calLocked');
-    var calDayEmpty = document.getElementById('calDayEmpty');
+    var calDayModal = document.getElementById('calDayModal');
+    var calDayModalMeta = document.getElementById('calDayModalMeta');
+    var calDayModalClose = document.getElementById('calDayModalClose');
+    var calDayModalTitle = document.getElementById('calDayModalTitle');
+    var calDayModalLunar = document.getElementById('calDayModalLunar');
+    var calDayModalBody = document.getElementById('calDayModalBody');
     var calRemindBar = document.getElementById('calRemindBar');
     var calLegend = document.getElementById('calLegend');
     var calAuthState = document.getElementById('calAuthState');
@@ -165,8 +165,7 @@
     var calLoginClose = document.getElementById('calLoginClose');
     var calEmail = document.getElementById('calEmail');
     var calPwd = document.getElementById('calPwd');
-    var calSideLoginBtn = document.getElementById('calSideLoginBtn');
-    var calFootnote = document.getElementById('calFootnote');
+        var calFootnote = document.getElementById('calFootnote');
 
     var supabase = null;
     var supabaseLoading = null;
@@ -180,10 +179,22 @@
       user: null,
       eventsByDate: {},
       loadedMonth: '',
-      loadError: ''
+      loadError: '',
+      pendingOpenDate: ''
     };
 
     function pad2(n) { return BxdCalendar.pad2(n); }
+
+    function showToast(msg, isErr) {
+      var old = document.querySelector('.cal-toast');
+      if (old) old.remove();
+      var t = document.createElement('div');
+      t.className = 'cal-toast is-show' + (isErr ? ' is-err' : '');
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(function () { t.classList.remove('is-show'); }, 2600);
+      setTimeout(function () { if (t.parentNode) t.remove(); }, 3000);
+    }
 
     function hasStoredSession() {
       try {
@@ -272,7 +283,6 @@
       calManageLink.hidden = !state.loggedIn;
       calRemindBtn.hidden = !state.loggedIn;
       calLegend.hidden = !state.loggedIn;
-      calLocked.hidden = state.loggedIn;
       if (reminderCtl) reminderCtl.updateButton();
     }
 
@@ -359,81 +369,77 @@
       return el;
     }
 
-    function renderSide() {
-      var key = state.selected;
+    function buildEventCard(ev) {
+      var type = BxdCalendar.typeDef(ev.type);
+      var card = makeEl('article', 'cal-event type-' + type.v);
+      var top = makeEl('div', 'cal-event-top');
+      top.appendChild(makeEl('h4', 'cal-event-title', ev.title || '未命名日程'));
+      top.appendChild(makeEl('span', 'cal-event-time', BxdCalendar.fmtEventTime(ev)));
+      card.appendChild(top);
+
+      var meta = makeEl('div', 'cal-event-meta');
+      meta.appendChild(makeEl('span', 'cal-event-type', type.label));
+      if (Number(ev.remind_minutes) >= 0) {
+        meta.appendChild(makeEl('span', '', '提醒：' + BxdCalendar.remindLabel(ev.remind_minutes)));
+      }
+      card.appendChild(meta);
+
+      if (ev.detail) {
+        card.appendChild(makeEl('p', 'cal-event-detail', ev.detail));
+      }
+
+      var actions = makeEl('div', 'cal-event-actions');
+      var expBtn = makeEl('button', 'outline', '导出 .ics');
+      expBtn.type = 'button';
+      expBtn.addEventListener('click', function () {
+        BxdCalendar.downloadICS([ev], 'bxd-event');
+      });
+      actions.appendChild(expBtn);
+      card.appendChild(actions);
+      return card;
+    }
+
+    function dayLunarLine(key) {
       var info = BxdCalendar.lunarInfo(key);
-      calSelDate.textContent = BxdCalendar.fmtFullDate(key);
-      var lunarText = '农历' + info.lunarText;
-      if (info.jieQi) lunarText += ' · ' + info.jieQi;
+      var text = '农历' + info.lunarText;
+      if (info.jieQi) text += ' · ' + info.jieQi;
       if (info.festivals && info.festivals.length) {
         var uniq = [];
         info.festivals.forEach(function (f) {
           if (f && uniq.indexOf(f) < 0 && f !== info.jieQi) uniq.push(f);
         });
-        if (uniq.length) lunarText += ' · ' + uniq.join('、');
+        if (uniq.length) text += ' · ' + uniq.join('、');
       }
-      calSelLunar.textContent = lunarText;
-      if (info.holidayName) {
-        calSelHoliday.hidden = false;
-        calSelHoliday.textContent = info.holidayName + (info.isWork ? ' · 调休上班' : ' · 放假');
-      } else {
-        calSelHoliday.hidden = true;
-        calSelHoliday.textContent = '';
-      }
+      if (info.holidayName) text += ' · ' + info.holidayName + (info.isWork ? '（调休上班）' : '（放假）');
+      return text;
+    }
 
-      calDayEvents.innerHTML = '';
-      if (!state.loggedIn) {
-        calLocked.hidden = false;
-        calDayEmpty.hidden = true;
-        return;
-      }
-      calLocked.hidden = true;
+    function openDayModal(key, evs) {
+      var list = (evs || []).slice().sort(eventStartSort);
+      if (!list.length) return;
+      calDayModalTitle.textContent = BxdCalendar.fmtFullDate(key);
+      calDayModalMeta.textContent = list.length + ' 项日程';
+      calDayModalLunar.textContent = dayLunarLine(key);
+      calDayModalBody.innerHTML = '';
+      var wrap = makeEl('div', 'cal-event-list');
+      list.forEach(function (ev) { wrap.appendChild(buildEventCard(ev)); });
+      calDayModalBody.appendChild(wrap);
+      calDayModal.hidden = false;
+      document.body.classList.add('dialog-open');
+      setTimeout(function () { try { calDayModalClose.focus(); } catch (e) {} }, 30);
+    }
 
-      if (state.loadError) {
-        var err = makeEl('p', 'cal-day-empty', state.loadError);
-        calDayEvents.appendChild(err);
-        calDayEmpty.hidden = true;
-        return;
-      }
+    function closeDayModal() {
+      if (!calDayModal || calDayModal.hidden) return;
+      calDayModal.hidden = true;
+      calDayModalBody.innerHTML = '';
+      document.body.classList.remove('dialog-open');
+    }
 
-      var evs = (state.eventsByDate[key] || []).slice().sort(eventStartSort);
-      if (!evs.length) {
-        calDayEmpty.hidden = false;
-        return;
-      }
-      calDayEmpty.hidden = true;
-
-      var list = makeEl('div', 'cal-event-list');
-      evs.forEach(function (ev) {
-        var type = BxdCalendar.typeDef(ev.type);
-        var card = makeEl('article', 'cal-event type-' + type.v);
-        var top = makeEl('div', 'cal-event-top');
-        top.appendChild(makeEl('h4', 'cal-event-title', ev.title || '未命名日程'));
-        top.appendChild(makeEl('span', 'cal-event-time', BxdCalendar.fmtEventTime(ev)));
-        card.appendChild(top);
-
-        var meta = makeEl('div', 'cal-event-meta');
-        meta.appendChild(makeEl('span', 'cal-event-type', type.label));
-        if (Number(ev.remind_minutes) >= 0) {
-          meta.appendChild(makeEl('span', '', '提醒：' + BxdCalendar.remindLabel(ev.remind_minutes)));
-        }
-        card.appendChild(meta);
-
-        if (ev.detail) {
-          card.appendChild(makeEl('p', 'cal-event-detail', ev.detail));
-        }
-
-        var actions = makeEl('div', 'cal-event-actions');
-        var expBtn = makeEl('button', 'outline', '导出 .ics');
-        expBtn.type = 'button';
-        expBtn.addEventListener('click', function () {
-          BxdCalendar.downloadICS([ev], 'bxd-event');
-        });
-        actions.appendChild(expBtn);
-        card.appendChild(actions);
-        list.appendChild(card);
-      });
-      calDayEvents.appendChild(list);
+    function maybeOpenDayModal(key) {
+      if (!state.loggedIn) return;
+      var evs = state.eventsByDate[key] || [];
+      if (evs.length) openDayModal(key, evs);
     }
 
     function showReminder(ev) {
@@ -465,7 +471,6 @@
         state.loadedMonth = '';
         state.loadError = '';
         renderCalendar();
-        renderSide();
         return;
       }
       var y = state.year, m = state.month;
@@ -486,9 +491,11 @@
         if (state.loadedMonth !== reqKey) return;
         if (res.error) {
           state.eventsByDate = {};
-          state.loadError = '读取日程失败：' + friendlyError(res.error);
+          state.loadError = friendlyError(res.error);
+          state.pendingOpenDate = '';
+          calFootnote.textContent = '读取日程失败：' + state.loadError;
+          showToast('读取日程失败：' + state.loadError, true);
           renderCalendar();
-          renderSide();
           return;
         }
         var map = {};
@@ -498,13 +505,19 @@
         });
         state.eventsByDate = map;
         state.loadError = '';
+        if (calFootnote.textContent.indexOf('读取日程失败') === 0) calFootnote.textContent = DEFAULT_FOOTNOTE;
         renderCalendar();
-        renderSide();
+        var pending = state.pendingOpenDate;
+        state.pendingOpenDate = '';
+        if (pending && pending === state.selected) maybeOpenDayModal(pending);
       } catch (e) {
         if (state.loadedMonth !== reqKey) return;
-        state.loadError = '读取日程失败：' + friendlyError(e);
+        state.eventsByDate = {};
+        state.loadError = friendlyError(e);
+        state.pendingOpenDate = '';
+        calFootnote.textContent = '读取日程失败：' + state.loadError;
+        showToast('读取日程失败：' + state.loadError, true);
         renderCalendar();
-        renderSide();
       }
     }
 
@@ -515,8 +528,9 @@
       state.eventsByDate = {};
       state.loadedMonth = '';
       state.loadError = '';
+      state.pendingOpenDate = '';
+      closeDayModal();
       renderCalendar();
-      renderSide();
       updateUrl();
       if (state.loggedIn) loadMonthEvents();
     }
@@ -526,11 +540,13 @@
       var d = BxdCalendar.parseDateKey(key);
       if (d.getFullYear() !== state.year || d.getMonth() + 1 !== state.month) {
         setMonth(d.getFullYear(), d.getMonth() + 1, key);
+        state.pendingOpenDate = key;
       } else {
         state.selected = key;
+        state.pendingOpenDate = '';
         renderCalendar();
-        renderSide();
         updateUrl();
+        maybeOpenDayModal(key);
       }
     }
 
@@ -585,16 +601,17 @@
           loadMonthEvents();
         } else {
           renderCalendar();
-          renderSide();
         }
       } else {
+        closeDayModal();
         if (reminderCtl) reminderCtl.stop();
         calRemindBar.hidden = true;
         state.eventsByDate = {};
         state.loadedMonth = '';
         state.loadError = '';
+        state.pendingOpenDate = '';
+        calFootnote.textContent = DEFAULT_FOOTNOTE;
         renderCalendar();
-        renderSide();
       }
     }
 
@@ -652,7 +669,14 @@
     calLoginDialog.addEventListener('cancel', function () { setLoginMsg(''); calPwd.value = ''; });
 
     calLoginBtn.addEventListener('click', openLogin);
-    calSideLoginBtn.addEventListener('click', openLogin);
+
+    calDayModalClose.addEventListener('click', closeDayModal);
+    calDayModal.addEventListener('click', function (e) {
+      if (e.target === calDayModal) closeDayModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !calDayModal.hidden) closeDayModal();
+    });
 
     calLogoutBtn.addEventListener('click', async function () {
       try {
@@ -690,10 +714,9 @@
     parseUrl();
     buildLegend();
     renderCalendar();
-    renderSide();
     updateAccountUi();
     checkExistingSession();
     </script>
-    <script src="js/pwa.js?v=20261225-3" defer></script>
+    <script src="js/pwa.js?v=20261225-4" defer></script>
 </body>
 </html>

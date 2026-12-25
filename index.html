@@ -18,8 +18,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-22">
-    <link rel="stylesheet" href="style.css?v=20261225-22">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-23">
+    <link rel="stylesheet" href="style.css?v=20261225-23">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-22" defer></script>
+    <script src="js/theme.js?v=20261225-23" defer></script>
 </head>
 <body class="container">
 
@@ -76,8 +76,8 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/purify.min.js?v=20261225-22"></script>
-    <script src="js/note-modal.js?v=20261225-22"></script>
+    <script src="assets/vendor/purify.min.js?v=20261225-23"></script>
+    <script src="js/note-modal.js?v=20261225-23"></script>
     <script>
 
     // ===== 首页笔记一览：一类一列，一条笔记一个方块，越往下越旧越浅 =====
@@ -91,7 +91,6 @@
     var heatTimeline = document.getElementById('heatTimeline');
     var heatById = {};
     var todayTaskCount = 0;
-    var todaySb = null;
 
     var CAT_DEFS = [
         { v: 'general',  label: '通识' },
@@ -461,7 +460,7 @@
         });
     }
 
-    // ===== 页脚：当前日期 + 当日日程数量（仅登录后读取，只展示条数） =====
+    // ===== 页脚：当前日期 + 当日日程数量（公开只读计数，仅展示条数） =====
     var TODAY_TASKS_CACHE = 'bxd.cache.today-tasks.v1';
 
     function localDateKey(d) {
@@ -472,33 +471,6 @@
         var d = new Date();
         var dateLabel = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
         todaySummary.textContent = dateLabel + ' · 今天有 ' + todayTaskCount + ' 条待处理任务';
-    }
-
-    function hasStoredSession() {
-        try {
-            for (var i = 0; i < localStorage.length; i++) {
-                var k = localStorage.key(i) || '';
-                if (k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > 0) return true;
-            }
-        } catch (e) {}
-        return false;
-    }
-
-    var supabaseLoading = null;
-    function loadSupabaseScript() {
-        if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
-        if (supabaseLoading) return supabaseLoading;
-        supabaseLoading = new Promise(function (resolve, reject) {
-            var s = document.createElement('script');
-            s.src = 'assets/vendor/supabase.js';
-            s.onload = function () {
-                if (window.supabase && window.supabase.createClient) resolve(window.supabase);
-                else reject(new Error('登录组件初始化失败'));
-            };
-            s.onerror = function () { reject(new Error('登录组件加载失败')); };
-            document.head.appendChild(s);
-        });
-        return supabaseLoading;
     }
 
     function readTodayTaskCache(dateKey) {
@@ -517,47 +489,31 @@
         } catch (e) {}
     }
 
-    async function loadTodayTasks() {
+    function loadTodayTasks() {
         var dateKey = localDateKey(new Date());
-        if (!hasStoredSession()) {
-            todayTaskCount = 0;
-            renderTodaySummary();
-            return;
-        }
+        var cached = readTodayTaskCache(dateKey);
+        if (cached !== null) todayTaskCount = cached;
         renderTodaySummary();
-        try {
-            await loadSupabaseScript();
-            if (!todaySb) {
-                todaySb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-                    auth: { persistSession: true, autoRefreshToken: true }
-                });
-                todaySb.auth.onAuthStateChange(function (_event, session) {
-                    if (!session || !session.user) {
-                        todayTaskCount = 0;
-                        renderTodaySummary();
-                    }
-                });
-            }
-            var sessionRes = await todaySb.auth.getSession();
-            var session = sessionRes && sessionRes.data && sessionRes.data.session;
-            if (!session || !session.user) {
-                todayTaskCount = 0;
-                renderTodaySummary();
-                return;
-            }
-            var cached = readTodayTaskCache(dateKey);
-            if (cached !== null) {
-                todayTaskCount = cached;
-                renderTodaySummary();
-            }
-            var res = await todaySb.from('calendar_events').select('id').eq('event_date', dateKey);
-            if (res.error) throw res.error;
-            todayTaskCount = (res.data || []).length;
-            writeTodayTaskCache(dateKey, todayTaskCount);
+        fetch(SUPABASE_URL + '/rest/v1/rpc/calendar_today_count', {
+            method: 'POST',
+            headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': 'Bearer ' + SUPABASE_KEY,
+                'Content-Type': 'application/json'
+            },
+            body: '{}'
+        }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(function (n) {
+            n = typeof n === 'number' ? n : parseInt(n, 10);
+            if (isNaN(n) || n < 0) return;
+            todayTaskCount = n;
+            writeTodayTaskCache(dateKey, n);
             renderTodaySummary();
-        } catch (e) {
-            // 读取失败时保留缓存或 0，不影响首页其它内容
-        }
+        }).catch(function () {
+            // 接口不可用时保留缓存或 0，不影响首页其它内容
+        });
     }
 
     // ===== 上次结果的本地缓存：先画出来，网络回来再刷新（跨境请求动辄一两秒） =====
@@ -677,7 +633,7 @@
     });
     </script>
 
-    <script src="/js/site-search.js?v=20261225-22" defer></script>
-    <script src="/js/pwa.js?v=20261225-22" defer></script>
+    <script src="/js/site-search.js?v=20261225-23" defer></script>
+    <script src="/js/pwa.js?v=20261225-23" defer></script>
 </body>
 </html>

@@ -76,6 +76,12 @@ header nav li {
   display: flex;
   align-items: center;
 }
+/* 导航文字统一收小一档：加入 Calendar 后仍保持一行、不拥挤 */
+header nav > ul:last-of-type > li > a:not(.nav-admin):not(.nav-icon) {
+  font-size: 0.9rem;
+  padding: 0.35rem 0.55rem;
+  line-height: 1.2;
+}
 .brand-logo {
   height: 2.5rem;
   width: auto;
@@ -833,6 +839,10 @@ header nav li {
   }
   .brand-logo {
     height: 2rem;
+  }
+  header nav > ul:last-of-type > li > a:not(.nav-admin):not(.nav-icon) {
+    font-size: 0.82rem;
+    padding: 0.3rem 0.4rem;
   }
   .hero {
     padding: 0.85rem 0 0.6rem;

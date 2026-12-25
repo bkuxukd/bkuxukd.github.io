@@ -1,10 +1,10 @@
 /* bxd.info Service Worker：页面外壳离线缓存（同源 GET 网络优先，失败回退缓存） */
-var CACHE_VERSION = 'bxd-shell-20261223-14';
+var CACHE_VERSION = 'bxd-shell-20261225-2';
 var CORE_ASSETS = [
-  '/', '/index.html', '/notes.html', '/quick.html', '/widget.html', '/404.html',
-  '/pico.min.css', '/style.css', '/widget.css', '/widget.js',
-  '/js/theme.js', '/js/note-modal.js', '/js/site-search.js', '/js/pwa.js', '/js/wake-lock.js',
-  '/assets/vendor/purify.min.js', '/assets/vendor/supabase.js',
+  '/', '/index.html', '/notes.html', '/calendar.html', '/quick.html', '/widget.html', '/404.html',
+  '/pico.min.css', '/style.css', '/widget.css', '/widget.js', '/calendar.css',
+  '/js/theme.js', '/js/note-modal.js', '/js/site-search.js', '/js/pwa.js', '/js/wake-lock.js', '/js/calendar-common.js',
+  '/assets/vendor/purify.min.js', '/assets/vendor/supabase.js', '/assets/vendor/lunar.js',
   '/site.webmanifest', '/favicon.ico', '/assets/icon-192.png', '/assets/icon-512.png'
 ];
 

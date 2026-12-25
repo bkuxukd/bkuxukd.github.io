@@ -28,6 +28,7 @@
   var PAGES = [
     { title: '首页', desc: '站点说明与入口', url: '/index.html', kw: 'home 首页 主页' },
     { title: 'Notes 笔记', desc: '公开笔记列表、标签与搜索', url: '/notes.html', kw: 'notes 笔记 文章 标签' },
+    { title: 'Calendar 日历', desc: '公历、农历、节气、节假日与私密日程', url: '/calendar.html', kw: 'calendar 日历 日程 农历 节气 节假日 天气' },
     { title: 'Quick 速记', desc: '登录后快速录入笔记', url: '/quick.html', kw: 'quick 速记 新建 保存 录入' },
     { title: 'Widget 工具', desc: '音乐练习与乐理小工具', url: '/widget.html', kw: 'widget 工具 组件 练习 乐理' },
     { title: '管理后台', desc: '笔记管理', url: '/admin-notes.html', kw: 'admin 后台 管理 登录' }

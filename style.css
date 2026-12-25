@@ -72,6 +72,10 @@ header nav {
 header nav ul {
   align-items: center;
 }
+/* 左侧 logo 组不参与收缩，避免窄屏被右侧导航挤扁 */
+header nav > ul:first-of-type {
+  flex-shrink: 0;
+}
 header nav li {
   display: flex;
   align-items: center;
@@ -836,13 +840,38 @@ header nav > ul:last-of-type > li > a:not(.nav-admin):not(.nav-icon) {
   /* 首屏压缩：导航、留白、标题一起收一收，让标题 + 热力图 + 页脚一屏放下 */
   header nav {
     margin-top: 0.5rem;
+    gap: 0.25rem;
+  }
+  header nav li {
+    padding: 0.25rem 0.12rem;
+  }
+  header nav > ul:first-of-type {
+    margin-left: -0.12rem;
+  }
+  header nav > ul:last-of-type {
+    margin-right: -0.12rem;
   }
   .brand-logo {
     height: 2rem;
+    width: 2rem;
+    min-width: 2rem;
+    max-width: none;
+    object-fit: contain;
   }
   header nav > ul:last-of-type > li > a:not(.nav-admin):not(.nav-icon) {
-    font-size: 0.82rem;
-    padding: 0.3rem 0.4rem;
+    margin: 0;
+    font-size: 0.78rem;
+    padding: 0.24rem;
+    line-height: 1.25;
+  }
+  header nav .nav-admin,
+  header nav .nav-search-btn,
+  header nav #themeBtn {
+    padding-left: 0.12rem;
+    padding-right: 0.12rem;
+  }
+  header nav .nav-admin::before {
+    margin-right: 0.25rem;
   }
   .hero {
     padding: 0.85rem 0 0.6rem;

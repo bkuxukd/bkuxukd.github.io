@@ -15,10 +15,10 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-18">
-    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-18">
-    <link rel="stylesheet" href="style.css?v=20261225-18">
-    <link rel="stylesheet" href="calendar.css?v=20261225-18">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-19">
+    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-19">
+    <link rel="stylesheet" href="style.css?v=20261225-19">
+    <link rel="stylesheet" href="calendar.css?v=20261225-19">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -26,7 +26,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-18" defer></script>
+    <script src="js/theme.js?v=20261225-19" defer></script>
 </head>
 <body class="container admin-page calendar-page">
 
@@ -121,17 +121,6 @@
             </div>
 
             <div id="tabPanelCalendar" class="admin-tab-panel" role="tabpanel" aria-labelledby="tabBtnCalendar" hidden>
-                <div class="cal-remind-panel">
-                    <div>
-                        <strong style="font-size:0.88rem;">页面提醒</strong>
-                        <p id="adminRemindStatus" class="cal-remind-status" role="status"></p>
-                    </div>
-                    <div class="cal-remind-actions">
-                        <button type="button" id="adminRemindBtn" class="outline cal-small-btn">开启页面提醒</button>
-                        <button type="button" id="adminTestBtn" class="outline cal-small-btn">测试通知</button>
-                    </div>
-                </div>
-
                 <section class="cal-panel">
                     <h3>日程列表</h3>
                     <div class="cal-admin-toolbar">
@@ -404,10 +393,10 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js?v=20261225-18"></script>
-    <script src="assets/vendor/quill.js?v=20261225-18"></script>
-    <script src="js/calendar-common.js?v=20261225-18"></script>
-    <script src="js/admin-calendar-panel.js?v=20261225-18"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-19"></script>
+    <script src="assets/vendor/quill.js?v=20261225-19"></script>
+    <script src="js/calendar-common.js?v=20261225-19"></script>
+    <script src="js/admin-calendar-panel.js?v=20261225-19"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -2587,7 +2576,7 @@
     baseline = snapshot();
     checkSession();
     </script>
-    <script src="/js/site-search.js?v=20261225-18" defer></script>
-    <script src="/js/pwa.js?v=20261225-18" defer></script>
+    <script src="/js/site-search.js?v=20261225-19" defer></script>
+    <script src="/js/pwa.js?v=20261225-19" defer></script>
 </body>
 </html>

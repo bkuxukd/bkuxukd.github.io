@@ -4,9 +4,6 @@
     var lunarPromise = null;
     var notesChangedEventName = 'bxd:calendar-changed';
     var exportAllBtn = document.getElementById('adminExportAll');
-    var remindBtn = document.getElementById('adminRemindBtn');
-    var testBtn = document.getElementById('adminTestBtn');
-    var remindStatus = document.getElementById('adminRemindStatus');
 
     var form = document.getElementById('eventForm');
     var eventDialog = document.getElementById('eventDialog');
@@ -40,7 +37,6 @@
       editingId: '',
       idParamApplied: false,
       newParamApplied: false,
-      reminderCtl: null,
       loaded: false,
       loading: false,
       loadPromise: null,
@@ -363,25 +359,6 @@
       setFormMsg('');
       syncAllDay();
       openEventDialog();
-    }
-
-    function initReminderUi() {
-      if (state.reminderCtl) {
-        state.reminderCtl.updateButton();
-        try {
-          if (!state.reminderCtl.active &&
-              localStorage.getItem('bxd.calendar.reminder') === 'on' &&
-              window.Notification && window.Notification.permission === 'granted') {
-            state.reminderCtl.start();
-          }
-        } catch (e) {}
-        return;
-      }
-      state.reminderCtl = BxdCalendar.initReminder(supabase, {
-        button: remindBtn,
-        onStatus: function (msg) { remindStatus.textContent = msg; },
-        onRemind: function (ev) { showToast('日程提醒：' + (ev.title || '未命名日程')); }
-      });
     }
 
     async function loadEvents() {
@@ -778,11 +755,6 @@
       showToast('已导出全部 ' + state.events.length + ' 条日程');
     });
 
-    testBtn.addEventListener('click', function () {
-      if (!state.reminderCtl) initReminderUi();
-      if (state.reminderCtl) state.reminderCtl.sendTest();
-    });
-
     function applyIdParam() {
       if (state.idParamApplied) return;
       var params = new URLSearchParams(location.search);
@@ -862,7 +834,6 @@
         syncNotesBtn.disabled = false;
         syncNotesBtn.textContent = '同步日程笔记';
       }
-      initReminderUi();
       ensureLunar().catch(function () {});
     }
 
@@ -880,7 +851,6 @@
       state.loadError = '';
       state.weather = {};
       state.weatherLoaded = false;
-      if (state.reminderCtl) state.reminderCtl.stop();
       if (adminList) adminList.innerHTML = '';
       if (adminEmpty) {
         adminEmpty.hidden = false;

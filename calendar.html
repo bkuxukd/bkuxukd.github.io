@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-14">
-    <link rel="stylesheet" href="style.css?v=20261225-14">
-    <link rel="stylesheet" href="calendar.css?v=20261225-14">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-15">
+    <link rel="stylesheet" href="style.css?v=20261225-15">
+    <link rel="stylesheet" href="calendar.css?v=20261225-15">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-14" defer></script>
+    <script src="js/theme.js?v=20261225-15" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -80,7 +80,6 @@
         <section class="cal-top">
             <hgroup>
                 <h2>Calendar</h2>
-                <p>公历 · 农历 · 节气 · 节假日；日程为私密内容，登录后查看</p>
             </hgroup>
             <div class="cal-account" id="calAccount">
                 <span id="calAuthState" class="cal-auth-state">未登录</span>
@@ -111,7 +110,7 @@
             </div>
         </section>
 
-        <p id="calFootnote" class="cal-footnote">农历与节气由本地历法计算；法定节假日与调休以官方公布为准；天气为哈尔滨未来 15 天预报（Open-Meteo）。</p>
+        <p id="calFootnote" class="cal-footnote" aria-live="polite"></p>
     </main>
 
     <div id="calWxTip" class="cal-wx-tip" role="tooltip" aria-hidden="true"></div>
@@ -138,7 +137,6 @@
             <div class="cal-dialog-head">
                 <div>
                     <h3 id="calLoginTitle">登录查看日程</h3>
-                    <p>登录后才会读取你的私密日程，未登录时只显示公历、农历、节气与节假日。</p>
                 </div>
                 <button type="button" id="calLoginClose" class="cal-dialog-close" aria-label="关闭登录窗口">×</button>
             </div>
@@ -157,13 +155,13 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-14"></script>
-    <script src="js/calendar-common.js?v=20261225-14"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-15"></script>
+    <script src="js/calendar-common.js?v=20261225-15"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
-    var DEFAULT_FOOTNOTE = '农历与节气由本地历法计算；法定节假日与调休以官方公布为准；天气为哈尔滨未来 15 天预报（Open-Meteo）。';
+    var DEFAULT_FOOTNOTE = '';
     var WEATHER_CACHE_KEY = 'bxd.calendar.weather.v1';
     var WEATHER_TTL = 2 * 60 * 60 * 1000;
     var WEATHER_LABELS = BxdCalendar.WEATHER_LABELS;
@@ -850,7 +848,7 @@
         if (supabase) await supabase.auth.signOut();
       } catch (e) {}
       setLoggedIn(null);
-      calFootnote.textContent = '已登出，当前只显示公开日历信息。';
+      calFootnote.textContent = '已登出';
     });
 
     calPrev.addEventListener('click', function () { changeMonth(-1); });
@@ -903,7 +901,7 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/site-search.js?v=20261225-14" defer></script>
-    <script src="js/pwa.js?v=20261225-14" defer></script>
+    <script src="js/site-search.js?v=20261225-15" defer></script>
+    <script src="js/pwa.js?v=20261225-15" defer></script>
 </body>
 </html>

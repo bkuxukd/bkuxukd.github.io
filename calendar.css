@@ -592,6 +592,7 @@ a.cal-small-btn:hover {
   height: auto;
 }
 
+.cal-footnote:empty { display: none; }
 .cal-footnote {
   margin: 0.8rem 0 0;
   font-size: 0.72rem;

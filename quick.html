@@ -20,8 +20,8 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-14">
-    <link rel="stylesheet" href="style.css?v=20261225-14">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-15">
+    <link rel="stylesheet" href="style.css?v=20261225-15">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -29,7 +29,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-14" defer></script>
+    <script src="js/theme.js?v=20261225-15" defer></script>
     <style>
     /* 这一页只给手机用，样式就近放，不往 style.css 里加 */
     body.quick-page { padding-bottom: 2rem; }
@@ -68,6 +68,7 @@
     }
     .quick-status.ok { color: var(--pico-primary); }
     .quick-status.err { color: #e05555; }
+    .quick-hint:has(#qDraftHint:empty) { display: none; }
     .quick-hint {
         margin: 0.2rem 0 0;
         font-size: 0.72rem;
@@ -107,7 +108,6 @@
         <section>
             <hgroup>
                 <h2>Quick</h2>
-                <p class="quick-lead">随手记一条。标题可以不填，会自动取正文开头。</p>
             </hgroup>
         </section>
 
@@ -132,7 +132,7 @@
             </label>
 
             <label for="qBody">正文</label>
-            <textarea id="qBody" placeholder="想到什么写什么，换行会保留"></textarea>
+            <textarea id="qBody"></textarea>
 
             <div class="quick-row">
                 <label for="qCat">分类
@@ -151,12 +151,12 @@
 
             <label>
                 <input type="checkbox" id="qPublic" checked>
-                公开（不勾就是私密，自己在后台能看到）
+                公开
             </label>
 
             <button type="button" id="qSave" class="quick-save">保存</button>
             <p class="quick-status" id="qStatus" role="status" aria-live="polite"></p>
-            <p class="quick-hint"><span id="qDraftHint">内容会自动暂存在本机，保存成功后清空。</span> · Ctrl+Enter 保存</p>
+            <p class="quick-hint"><span id="qDraftHint"></span></p>
         </section>
     </main>
 
@@ -166,7 +166,7 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/supabase.js?v=20261225-14"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-15"></script>
     <script>
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
@@ -268,7 +268,7 @@
         var tags = qTags.value;
         if (!title.trim() && !body.trim() && !tags.trim()) {
             try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
-            setDraftHint('内容会自动暂存在本机，保存成功后清空。');
+            setDraftHint('');
             return;
         }
         try {
@@ -294,7 +294,7 @@
     function clearDraft() {
         if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
         try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
-        setDraftHint('内容会自动暂存在本机，保存成功后清空。');
+        setDraftHint('');
     }
 
     function restoreDraft() {
@@ -453,7 +453,7 @@
     });
 
     </script>
-    <script src="/js/site-search.js?v=20261225-14" defer></script>
-    <script src="/js/pwa.js?v=20261225-14" defer></script>
+    <script src="/js/site-search.js?v=20261225-15" defer></script>
+    <script src="/js/pwa.js?v=20261225-15" defer></script>
 </body>
 </html>

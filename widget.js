@@ -5336,7 +5336,7 @@ var earReady = false;
                 render();
                 syncScaleContext('scale', currentCtx());
                 saveScale();
-                nowEl.textContent = '把位窗已移动；「试听」按一个八度上下行播放。';
+                nowEl.textContent = '把位窗已移动';
             }
 
             rootSel.addEventListener('change', function () {
@@ -5346,7 +5346,7 @@ var earReady = false;
                 render();
                 syncScaleContext('scale', currentCtx());
                 saveScale();
-                nowEl.textContent = '点任意位置试听；「试听」按一个八度上下行播放。';
+                nowEl.textContent = '';
             });
             modeSel.addEventListener('change', function () {
                 modeSel.blur();
@@ -5355,7 +5355,7 @@ var earReady = false;
                 render();
                 syncScaleContext('scale', currentCtx());
                 saveScale();
-                nowEl.textContent = '点任意位置试听；「试听」按一个八度上下行播放。';
+                nowEl.textContent = '';
             });
             rangeSel.addEventListener('change', function () {
                 stopSeq(true);
@@ -5742,7 +5742,7 @@ var earReady = false;
                 }
                 var dirName = dirVal === 'up' ? '上行' : dirVal === 'down' ? '下行' : '上下行';
                 nowEl.textContent = '共 ' + seq.length + ' 个音 · ' + patternLabel() + ' · ' + subdivLabel() +
-                    ' · ' + dirName + ' · 点「开始」跟着高亮弹';
+                    ' · ' + dirName;
             }
 
             function clickAt(c, t, accent) {
@@ -7209,7 +7209,7 @@ var earReady = false;
                 var KB_LO = 60;
                 var KB_HI = 84;
                 var WHITE_N = 15;
-                var DEFAULT_TIP = '点琴键也可以单独试听；蓝色圆点是当前对照的音。';
+                var DEFAULT_TIP = '';
 
                 // 只取能在 C4–C6 两个八度内完整摆下的和弦（九和弦会跨到键盘外）
                 var CHORD_LIST = CHORD.TYPES.filter(function (t) {
@@ -8349,7 +8349,7 @@ var earReady = false;
                     if (!slotA) slotA = take.id;
                     else slotB = take.id;
                     refreshAll();
-                    setStatus('已保存第 ' + take.n + ' 条（' + fmtTime(dur) + '）· 点条目回放，或设为 A / B 对比');
+                    setStatus('已保存第 ' + take.n + ' 条（' + fmtTime(dur) + '）');
                 }
                 function startRecording() {
                     if (isRecording) return;
@@ -8398,7 +8398,7 @@ var earReady = false;
                         maxSel.disabled = true;
                         timeEl.classList.add('is-rec');
                         timeEl.textContent = '00:00';
-                        setStatus('录音中… 最长 ' + maxSeconds() + ' 秒，点「停止录音」结束');
+                        setStatus('录音中… 最长 ' + maxSeconds() + ' 秒');
                         recTimer = setInterval(updateRecTime, 200);
                         recAutoTimer = setTimeout(function () {
                             if (isRecording) stopRecording();
@@ -8703,7 +8703,7 @@ var earReady = false;
                     seek.disabled = !has;
                     if (!has) {
                         if (titleEl) titleEl.textContent = '还没有选择音频';
-                        if (subEl) subEl.textContent = '本地文件 · 只在本机播放 · 刷新页面后列表清空';
+                        if (subEl) subEl.textContent = '';
                         curEl.textContent = '00:00';
                         durEl.textContent = '00:00';
                         fillEl.style.width = '0%';
@@ -9311,20 +9311,6 @@ var earReady = false;
             })();
             return playerApi;
         }
-
-        // 把各工具卡底部的长说明收进「说明」折叠条
-        (function initHintCollapse() {
-            var hints = document.querySelectorAll('.widget-card .widget-hint');
-            Array.prototype.forEach.call(hints, function (p) {
-                var box = document.createElement('details');
-                box.className = 'widget-hint-box';
-                var sum = document.createElement('summary');
-                sum.textContent = '说明';
-                p.parentNode.insertBefore(box, p);
-                box.appendChild(sum);
-                box.appendChild(p);
-            });
-        })();
 
         // 左侧工具导航：切换右侧面板（默认鼓机）
         // ===================================================================

@@ -15,10 +15,10 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-14">
-    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-14">
-    <link rel="stylesheet" href="style.css?v=20261225-14">
-    <link rel="stylesheet" href="calendar.css?v=20261225-14">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-15">
+    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-15">
+    <link rel="stylesheet" href="style.css?v=20261225-15">
+    <link rel="stylesheet" href="calendar.css?v=20261225-15">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -26,7 +26,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-14" defer></script>
+    <script src="js/theme.js?v=20261225-15" defer></script>
 </head>
 <body class="container admin-page calendar-page">
 
@@ -63,7 +63,6 @@
             <div class="admin-login">
                 <hgroup>
                     <h2>管理员登录</h2>
-                    <p>仅登录后的管理员可以发布、编辑或删除笔记。</p>
                 </hgroup>
                 <form id="loginForm">
                     <label for="loginEmail">邮箱</label>
@@ -83,8 +82,6 @@
                         <button type="button" id="tabBtnNotes" class="admin-tab is-active" role="tab" aria-selected="true" aria-controls="tabPanelNotes">笔记管理</button>
                         <button type="button" id="tabBtnCalendar" class="admin-tab" role="tab" aria-selected="false" aria-controls="tabPanelCalendar">日程管理</button>
                     </div>
-                    <p id="tabDescNotes" class="admin-tab-desc">点「新建笔记」或列表里的「编辑」，在浮窗里写。</p>
-                    <p id="tabDescCalendar" class="admin-tab-desc" hidden>新增、编辑、删除私密日程；保存后自动同步为私密笔记（分类：日程）。</p>
                 </div>
                 <div class="admin-head-tools">
                     <div class="admin-actions" id="notesActions">
@@ -127,7 +124,6 @@
                 <div class="cal-remind-panel">
                     <div>
                         <strong style="font-size:0.88rem;">页面提醒</strong>
-                        <p>打开站点页面时弹系统通知；页面关闭后不会提醒，请导出 .ics 到系统日历作为可靠兜底。</p>
                         <p id="adminRemindStatus" class="cal-remind-status" role="status"></p>
                     </div>
                     <div class="cal-remind-actions">
@@ -149,7 +145,7 @@
                         <button type="button" id="filterAll" class="outline">全部</button>
                     </div>
                     <div id="adminList" class="cal-admin-list"></div>
-                    <div id="adminEmpty" class="cal-day-empty" hidden>还没有日程，点右上角“新增日程”添加一条。</div>
+                    <div id="adminEmpty" class="cal-day-empty" hidden>还没有日程</div>
                 </section>
             </div>
         </section>
@@ -180,15 +176,8 @@
                     </div>
                 </div>
 
-                <div id="autoNoteNotice" class="field-hint" hidden>
-                    <span>这是日程自动生成的笔记；下次同步或修改日程时，会按当天日程重新生成摘要和正文。</span>
-                </div>
-
                 <label for="noteTags">标签</label>
                 <input type="text" id="noteTags" name="tags" placeholder="用逗号或空格分隔，如：supabase 前端 折腾">
-                <div class="field-hint">
-                    <span>不填也行；标签用来跨分类聚合，可在 Tags 页看热词</span>
-                </div>
                 <div id="tagSuggest" class="tag-suggest" aria-label="已有标签，点一下加进输入框"></div>
 
                 <label>内容</label>
@@ -196,7 +185,6 @@
                     <div id="editor"></div>
                 </div>
                 <div class="field-hint">
-                    <span>链接与图片均需 https:// 地址；正文写 [[笔记标题]] 可链到另一篇公开笔记</span>
                     <span id="charCount">0 字</span>
                 </div>
 
@@ -207,7 +195,6 @@
             </div>
 
             <footer class="editor-foot">
-                <span class="editor-hint">Ctrl / ⌘ + Enter 保存</span>
                 <button type="button" id="cancelEditBtn" class="outline">取消</button>
                 <button type="submit" id="submitBtn">保存笔记</button>
             </footer>
@@ -223,37 +210,31 @@
             </header>
 
             <div class="editor-body">
-                <p class="export-lead">把全部笔记导到本机，共 <strong id="exportCount">0</strong> 条，含未公开的。</p>
+                <p class="export-lead">共 <strong id="exportCount">0</strong> 条</p>
 
                 <div class="export-list">
                     <div class="export-opt export-opt-primary">
                         <div class="export-opt-text">
                             <h4>整包 zip</h4>
-                            <p>一个压缩包：每篇笔记一个 .md，外加完整 JSON 和说明文件。存网盘、移动硬盘用这个。</p>
                         </div>
                         <button type="button" id="exportZipBtn">下载整包</button>
                     </div>
                     <div class="export-opt">
                         <div class="export-opt-text">
                             <h4>JSON 完整备份</h4>
-                            <p>原始数据：id、分类、公开状态、正文 HTML、创建时间。</p>
                         </div>
                         <button type="button" id="exportJsonBtn" class="outline">下载 JSON</button>
                     </div>
                     <div class="export-opt">
                         <div class="export-opt-text">
                             <h4>Markdown 文本</h4>
-                            <p>一条笔记一节，正文转成 Markdown，便于阅读与迁移。</p>
                         </div>
                         <button type="button" id="exportMdBtn" class="outline">下载 Markdown</button>
                     </div>
                 </div>
 
-                <p class="export-note">文件直接存到本机下载目录，不经过其他服务器。</p>
-
                 <div class="import-box">
                     <h4>从 JSON 备份恢复</h4>
-                    <p class="export-note">选择导出的 bxd-notes-*.json 文件。默认按 ID 合并，跳过线上已有的笔记。</p>
                     <input type="file" id="importFile" accept=".json,application/json" hidden>
                     <div class="import-row">
                         <button type="button" id="importPickBtn" class="outline">选择 JSON 文件</button>
@@ -275,7 +256,6 @@
             </div>
 
             <footer class="editor-foot">
-                <span class="editor-hint">文件名带当天日期</span>
                 <button type="button" id="exportCloseBtn" class="outline">关闭</button>
             </footer>
         </div>
@@ -289,7 +269,7 @@
                 <button type="button" id="closeTagBtn" class="editor-close" aria-label="关闭标签整理">×</button>
             </header>
             <div class="editor-body">
-                <p class="export-lead">当前共 <strong id="tagTotal">0</strong> 个标签。重命名或合并会同步改所有用到该标签的笔记。</p>
+                <p class="export-lead">当前共 <strong id="tagTotal">0</strong> 个标签</p>
 
                 <div class="tag-tool-card">
                     <div class="tag-tool-row">
@@ -303,7 +283,6 @@
                         </div>
                         <button type="button" id="tagRenameBtn">重命名</button>
                     </div>
-                    <p class="field-hint"><span>新名字如果已经是现有标签，会自动合并过去</span></p>
                 </div>
 
                 <div class="tag-tool-card">
@@ -318,14 +297,13 @@
                         </div>
                         <button type="button" id="tagMergeBtn">合并</button>
                     </div>
-                    <p class="field-hint"><span>合并后旧标签消失，相关笔记只保留目标标签</span></p>
                 </div>
 
                 <div class="tag-tool-card tag-clean-card">
                     <div class="tag-clean-row">
                         <div>
                             <strong>清理空标签</strong>
-                            <p class="field-hint" id="tagCleanInfo">检查空值、重复和超长项</p>
+                            <p class="field-hint" id="tagCleanInfo"></p>
                         </div>
                         <button type="button" id="tagCleanBtn" class="outline">清理空标签</button>
                     </div>
@@ -335,7 +313,6 @@
                 <div id="tagManageList" class="tag-manage-list"></div>
             </div>
             <footer class="editor-foot">
-                <span class="editor-hint">点下方标签可填入重命名栏</span>
                 <button type="button" id="tagCloseBtn" class="outline">关闭</button>
             </footer>
         </div>
@@ -349,11 +326,10 @@
                 <button type="button" id="closeLinkCheckBtn" class="editor-close" aria-label="关闭内链检查">×</button>
             </header>
             <div class="editor-body">
-                <p class="export-lead" id="linkCheckSummary">正在检查正文里的 [[标题]]…</p>
+                <p class="export-lead" id="linkCheckSummary">正在检查…</p>
                 <div id="linkCheckList" class="link-check-list"></div>
             </div>
             <footer class="editor-foot">
-                <span class="editor-hint">只检查公开页能跳转的公开笔记</span>
                 <button type="button" id="linkRecheckBtn" class="outline">重新检查</button>
                 <button type="button" id="linkCheckCloseBtn" class="outline">关闭</button>
             </footer>
@@ -411,14 +387,10 @@
 
                 <label for="evDetail">备注</label>
                 <textarea id="evDetail" rows="3" maxlength="1000" placeholder="可留空"></textarea>
-                <div class="field-hint">
-                    <span>全天日程按当天 09:00 计算提醒；页面关闭后不会提醒，可导出 .ics 到系统日历。</span>
-                </div>
                 <p id="evFormMsg" class="cal-form-msg" role="alert"></p>
             </div>
 
             <footer class="editor-foot">
-                <span class="editor-hint">Ctrl / ⌘ + Enter 保存</span>
                 <button type="button" id="evCancelBtn" class="outline">取消</button>
                 <button type="submit" id="evSaveBtn">保存日程</button>
             </footer>
@@ -432,10 +404,10 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js?v=20261225-14"></script>
-    <script src="assets/vendor/quill.js?v=20261225-14"></script>
-    <script src="js/calendar-common.js?v=20261225-14"></script>
-    <script src="js/admin-calendar-panel.js?v=20261225-14"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-15"></script>
+    <script src="assets/vendor/quill.js?v=20261225-15"></script>
+    <script src="js/calendar-common.js?v=20261225-15"></script>
+    <script src="js/admin-calendar-panel.js?v=20261225-15"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -461,8 +433,6 @@
     var tabPanelCalendar = document.getElementById('tabPanelCalendar');
     var notesActions = document.getElementById('notesActions');
     var calendarActions = document.getElementById('calendarActions');
-    var tabDescNotes = document.getElementById('tabDescNotes');
-    var tabDescCalendar = document.getElementById('tabDescCalendar');
     var currentAdminTab = 'notes';
     var notesNeedsRefresh = false;
     var loginForm = document.getElementById('loginForm');
@@ -475,7 +445,6 @@
     var noteTags = document.getElementById('noteTags');
     var noteContent = document.getElementById('editor'); // 富文本编辑区（Quill 接管）
     var isPublic = document.getElementById('isPublic');
-    var autoNoteNotice = document.getElementById('autoNoteNotice');
     var submitBtn = document.getElementById('submitBtn');
     var cancelEditBtn = document.getElementById('cancelEditBtn');
     var logoutBtn = document.getElementById('logoutBtn');
@@ -745,8 +714,9 @@
 
         var report = tagCleanReport();
         if (tagCleanInfo) {
-            tagCleanInfo.textContent = '空标签 ' + report.empty + ' 个' +
-                (report.updates.length ? ' · ' + report.updates.length + ' 条笔记可整理' : ' · 暂无需要清理的项');
+            tagCleanInfo.textContent = (report.empty || report.updates.length)
+                ? ('空标签 ' + report.empty + ' 个' + (report.updates.length ? ' · ' + report.updates.length + ' 条笔记可整理' : ''))
+                : '';
         }
         if (tagCleanBtn && !tagBusy) tagCleanBtn.disabled = report.updates.length === 0;
         if (tagRenameBtn && !tagBusy) tagRenameBtn.disabled = !tags.length;
@@ -920,8 +890,6 @@
                 rep.issues.length + ' 处问题';
             if (rep.issues.length) {
                 text += '（未找到 ' + missing + ' · 目标未公开 ' + priv + '）';
-            } else {
-                text += '，全部可正常跳转。';
             }
             linkCheckSummary.textContent = text + '。';
         }
@@ -930,7 +898,7 @@
         if (!rep.issues.length) {
             var ok = document.createElement('div');
             ok.className = 'link-check-ok';
-            ok.textContent = (allNotes || []).length ? '没有发现断链，正文里的 [[标题]] 都能找到对应的公开笔记。' : '还没有笔记可检查。';
+            ok.textContent = (allNotes || []).length ? '没有发现断链' : '还没有笔记';
             linkCheckList.appendChild(ok);
             return;
         }
@@ -1386,8 +1354,6 @@
         if (tabPanelCalendar) tabPanelCalendar.hidden = !isCal;
         if (notesActions) notesActions.hidden = isCal;
         if (calendarActions) calendarActions.hidden = !isCal;
-        if (tabDescNotes) tabDescNotes.hidden = isCal;
-        if (tabDescCalendar) tabDescCalendar.hidden = !isCal;
         document.title = (isCal ? '日程管理' : '笔记管理') + ' · bxd.info';
         try {
             var u = new URL(location.href);
@@ -1463,7 +1429,6 @@
         noteForm.reset();
         noteCategory.value = FALLBACK_CAT;
         isPublic.checked = true;
-        autoNoteNotice.hidden = true;
         quill.setContents([]);
         resetEditState();
         updateCharCount();
@@ -1617,7 +1582,6 @@
         setContentHtml(note.content);
         hideLinkAc();
         isPublic.checked = note.is_public !== false;
-        autoNoteNotice.hidden = note.source !== 'calendar';
 
         // 回填分类；若数据库里是未知分类，临时补一个选项
         var cat = normalizeCategory(note.category);
@@ -1811,7 +1775,7 @@
             var empty = document.createElement('article');
             empty.className = 'empty-card';
             var p = document.createElement('p');
-            if (allNotes.length === 0) p.textContent = '还没有笔记，用上面的表单写第一条。';
+            if (allNotes.length === 0) p.textContent = '还没有笔记';
             else p.textContent = '没有匹配的笔记，换个关键词或分类试试。';
             empty.appendChild(p);
             noteListAdmin.appendChild(empty);
@@ -1974,7 +1938,7 @@
         try { last = parseInt(localStorage.getItem(EXPORT_KEY) || '0', 10) || 0; } catch (e) { last = 0; }
 
         if (!last) {
-            backupHint.textContent = '还没导出过备份，建议先存一份整包。';
+            backupHint.textContent = '还没导出过备份';
             backupHint.className = 'backup-hint warn';
             backupHint.hidden = false;
             return;
@@ -1983,7 +1947,7 @@
         var days = Math.floor((Date.now() - last) / 86400000);
         backupHint.textContent = days <= 0
             ? '上次导出：今天'
-            : '上次导出：' + days + ' 天前' + (days >= 30 ? '，该再存一份了' : '');
+            : '上次导出：' + days + ' 天前';
         backupHint.className = 'backup-hint' + (days >= 30 ? ' warn' : '');
         backupHint.hidden = false;
     }
@@ -2623,7 +2587,7 @@
     baseline = snapshot();
     checkSession();
     </script>
-    <script src="/js/site-search.js?v=20261225-14" defer></script>
-    <script src="/js/pwa.js?v=20261225-14" defer></script>
+    <script src="/js/site-search.js?v=20261225-15" defer></script>
+    <script src="/js/pwa.js?v=20261225-15" defer></script>
 </body>
 </html>

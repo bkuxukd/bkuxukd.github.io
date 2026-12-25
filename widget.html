@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-14">
-    <link rel="stylesheet" href="style.css?v=20261225-14">
-    <link rel="stylesheet" href="widget.css?v=20261225-14">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-15">
+    <link rel="stylesheet" href="style.css?v=20261225-15">
+    <link rel="stylesheet" href="widget.css?v=20261225-15">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-14" defer></script>
+    <script src="js/theme.js?v=20261225-15" defer></script>
 
 </head>
 <body class="container">
@@ -60,7 +60,6 @@
         <section>
             <hgroup>
                 <h2>Widget</h2>
-                <p>几件随手可用的小工具 · 声音全部由浏览器现场合成，不加载音频文件、不上传任何数据</p>
             </hgroup>
         </section>
 
@@ -120,7 +119,6 @@
         <section class="widget-card" id="beatCard" data-panel="beat">
             <div class="widget-head">
                 <h3>节拍鼓机</h3>
-                <p>节拍器与鼓机 · 定速听拍、编排节奏型</p>
             </div>
             <div class="tool-tabs" role="tablist" aria-label="节拍鼓机">
                 <button type="button" class="tool-tab is-active" data-tool="metro" role="tab" aria-selected="true">节拍器</button>
@@ -128,7 +126,6 @@
             </div>
 
             <div class="tool-panel" id="metroCard" data-tool="metro">
-                <p class="tool-lead">可选拍号、细分与音色 · 第一拍重音</p>
                 <div class="w-bar">
                     <button type="button" id="metroPlay" class="w-btn">▶ 开始</button>
                     <label class="w-field">BPM
@@ -164,13 +161,9 @@
                     <span class="metro-beat" id="metroBeat">待开始</span>
                 </div>
 
-                <p class="widget-hint">
-                    BPM 指每分钟的拍数，拍号决定一小节几拍；细分会在每拍内部再插轻击。重音只作用于每小节第一拍。音色可选电子、木鱼、鼓棒、钟声、机械，全部由浏览器现场合成；未播放时切换会试听一声。Tap 测速：跟着心里的拍子连点几下，平均间隔自动换算成 BPM；勾「预备 1 小节」后，开始时会先空数一小节再进入正常循环。焦点不在输入框或按钮上时，按空格键开始/停止。设置会自动记在本机。
-                </p>
             </div>
 
             <div class="tool-panel" id="drumCard" data-tool="drums" hidden>
-                <p class="tool-lead">七条音轨 · 可选拍号 · 点或拖动编排，每轨可静音、调音量</p>
                 <div class="w-bar">
                     <button type="button" id="drumPlay" class="w-btn">▶ 播放</button>
                     <label class="w-field">BPM
@@ -200,9 +193,6 @@
                     <div class="drum-mix-strip" id="drumMixStrip"></div>
                 </div>
 
-                <p class="widget-hint">
-                    点格子或按住横竖拖过多格批量涂画；每小节循环。拍号决定一小节几格：4/4 是 16 格，3/4 是 12 格，6/8 按八分音符数 12 格。换拍号时已点亮的格子只要还在范围内就保留。手机端把时间轴竖过来：每行一格、每列一件乐器，混音区在格子下方。M 是静音、滑块是音量；格子获得焦点时可用方向键挪动。Tap 测速：跟着心里的拍子连点几下「Tap 测速」，自动算出 BPM 并填进速度框。焦点不在输入框或按钮上时，按空格键播放/停止。设置会自动记在本机。
-                </p>
             </div>
         </section>
 
@@ -210,7 +200,6 @@
         <section class="widget-card" id="learnCard" data-panel="learn" hidden>
             <div class="widget-head">
                 <h3>识谱练耳</h3>
-                <p>练耳、五线谱与指板认音 · 三类识谱训练</p>
             </div>
             <div class="tool-tabs" role="tablist" aria-label="识谱练耳">
                 <button type="button" class="tool-tab is-active" data-tool="ear" role="tab" aria-selected="true">练耳</button>
@@ -219,7 +208,6 @@
             </div>
 
             <div class="tool-panel" id="earCard" data-tool="ear">
-                <p class="tool-lead">听两个音判音程 · 听一组音判和弦性质</p>
                 <div class="w-bar">
                     <select id="earKind" aria-label="练习类型">
                         <option value="interval">音程辨认</option>
@@ -250,13 +238,9 @@
                 <div class="ear-feed" id="earFeed" aria-live="polite">点「下一题」开始</div>
                 <div class="ear-stats" id="earStats"></div>
 
-                <p class="widget-hint">
-                    「先给根音」是练耳的老办法：先响一个根音，稍停再响目标音，有参照就容易判断；熟练后关掉，只听题目本身。音程题可以选上行、下行或和声（同时响），也能先把范围收到五度以内，练稳了再放到全部；和弦题可以先只练三和弦，再放入七和弦和挂留和弦。「再听」可以反复听到有把握为止，不算错。做错的题会自动记进错题本，勾「只练错题」就专攻这些；在只练错题模式下答对后该题会从错题本移出。正确率、连对和错题都记在本机，随时可以清空。
-                </p>
             </div>
 
             <div class="tool-panel" id="staffCard" data-tool="staff" hidden>
-                <p class="tool-lead">看谱面认音名 · 可换高音 / 低音谱号，逐步加入加线与升降号</p>
                 <div class="w-bar">
                     <label class="w-field">谱号
                         <select id="stClef" aria-label="五线谱谱号">
@@ -286,13 +270,9 @@
                 <div class="st-feed" id="stFeed" aria-live="polite">看上面的音符，选出它的音名</div>
                 <div class="st-recent" id="stRecent"></div>
 
-                <p class="widget-hint">
-                    高音谱号最下面一条线是 E4，低音谱号最下面一条线是 G2。初级只出五线谱内的自然音，不带升降号；中级（含加线）会把上下加线的音也放进来，但仍不带升降号；高级（含加线和升降号）把上下加线与随机 ♯ / ♭ 一起用上。选对会响一声并自动换下一题；勾「答后停留」后答对不自动跳题，点「换一题」再继续。选错可以继续认，认清再选；「听音」只播放当前音符，不显示答案；反馈里会给等音写法提示。「换一题」可以直接跳过。今日正确率、最佳连对和最近错题记在本机，可用「清空记录」重置。
-                </p>
             </div>
 
             <div class="tool-panel" id="fretCard" data-tool="fret" hidden>
-                <p class="tool-lead">看指板位置认音名 · 随机抽题，答错停在原位提示</p>
                 <div class="w-bar">
                     <label class="w-field" id="fbRangeField">范围
                         <select id="fbRange" aria-label="认音练习抽取的品格范围">
@@ -313,9 +293,6 @@
                     <div class="fb-side" id="fbSide"></div>
                 </div>
 
-                <p class="widget-hint">
-                    左边数字是弦号（1 弦最细，画在最上面）。随机点出一个位置，你在右边选音名——答对了直接跳下一题，答错会停在原位告诉你「几弦几品 = 什么音」，看清了再点「下一个」；范围只决定从哪几个品里抽题。今日正确率、最佳连对和最近错题记在本机，可用「清空记录」重置。
-                </p>
             </div>
         </section>
 
@@ -323,7 +300,6 @@
         <section class="widget-card" id="scalesCard" data-panel="scales" hidden>
             <div class="widget-head">
                 <h3>音阶工具</h3>
-                <p>音阶指板与音阶跟练 · 看音位、跟节拍弹</p>
             </div>
             <div class="tool-tabs" role="tablist" aria-label="音阶工具">
                 <button type="button" class="tool-tab is-active" data-tool="scale" role="tab" aria-selected="true">音阶指板</button>
@@ -331,7 +307,6 @@
             </div>
 
             <div class="tool-panel" id="scaleCard" data-tool="scale">
-                <p class="tool-lead">选根音与调式 · 看指板音位、切换展示层与把位窗</p>
                 <div class="w-bar">
                     <label class="w-field">根音
                         <select id="scRoot" aria-label="音阶根音">
@@ -379,22 +354,17 @@
                     <button type="button" id="scPosPrev" class="w-btn">◀ 上一把位</button>
                     <span class="sc-pos-info" id="scPosInfo"></span>
                     <button type="button" id="scPosNext" class="w-btn">下一把位 ▶</button>
-                    <span class="sc-pos-legend">浅底＝与相邻把位重叠</span>
                 </div>
 
                 <div class="sc-readout" id="scReadout"></div>
                 <div class="sc-wrap">
                     <svg class="fb-svg sc-svg" id="scSvg" viewBox="0 0 355 186" role="img" aria-label="音阶指板"></svg>
                 </div>
-                <div class="sc-now" id="scNow" aria-live="polite">点任意位置试听；「试听」按一个八度上下行播放。</div>
+                <div class="sc-now" id="scNow" aria-live="polite"></div>
 
-                <p class="widget-hint">
-                    左边数字是弦号（1 弦最细，画在最上面），最左列是空弦。绿色底是根音，紫色是音阶里的其它音，颜色淡下去的是范围外或不在音阶里的位置；标记可选级数或音名。分层可只看根音或 1-3-5 骨架音；把位窗会把相邻把位共享的品位用浅色底标出来，可用「上一把位 / 下一把位」移动。点单个位置会响一声并在下方说明弦号、品位和级数；「试听」按一个八度上下行演示，播放中再点一次停止。根音、调式和把位会与「音阶跟练」同步。
-                </p>
             </div>
 
             <div class="tool-panel" id="scaleTrainCard" data-tool="scaleTrain" hidden>
-                <p class="tool-lead">选根音、调式与把位 · 按节拍、细分和练习型逐音点亮</p>
                 <div class="w-bar">
                     <label class="w-field">根音
                         <select id="sgRoot" aria-label="音阶跟练根音">
@@ -477,11 +447,8 @@
                         <svg class="sg-tab-svg" id="sgTabSvg" viewBox="0 0 276 58" role="img" aria-label="音阶跟练六线谱"></svg>
                     </div>
                 </div>
-                <div class="sc-now" id="sgNow" aria-live="polite">点「开始」后按节拍逐音点亮，下方六线谱同步高亮；可调练习型、每拍细分与重音。</div>
+                <div class="sc-now" id="sgNow" aria-live="polite"></div>
 
-                <p class="widget-hint">
-                    先从当前把位里最低的根音起，按选定的调式和八度向上排音，再把同一音高在指板上的位置一起点亮。练习型可选顺阶、三度模进或四音一组；每拍 1 / 2 / 4 个音，同样 BPM 下音符越密。勾「重音」会强调每拍第一个音；不勾「播放音高」时只响节拍，适合看着高亮自己找位置弹。勾「循环」会一遍遍重复，取消勾选则走完一遍自动停。下方六线谱同步显示当前音列的弦品，当前音高亮跟随，每行 8 个音、超出时自动跟着滚动；点击指板位置也会在六线谱里对应闪烁。根音、调式和把位与「音阶指板」同步；换设置会重新排音并停止播放。设置会自动记在本机。
-                </p>
             </div>
         </section>
 
@@ -489,7 +456,6 @@
         <section class="widget-card" id="chordsCard" data-panel="chords" hidden>
             <div class="widget-head">
                 <h3>和弦工具</h3>
-                <p>和弦速查、和弦进行与 CAGED 把位 · 查和弦、练换手</p>
             </div>
             <div class="tool-tabs" role="tablist" aria-label="和弦工具">
                 <button type="button" class="tool-tab is-active" data-tool="chord" role="tab" aria-selected="true">和弦速查</button>
@@ -498,7 +464,6 @@
             </div>
 
             <div class="tool-panel" id="chordCard" data-tool="chord">
-                <p class="tool-lead">选根音和类型 · 组成音、十二音位置、吉他指型 · 点指型看大图</p>
                 <div class="w-bar">
                     <span class="w-field">根音</span>
                     <div class="ch-pcs" id="chPcs"></div>
@@ -520,7 +485,6 @@
                 <div class="ch-capo">
                     <div class="ch-capo-head">
                         <strong>变调夹 / 移调助手</strong>
-                        <span>原调和弦 → 变调夹后的按法调与按法和弦</span>
                         <button type="button" id="chCapoApply" class="w-btn ch-capo-apply" title="把上面的原调和弦串改写成变调夹后的按法和弦">按这个调改写</button>
                     </div>
                     <div class="w-bar">
@@ -564,13 +528,9 @@
                     <div class="ch-capo-out" id="chCapoOut" aria-live="polite"></div>
                 </div>
 
-                <p class="widget-hint">
-                    组成音后面小字是音级：♭3 是小三度、♭7 是属七里的小七度、9 是根音上方九度。每个类型和根音都会给出最多 6 个不同把位的正位指型（开放把位、E/A 型横按，再到高把位），都是根音在最低音的弹法，起始品写在图的左上角；× 是不弹的弦，○ 是空弦。七、九、六、加九和弦的指型常省掉五音，保留根、三、七、九等特征音，上面列的是完整和弦音。上面的「变调夹助手」选原调和夹几品，会把一串和弦换算成实际要按的指型（例如原调 D、夹 2 品，D 就按 C 指型）；点「按这个调改写」可把和弦串直接改写成换算后的按法。点击任意指型图会弹出详情：放大指板可切换「音名 / 指法」查看，还能看构成音、建议指法和六根弦的按法。
-                </p>
             </div>
 
             <div class="tool-panel" id="progCard" data-tool="prog" hidden>
-                <p class="tool-lead">逐个添加和弦，选扫弦型，跟着节拍换手</p>
                 <div class="w-bar">
                     <button type="button" id="progPlay" class="w-btn">▶ 播放</button>
                     <label class="w-field">BPM
@@ -654,13 +614,9 @@
 
                 <div class="prog-strum" id="progStrum"></div>
 
-                <p class="widget-hint">
-                    每次在输入框里写一个和弦，按 Enter 或点「添加」确认，输入框下面会按顺序用 - 分隔展示；点击某个和弦可删掉它，输入框为空时按退格删最后一个，按 Esc 清空当前输入，「清空」可一次去掉整串。也可以直接粘贴 C - D - Em 或 C G Am F 批量添加。除常用三和弦、七和弦外，也支持 C5、Cadd9、C6/9、C9、C11、C13、C7sus4、C7b9#11、CmMaj7、C/G 这类扩展、变化音和斜杠低音写法，升降号写在字母前（如 #Fm、bB）也认。鼠标停在和弦上能看到它的组成音；认不出的和弦输入时会给出提示，不会加进去。每个和弦停留几拍由上面「每和弦」决定。扫弦型按八分音符排，箭头朝下是下扫、朝上是上扫，空心格不弹——右手跟着亮起来的格子走就行。上面的和弦按「原调」实际发声写，试听也按这个音高；要换调整串和弦一起升、降半音即可。勾「叠加鼓机伴奏」后会按同一 BPM 一起启动鼓机，用你在鼓机里排好的节奏型。焦点不在输入框或按钮上时，按空格键播放/停止；设置会自动记在本机。
-                </p>
             </div>
 
             <div class="tool-panel" id="cagedCard" data-tool="caged" hidden>
-                <p class="tool-lead">五个和弦指型框 · 根音高亮 · 叠加音阶与跟弹</p>
                 <div class="w-bar">
                     <label class="w-field">根音
                         <select id="cgRoot" aria-label="CAGED 根音">
@@ -709,11 +665,8 @@
                 <div class="sc-wrap caged-wrap">
                     <svg class="fb-svg caged-svg" id="cgSvg" viewBox="0 0 300 200" role="img" aria-label="CAGED 把位指板"></svg>
                 </div>
-                <div class="sc-now" id="cgNow" aria-live="polite">选一个把位，点任意位置试听；绿色大圆点是根音，紫色是音阶里的其它音。</div>
+                <div class="sc-now" id="cgNow" aria-live="polite"></div>
 
-                <p class="widget-hint">
-                    CAGED 把大调和弦的五个开放指型 C、A、G、E、D 搬到指板各处：五个按钮就是五个把位框，括号里写着该根音下这个框落在第几品到第几品。指板只显示当前框的范围，绿色大圆点是根音（1 级），紫色圆点是音阶音：稍大的同时属于当前和弦的 1、3、5 音，稍小的是经过音；不在音阶里的位置淡下去。点单个位置会响一声并在下方说明弦号、品位和级数；「跟弹本把位」按 BPM 在这个框里从低到高逐音点亮并播放，勾「循环」会反复走。设置自动记在本机。
-                </p>
             </div>
         </section>
 
@@ -721,7 +674,6 @@
         <section class="widget-card" id="intervalsCard" data-panel="intervals" hidden>
             <div class="widget-head">
                 <h3>音程工具</h3>
-                <p>音程计算器与五度圈 · 算音程、看调性关系</p>
             </div>
             <div class="tool-tabs" role="tablist" aria-label="音程工具">
                 <button type="button" class="tool-tab is-active" data-tool="interval" role="tab" aria-selected="true">音程计算器</button>
@@ -729,7 +681,6 @@
             </div>
 
             <div class="tool-panel" id="intervalCard" data-tool="interval">
-                <p class="tool-lead">选定基准音，点键盘上的音，算音程、方向和转位</p>
                 <div class="w-bar">
                     <span class="w-field">基准音</span>
                     <div class="iv-notes" id="ivNotes"></div>
@@ -755,13 +706,9 @@
                     </table>
                 </div>
 
-                <p class="widget-hint">
-                    表内是「以基准音为根向上构成」的全部常见音程，点任意一行可试听。键盘上点到的音如果在基准音下方，方向记为下行，度数按两音在音阶中的实际位置算——所以 G 到下方 C 是纯五度，不是纯四度。
-                </p>
             </div>
 
             <div class="tool-panel" id="circleCard" data-tool="circle" hidden>
-                <p class="tool-lead">点外圈看大调，点内圈看关系小调</p>
     <div class="c5-wrap">
                     <svg class="c5-svg" id="c5Svg" viewBox="0 0 320 320" role="img" aria-label="五度圈"></svg>
                     <div class="c5-side">
@@ -782,9 +729,6 @@
                     </div>
                 </div>
 
-                <p class="widget-hint">
-                    顺时针走是升号方向，逆时针是降号方向；相邻两调只差一个调号，所以转调时圈上离得越近越顺——只有 F♯ 和 D♭ 之间那道是等音换写，两个音其实是同一个键，别按相邻来理解。内圈是小调，和外圈同扇区的大调共享调号。表里点任意一行试听那个和弦，点右上角「音阶」听整条音阶。
-                </p>
             </div>
         </section>
 
@@ -792,7 +736,6 @@
         <section class="widget-card" data-panel="keyboard" id="keyboardCard" hidden>
             <div class="widget-head">
                 <h3>键盘对照</h3>
-                <p>音名、和弦、音程三种看法 · 在琴键上直接看位置并试听</p>
             </div>
 
             <div class="kb-tabs" role="tablist" aria-label="键盘对照模式">
@@ -832,7 +775,7 @@
 
             <div class="kb-input-row">
                 <button type="button" id="kbMidi" class="w-btn">连接 MIDI 键盘</button>
-                <span class="kb-input-hint" id="kbMidiStatus">电脑键盘：A W S E D F T G Y H U J K O L P ; 可直接弹奏</span>
+                <span class="kb-input-hint" id="kbMidiStatus"></span>
             </div>
 
             <div class="kb-chips" id="kbChips" aria-live="polite"></div>
@@ -840,18 +783,14 @@
             <div class="kb-scroll">
                 <div class="kb-board" id="kbBoard" role="region" aria-label="钢琴键盘，范围 C4 到 C6"></div>
             </div>
-            <p class="kb-tip" id="kbTip">点琴键也可以单独试听；蓝色圆点是当前对照的音。</p>
+            <p class="kb-tip" id="kbTip"></p>
 
-            <p class="widget-hint">
-                三种看法：音名对照把一个音在琴键上出现的所有位置都点亮（含升 / 降号）；和弦查找按根音和和弦类型点亮构成音，并列出每个音名；音程查找从根音向上算到指定音程，给出两个音的位置。键盘范围 C4–C6，黑键上的音会按你选的升降号拼写（例如 D♯ / E♭ 是同一个键，但音名不同）。「乐器」可切换钢琴、电钢、风琴；蓝色圆点是当前对照音，点任意琴键可单独试听。各行设置会自动记在本机。
-            </p>
         </section>
 
         <!-- ===== 录音回放 ===== -->
         <section class="widget-card" id="audioCard" data-panel="audio" hidden>
             <div class="widget-head">
                 <h3>录音回放</h3>
-                <p>A-B 播放器与录音回放 · 本机音频循环对比</p>
             </div>
             <div class="tool-tabs" role="tablist" aria-label="录音回放">
                 <button type="button" class="tool-tab is-active" data-tool="player" role="tab" aria-selected="true">A-B 播放器</button>
@@ -859,17 +798,16 @@
             </div>
 
             <div class="tool-panel pl-card" id="playerCard" data-tool="player">
-                <p class="tool-lead">播放本机 MP3 / M4A · 设 A / B 点循环 · 文件不上传</p>
     <div class="pl-source">
                     <label class="pl-file-btn" for="plFile">选择音频文件</label>
                     <input type="file" id="plFile" accept=".mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,audio/*" multiple hidden>
                     <button type="button" id="plClearList" class="w-clear" disabled>清空列表</button>
-                    <span class="pl-msg" id="plMsg" aria-live="polite">支持 MP3、M4A 等音频，可一次选多首；也可以把文件直接拖到这张卡片里</span>
+                    <span class="pl-msg" id="plMsg" aria-live="polite"></span>
                 </div>
 
                 <div class="pl-now">
                     <div class="pl-title" id="plTitle">还没有选择音频</div>
-                    <div class="pl-sub" id="plSub">本地文件 · 只在本机播放 · 刷新页面后列表清空</div>
+                    <div class="pl-sub" id="plSub"></div>
                 </div>
 
                 <div class="pl-seek-row">
@@ -922,15 +860,11 @@
                 </div>
 
                 <ul class="pl-list" id="plList"></ul>
-                <p class="pl-empty" id="plEmpty">还没有音频。点「选择音频文件」，或把 MP3 / M4A 拖到这张卡片里。</p>
+                <p class="pl-empty" id="plEmpty">还没有音频</p>
 
-                <p class="widget-hint">
-                    选择或拖入本机 MP3、M4A 等音频后即可播放，可一次选多首组成临时列表；文件只在当前页面里用 Blob 地址播放，不上传、不写入服务器，刷新页面或关闭标签页后列表清空。播放到 A 点之后点「设 A 点」、到 B 点之后点「设 B 点」，会自动开启 A-B 循环，播放超过 B 点就跳回 A 点；可用 ±0.5 秒微调，也能手动取消「A-B 循环」。点进度条可任意跳转，拖入新文件或切走工具面板会自动停声。倍速和列表循环记在本机，A/B 点会按「文件名 + 大小 + 修改时间」记在本机，下次重新选同一首会自动恢复。播放音量跟随右上角全局音量与静音；焦点不在输入框或按钮上时，空格播放/暂停，A 设 A 点，B 设 B 点，L 开关 A-B 循环。
-                </p>
             </div>
 
             <div class="tool-panel" id="recCard" data-tool="rec" hidden>
-                <p class="tool-lead">录下练习片段 · 回放检查 · A / B 对比 · 只留在本机内存，不上传</p>
     <div class="w-bar rec-bar">
                     <button type="button" id="recToggle" class="w-btn rec-toggle">● 开始录音</button>
                     <span class="rec-time" id="recTime">00:00</span>
@@ -941,7 +875,7 @@
                             <option value="60">60 秒</option>
                         </select>
                     </label>
-                    <span class="rec-status" id="recStatus" aria-live="polite">点「开始录音」后允许麦克风权限</span>
+                    <span class="rec-status" id="recStatus" aria-live="polite"></span>
                     <button type="button" id="recClearAll" class="w-clear" disabled>清空全部</button>
                 </div>
 
@@ -958,11 +892,8 @@
                 </div>
 
                 <ul class="rec-list" id="recList"></ul>
-                <p class="rec-empty" id="recEmpty">还没有录音。点「开始录音」，允许麦克风后开始；录完可以在下面回放或设为 A / B。</p>
+                <p class="rec-empty" id="recEmpty">还没有录音</p>
 
-                <p class="widget-hint">
-                    录音用浏览器自带的 MediaRecorder，首次使用需要允许麦克风权限（仅 HTTPS 或 localhost 可用）；录到的声音只存在当前页面内存里，刷新页面或关闭标签页就清空，不会上传到服务器。每录一条会自动放进列表：第一条设为 A，之后最新一条设为 B；也可以在任意一条后面手动「设为 A / 设为 B」。「A→B 连播」会先播 A 再播 B，勾「循环」就反复对比；播放受右上角全局音量与静音控制。最多保留最近 8 条，最长时长可选 15 / 30 / 60 秒，到时间自动停止。
-                </p>
             </div>
         </section>
 
@@ -970,7 +901,6 @@
         <section class="widget-card" data-panel="tuner" id="tunerCard" hidden>
             <div class="widget-head">
                 <h3>调音工具</h3>
-                <p>麦克风收音 · 音名与音分偏差 · 声音不出本机</p>
             </div>
 
             <div class="w-bar">
@@ -1013,16 +943,12 @@
                 <span>-50</span><span>-25</span><span>0</span><span>+25</span><span>+50</span>
             </div>
 
-            <p class="widget-hint">
-                指针到中间、音分在 ±5 内算准了。吉他六根空弦是 E2 A2 D3 G3 B3 E4；标准音 A4 一般用 440，跟乐队合奏时按对方定。勾「保持读数」后，声音停了读数会留住，方便腾出手来调弦。上方预设可切换标准吉他、降半音、Drop D、DADGAD、尤克里里和贝斯，弦名会跟着换，靠近哪根弦的读数会高亮对应那一根。设置会自动记在本机。
-            </p>
         </section>
 
         <!-- ===== 乐谱工具 ===== -->
         <section class="widget-card" data-panel="tab" id="tabCard" hidden>
             <div class="widget-head">
                 <h3>乐谱工具</h3>
-                <p>把 Guitar Pro 谱丢进来，看谱、听一遍、调速度</p>
             </div>
 
             <section id="atLib" class="at-lib" hidden>
@@ -1082,8 +1008,7 @@
 
             <div id="atStage" class="at-stage">
                 <div id="atEmpty" class="at-empty">
-                    <div class="big">把 .gp5 / .gpx / .gp 拖到这里，或者从上面的谱库挑一首</div>
-                    <div class="small">也认 Guitar Pro 3–8、MusicXML、Capella。<br>选好文件就开始排版，不用上传到任何服务器。</div>
+                    <div class="big">还没有谱子</div>
                     <div id="atBoot" class="small" style="opacity:.75">正在加载谱面引擎…</div>
                 </div>
                 <div id="atHost"></div>
@@ -1091,9 +1016,6 @@
 
             <div id="atStatus" class="at-status"></div>
 
-            <p class="widget-hint">
-                渲染与播放用 alphaTab，整个库随页面一起放在站内，不连外网；只有第一次点开「乐谱工具」时才加载约 1.2 MB 的谱面引擎，之后走浏览器缓存。支持力度、推弦、滑音、泛音、重复段、变速这些 GP 里写进去的记号，全局音量和静音同样作用于试听。谱库里的谱就是 <code>tabs/</code> 目录下的文件：丢进去，跑一次 <code>tools\更新谱库.bat</code>，推上去，各台机器打开都是同一份清单。精练模式可圈定 A–B 小节循环、开起拍倒数（1～4 拍）和跟谱节拍器，方便反复磨难点段落。
-            </p>
         </section>
 
                 </div>
@@ -1151,10 +1073,10 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="js/wake-lock.js?v=20261225-14"></script>
-    <script src="widget.js?v=20261225-14"></script>
-    <script src="js/site-search.js?v=20261225-14" defer></script>
-    <script src="js/pwa.js?v=20261225-14" defer></script>
+    <script src="js/wake-lock.js?v=20261225-15"></script>
+    <script src="widget.js?v=20261225-15"></script>
+    <script src="js/site-search.js?v=20261225-15" defer></script>
+    <script src="js/pwa.js?v=20261225-15" defer></script>
 </body>
 </html>
 

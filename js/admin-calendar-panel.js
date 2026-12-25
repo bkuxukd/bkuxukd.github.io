@@ -594,7 +594,7 @@
         adminEmpty.hidden = false;
         adminEmpty.textContent = state.loadError
           ? ('读取日程失败：' + state.loadError)
-          : (state.events.length ? '没有符合筛选条件的日程。' : '还没有日程，点右上角“新增日程”添加一条。');
+          : (state.events.length ? '没有符合筛选条件的日程。' : '还没有日程');
         return;
       }
       adminEmpty.hidden = true;
@@ -884,7 +884,7 @@
       if (adminList) adminList.innerHTML = '';
       if (adminEmpty) {
         adminEmpty.hidden = false;
-        adminEmpty.textContent = '还没有日程，点右上角“新增日程”添加一条。';
+        adminEmpty.textContent = '还没有日程';
       }
     }
 

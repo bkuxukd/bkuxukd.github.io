@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-5">
-    <link rel="stylesheet" href="style.css?v=20261225-5">
-    <link rel="stylesheet" href="calendar.css?v=20261225-5">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-6">
+    <link rel="stylesheet" href="style.css?v=20261225-6">
+    <link rel="stylesheet" href="calendar.css?v=20261225-6">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-5" defer></script>
+    <script src="js/theme.js?v=20261225-6" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -152,17 +152,16 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-5"></script>
-    <script src="js/calendar-common.js?v=20261225-5"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-6"></script>
+    <script src="js/calendar-common.js?v=20261225-6"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
     var DEFAULT_FOOTNOTE = '农历与节气由本地历法计算；法定节假日与调休以官方公布为准；天气为哈尔滨未来 15 天预报（Open-Meteo）。';
-    var WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=45.8038&longitude=126.535&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=16';
     var WEATHER_CACHE_KEY = 'bxd.calendar.weather.v1';
     var WEATHER_TTL = 2 * 60 * 60 * 1000;
-    var WEATHER_LABELS = { sun: '晴', cloud: '云', rain: '雨', snow: '雪' };
+    var WEATHER_LABELS = BxdCalendar.WEATHER_LABELS;
 
     var calGrid = document.getElementById('calGrid');
     var calTitle = document.getElementById('calTitle');
@@ -223,13 +222,6 @@
       setTimeout(function () { if (t.parentNode) t.remove(); }, 3000);
     }
 
-    function weatherKind(code) {
-      if (code === 0) return 'sun';
-      if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) return 'snow';
-      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code === 95 || code === 96 || code === 99) return 'rain';
-      return 'cloud';
-    }
-
     function fmtTemp(n) {
       return Math.round(n) + '°';
     }
@@ -269,25 +261,7 @@
       }
       if (cached && Date.now() - cached.fetchedAt < WEATHER_TTL) return;
       try {
-        var res = await fetch(WEATHER_URL, { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        var data = await res.json();
-        var daily = data && data.daily;
-        if (!daily || !Array.isArray(daily.time)) throw new Error('无效天气数据');
-        var days = {};
-        for (var i = 0; i < daily.time.length; i++) {
-          var code = Number(daily.weather_code[i]);
-          var max = Number(daily.temperature_2m_max[i]);
-          var min = Number(daily.temperature_2m_min[i]);
-          if (!isFinite(code) || !isFinite(max) || !isFinite(min)) continue;
-          days[daily.time[i]] = {
-            code: code,
-            kind: weatherKind(code),
-            max: Math.round(max),
-            min: Math.round(min)
-          };
-        }
-        if (!Object.keys(days).length) throw new Error('无天气数据');
+        var days = await BxdCalendar.fetchHarbinWeather();
         state.weather = days;
         state.weatherAt = Date.now();
         try {
@@ -860,6 +834,6 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/pwa.js?v=20261225-5" defer></script>
+    <script src="js/pwa.js?v=20261225-6" defer></script>
 </body>
 </html>

@@ -22,6 +22,8 @@
   var WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   var TZ_SUFFIX = '+08:00';
+  var HARBIN_WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=45.8038&longitude=126.535&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=16';
+  var WEATHER_LABELS = { sun: '晴', cloud: '云', rain: '雨', snow: '雪' };
   var lunarCache = {};
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -48,6 +50,37 @@
     var d = parseDateKey(key);
     d.setDate(d.getDate() + n);
     return dateKey(d);
+  }
+
+  /* 固定哈尔滨天气：开放气象预报（免注册、无需 key） */
+  function weatherKind(code) {
+    if (code === 0) return 'sun';
+    if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) return 'snow';
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code === 95 || code === 96 || code === 99) return 'rain';
+    return 'cloud';
+  }
+
+  async function fetchHarbinWeather() {
+    var res = await fetch(HARBIN_WEATHER_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var data = await res.json();
+    var daily = data && data.daily;
+    if (!daily || !Array.isArray(daily.time)) throw new Error('无效天气数据');
+    var days = {};
+    for (var i = 0; i < daily.time.length; i++) {
+      var code = Number(daily.weather_code[i]);
+      var max = Number(daily.temperature_2m_max[i]);
+      var min = Number(daily.temperature_2m_min[i]);
+      if (!isFinite(code) || !isFinite(max) || !isFinite(min)) continue;
+      days[daily.time[i]] = {
+        code: code,
+        kind: weatherKind(code),
+        max: Math.round(max),
+        min: Math.round(min)
+      };
+    }
+    if (!Object.keys(days).length) throw new Error('无天气数据');
+    return days;
   }
 
   function todayKey() { return dateKey(new Date()); }
@@ -552,6 +585,9 @@
     buildICS: buildICS,
     downloadFile: downloadFile,
     downloadICS: downloadICS,
+    weatherKind: weatherKind,
+    WEATHER_LABELS: WEATHER_LABELS,
+    fetchHarbinWeather: fetchHarbinWeather,
     initReminder: initReminder
   };
 })(window);

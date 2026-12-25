@@ -12,9 +12,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-5">
-    <link rel="stylesheet" href="style.css?v=20261225-5">
-    <link rel="stylesheet" href="calendar.css?v=20261225-5">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-6">
+    <link rel="stylesheet" href="style.css?v=20261225-6">
+    <link rel="stylesheet" href="calendar.css?v=20261225-6">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -22,7 +22,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-5" defer></script>
+    <script src="js/theme.js?v=20261225-6" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -73,10 +73,11 @@
             <div class="admin-cal-head">
                 <hgroup>
                     <h2>日程管理</h2>
-                    <p>新增、编辑、删除私密日程；设置提前提醒，或导出到系统日历。</p>
+                    <p>新增、编辑、删除私密日程；保存后自动同步为私密笔记（分类：日程）。</p>
                 </hgroup>
                 <div class="admin-cal-actions">
                     <button type="button" id="newEventBtn" class="cal-small-btn">新增日程</button>
+                    <button type="button" id="syncNotesBtn" class="outline cal-small-btn" title="按当前日程重建全部日程自动笔记，不影响手动笔记">同步日程笔记</button>
                     <a href="calendar.html" class="cal-small-btn outline">返回 Calendar</a>
                     <button type="button" id="adminExportAll" class="outline cal-small-btn">导出全部 .ics</button>
                     <button type="button" id="adminLogout" class="outline cal-small-btn">登出</button>
@@ -177,9 +178,9 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-5"></script>
-    <script src="assets/vendor/supabase.js?v=20261225-5"></script>
-    <script src="js/calendar-common.js?v=20261225-5"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-6"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-6"></script>
+    <script src="js/calendar-common.js?v=20261225-6"></script>
     <script>
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
@@ -203,6 +204,7 @@
     var form = document.getElementById('eventForm');
     var eventDialog = document.getElementById('eventDialog');
     var newEventBtn = document.getElementById('newEventBtn');
+    var syncNotesBtn = document.getElementById('syncNotesBtn');
     var evCloseBtn = document.getElementById('evCloseBtn');
     var evTimeRow = document.getElementById('evTimeRow');
     var formTitle = document.getElementById('formTitle');
@@ -231,10 +233,22 @@
       idParamApplied: false,
       reminderCtl: null,
       loaded: false,
-      loadError: ''
+      loadError: '',
+      weather: {},
+      weatherLoaded: false,
+      syncingNotes: false
     };
 
+    var NOTE_WEATHER_CACHE_KEY = 'bxd.calendar.weather.v1';
+    var NOTE_WEATHER_TTL = 2 * 60 * 60 * 1000;
+
     function pad2(n) { return BxdCalendar.pad2(n); }
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
 
     function showToast(msg, isErr) {
       var old = document.querySelector('.cal-toast');
@@ -252,8 +266,203 @@
       if (/calendar_events.*does not exist|relation.*calendar_events.*does not exist|42P01/i.test(msg)) {
         return '日程表还没建：请在 Supabase SQL Editor 执行 supabase/calendar-events.sql';
       }
+      if (/notes.*(summary|source|calendar_date)|Could not find the '(summary|source|calendar_date)' column|notes_calendar_date_uidx|calendar_date.*schema cache/i.test(msg)) {
+        return '笔记表缺少日程笔记字段：请在 Supabase SQL Editor 执行 supabase/calendar-notes.sql';
+      }
       if (/Invalid login credentials/i.test(msg)) return '邮箱或密码不正确';
       return msg;
+    }
+
+    function noteEventSort(a, b) {
+      var av = a.all_day || !BxdCalendar.normTime(a.start_time) ? '00:00' : BxdCalendar.normTime(a.start_time);
+      var bv = b.all_day || !BxdCalendar.normTime(b.start_time) ? '00:00' : BxdCalendar.normTime(b.start_time);
+      return av < bv ? -1 : (av > bv ? 1 : 0);
+    }
+
+    function readNoteWeatherCache() {
+      try {
+        var raw = localStorage.getItem(NOTE_WEATHER_CACHE_KEY);
+        if (!raw) return null;
+        var obj = JSON.parse(raw);
+        if (!obj || !obj.days || typeof obj.fetchedAt !== 'number') return null;
+        return obj;
+      } catch (e) { return null; }
+    }
+
+    async function loadNoteWeather() {
+      if (state.weatherLoaded) return state.weather;
+      var cached = readNoteWeatherCache();
+      if (cached && Date.now() - cached.fetchedAt < NOTE_WEATHER_TTL) {
+        state.weather = cached.days;
+        state.weatherLoaded = true;
+        return state.weather;
+      }
+      try {
+        var days = await BxdCalendar.fetchHarbinWeather();
+        state.weather = days;
+        state.weatherLoaded = true;
+        try {
+          localStorage.setItem(NOTE_WEATHER_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), days: days }));
+        } catch (e) {}
+        return state.weather;
+      } catch (e) {
+        if (cached) {
+          state.weather = cached.days;
+          state.weatherLoaded = true;
+          return state.weather;
+        }
+        state.weather = {};
+        state.weatherLoaded = true;
+        return state.weather;
+      }
+    }
+
+    function buildNoteSummary(date) {
+      var parts = [];
+      var wx = state.weather[date];
+      if (wx) {
+        parts.push(BxdCalendar.WEATHER_LABELS[wx.kind] + ' ' +
+          Math.round(wx.max) + '°/' + Math.round(wx.min) + '°');
+      }
+      var info = BxdCalendar.lunarInfo(date);
+      var lunarParts = [];
+      if (info.lunarText) lunarParts.push('农历' + info.lunarText);
+      if (info.jieQi) lunarParts.push(info.jieQi);
+      var fest = [];
+      (info.festivals || []).forEach(function (f) {
+        f = String(f || '');
+        if (f && f !== info.jieQi && fest.indexOf(f) < 0) fest.push(f);
+      });
+      if (fest.length) lunarParts.push(fest.join('、'));
+      if (info.holidayName && fest.indexOf(info.holidayName) < 0) {
+        lunarParts.push(info.holidayName + (info.isWork ? '（调休上班）' : '（放假）'));
+      }
+      if (lunarParts.length) parts.push(lunarParts.join(' · '));
+      return parts.join(' · ');
+    }
+
+    function buildNoteContent(events) {
+      return events.map(function (ev) {
+        var time = BxdCalendar.fmtEventTime(ev) || '全天';
+        var title = escapeHtml(ev.title || '未命名日程');
+        var detail = String(ev.detail || '').trim();
+        var line = '<strong>' + escapeHtml(time) + '</strong>　' + title;
+        if (detail) line += '<br>' + escapeHtml(detail).replace(/\r?\n/g, '<br>');
+        return '<p>' + line + '</p>';
+      }).join('');
+    }
+
+    function buildAutoNotePayload(date, events) {
+      return {
+        title: date,
+        summary: buildNoteSummary(date),
+        content: buildNoteContent(events),
+        category: 'schedule',
+        tags: [],
+        is_public: false,
+        source: 'calendar',
+        calendar_date: date
+      };
+    }
+
+    async function upsertAutoNote(date, events) {
+      var payload = buildAutoNotePayload(date, events);
+      var res = await supabase
+        .from('notes')
+        .upsert([payload], { onConflict: 'calendar_date' });
+      if (res.error) throw new Error(res.error.message || '写入日程笔记失败');
+    }
+
+    async function deleteAutoNote(date) {
+      var res = await supabase
+        .from('notes')
+        .delete()
+        .eq('calendar_date', date)
+        .eq('source', 'calendar');
+      if (res.error) throw new Error(res.error.message || '删除日程笔记失败');
+    }
+
+    async function syncDateNote(date) {
+      if (!state.user) throw new Error('登录状态已失效，请重新登录');
+      await loadNoteWeather();
+      var res = await supabase
+        .from('calendar_events')
+        .select('*')
+        .eq('event_date', date);
+      if (res.error) throw new Error(res.error.message || '读取日程失败');
+      var evs = (res.data || []).slice().sort(noteEventSort);
+      if (!evs.length) {
+        await deleteAutoNote(date);
+        return false;
+      }
+      await upsertAutoNote(date, evs);
+      return true;
+    }
+
+    async function syncDateNoteSafe(date) {
+      if (!date) return false;
+      try {
+        return await syncDateNote(date);
+      } catch (e) {
+        showToast('日程笔记同步失败：' + friendlyError(e), true);
+        return false;
+      }
+    }
+
+    async function syncAllNotes() {
+      if (state.syncingNotes) return;
+      if (!state.user) { showToast('登录状态已失效，请重新登录', true); return; }
+      if (!state.loaded || state.loadError) { showToast('日程还没读取完成，暂不同步', true); return; }
+      state.syncingNotes = true;
+      if (syncNotesBtn) {
+        syncNotesBtn.disabled = true;
+        syncNotesBtn.textContent = '同步中…';
+      }
+      try {
+        await loadNoteWeather();
+        var groups = {};
+        state.events.forEach(function (ev) {
+          if (!ev.event_date) return;
+          if (!groups[ev.event_date]) groups[ev.event_date] = [];
+          groups[ev.event_date].push(ev);
+        });
+        var dates = Object.keys(groups).sort();
+        var dateSet = {};
+        dates.forEach(function (d) { dateSet[d] = true; });
+
+        var res = await supabase
+          .from('notes')
+          .select('id, calendar_date')
+          .eq('source', 'calendar');
+        if (res.error) throw new Error(res.error.message || '读取日程笔记失败');
+        var existing = res.data || [];
+        var removed = 0;
+        for (var i = 0; i < existing.length; i++) {
+          var n = existing[i];
+          if (!n.calendar_date || !dateSet[n.calendar_date]) {
+            var del = await supabase.from('notes').delete().eq('id', n.id).eq('source', 'calendar');
+            if (del.error) throw new Error(del.error.message || '清理旧日程笔记失败');
+            removed++;
+          }
+        }
+
+        var synced = 0;
+        for (var j = 0; j < dates.length; j++) {
+          var d = dates[j];
+          var evs = groups[d].slice().sort(noteEventSort);
+          await upsertAutoNote(d, evs);
+          synced++;
+        }
+        showToast('已同步 ' + synced + ' 天日程笔记' + (removed ? '，清理 ' + removed + ' 条' : ''));
+      } catch (e) {
+        showToast('同步失败：' + friendlyError(e), true);
+      } finally {
+        state.syncingNotes = false;
+        if (syncNotesBtn) {
+          syncNotesBtn.disabled = false;
+          syncNotesBtn.textContent = '同步日程笔记';
+        }
+      }
     }
 
     function buildSelects() {
@@ -357,6 +566,7 @@
     }
 
     async function loadEvents() {
+      state.loaded = false;
       try {
         var res = await supabase
           .from('calendar_events')
@@ -497,8 +707,9 @@
           resetForm();
           closeEventDialog();
         }
-        showToast('已删除');
         await loadEvents();
+        showToast('已删除');
+        await syncDateNoteSafe(ev.event_date);
       } catch (e) {
         showToast('删除失败：' + friendlyError(e), true);
       }
@@ -530,6 +741,12 @@
         remind_minutes: Number(evRemind.value)
       };
 
+      var prevDate = '';
+      if (state.editingId) {
+        var oldEv = state.events.filter(function (x) { return x.id === state.editingId; })[0];
+        if (oldEv) prevDate = oldEv.event_date;
+      }
+
       evSaveBtn.disabled = true;
       evSaveBtn.textContent = '保存中…';
       try {
@@ -556,6 +773,8 @@
         closeEventDialog();
         showToast('日程已保存');
         await loadEvents();
+        await syncDateNoteSafe(date);
+        if (prevDate && prevDate !== date) await syncDateNoteSafe(prevDate);
       } catch (err) {
         setFormMsg('保存失败：' + friendlyError(err));
       } finally {
@@ -570,6 +789,8 @@
       resetForm();
       openEventDialog();
     });
+
+    syncNotesBtn.addEventListener('click', syncAllNotes);
 
     function cancelEdit() {
       resetForm();
@@ -633,6 +854,8 @@
       state.events = [];
       state.loaded = false;
       state.loadError = '';
+      state.weather = {};
+      state.weatherLoaded = false;
       if (state.reminderCtl) state.reminderCtl.stop();
       document.title = '日程管理 · bxd.info';
     }
@@ -697,6 +920,6 @@
     buildSelects();
     resetForm();
     </script>
-    <script src="js/pwa.js?v=20261225-5" defer></script>
+    <script src="js/pwa.js?v=20261225-6" defer></script>
 </body>
 </html>

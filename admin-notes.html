@@ -15,9 +15,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-5">
-    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-5">
-    <link rel="stylesheet" href="style.css?v=20261225-5">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-6">
+    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-6">
+    <link rel="stylesheet" href="style.css?v=20261225-6">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,7 +25,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-5" defer></script>
+    <script src="js/theme.js?v=20261225-6" defer></script>
 </head>
 <body class="container admin-page">
 
@@ -95,7 +95,7 @@
             <div class="admin-bar">
                 <h3>全部笔记 <span id="adminCount" class="count-badge">0</span></h3>
                 <div class="admin-tools">
-                    <input type="search" id="adminSearch" placeholder="搜索标题或内容" aria-label="搜索笔记">
+                    <input type="search" id="adminSearch" placeholder="搜索标题、摘要或内容" aria-label="搜索笔记">
                     <select id="adminFilter" aria-label="按分类筛选">
                         <!-- 选项由脚本生成 -->
                     </select>
@@ -131,6 +131,10 @@
                             <!-- 选项由脚本按 CATEGORIES 生成 -->
                         </select>
                     </div>
+                </div>
+
+                <div id="autoNoteNotice" class="field-hint" hidden>
+                    <span>这是日程自动生成的笔记；下次同步或修改日程时，会按当天日程重新生成摘要和正文。</span>
                 </div>
 
                 <label for="noteTags">标签</label>
@@ -316,8 +320,8 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js?v=20261225-5"></script>
-    <script src="assets/vendor/quill.js?v=20261225-5"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-6"></script>
+    <script src="assets/vendor/quill.js?v=20261225-6"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -330,7 +334,8 @@
         { v: 'music',    label: '音乐' },
         { v: 'language', label: '语言' },
         { v: 'tools',    label: '工具' },
-        { v: 'links',    label: '网址' }
+        { v: 'links',    label: '网址' },
+        { v: 'schedule', label: '日程' }
     ];
     var FALLBACK_CAT = 'general';
 
@@ -346,6 +351,7 @@
     var noteTags = document.getElementById('noteTags');
     var noteContent = document.getElementById('editor'); // 富文本编辑区（Quill 接管）
     var isPublic = document.getElementById('isPublic');
+    var autoNoteNotice = document.getElementById('autoNoteNotice');
     var submitBtn = document.getElementById('submitBtn');
     var cancelEditBtn = document.getElementById('cancelEditBtn');
     var logoutBtn = document.getElementById('logoutBtn');
@@ -402,6 +408,7 @@
     var tagManageList = document.getElementById('tagManageList');
 
     var allNotes = [];
+    var notesExtraCols = true;
     var editingId = '';
     var toastTimer = null;
 
@@ -1284,6 +1291,7 @@
         noteForm.reset();
         noteCategory.value = FALLBACK_CAT;
         isPublic.checked = true;
+        autoNoteNotice.hidden = true;
         quill.setContents([]);
         resetEditState();
         updateCharCount();
@@ -1399,6 +1407,10 @@
         document.body.classList.remove('dialog-open');
     }
 
+    noteCategory.addEventListener('change', function () {
+        if (noteCategory.value === 'schedule') isPublic.checked = false;
+    });
+
     newNoteBtn.addEventListener('click', function () {
         resetForm();
         openEditor();
@@ -1433,6 +1445,7 @@
         setContentHtml(note.content);
         hideLinkAc();
         isPublic.checked = note.is_public !== false;
+        autoNoteNotice.hidden = note.source !== 'calendar';
 
         // 回填分类；若数据库里是未知分类，临时补一个选项
         var cat = normalizeCategory(note.category);
@@ -1498,6 +1511,13 @@
         }
         article.appendChild(h3);
 
+        if (note.summary) {
+            var summary = document.createElement('p');
+            summary.className = 'note-summary';
+            summary.innerHTML = highlightHtml(note.summary, kw);
+            article.appendChild(summary);
+        }
+
         var meta = document.createElement('div');
         meta.className = 'note-meta';
 
@@ -1513,6 +1533,13 @@
         catTag.className = 'cat-tag ' + categoryClass(note.category);
         catTag.textContent = categoryLabel(note.category);
         right.appendChild(catTag);
+
+        if (note.source === 'calendar') {
+            var autoTag = document.createElement('span');
+            autoTag.className = 'auto-tag';
+            autoTag.textContent = '日程自动';
+            right.appendChild(autoTag);
+        }
 
         var status = document.createElement('span');
         status.className = 'card-status ' + (note.is_public ? 'pub' : 'priv');
@@ -1570,9 +1597,10 @@
     function matchKeyword(note, kw) {
         if (!kw) return true;
         var t = (note.title || '').toLowerCase();
+        var s = (note.summary || '').toLowerCase();
         var c = htmlToText(note.content).toLowerCase();
         var g = normalizeTags(note.tags).join(' ');
-        return t.indexOf(kw) >= 0 || c.indexOf(kw) >= 0 || g.indexOf(kw) >= 0;
+        return t.indexOf(kw) >= 0 || s.indexOf(kw) >= 0 || c.indexOf(kw) >= 0 || g.indexOf(kw) >= 0;
     }
 
     // ===== 搜索命中标注：先转义再插 <mark>，避免 XSS =====
@@ -1697,10 +1725,21 @@
     }
 
     async function loadAdminNotes() {
-        var { data, error } = await supabase
-            .from('notes')
-            .select('id, title, content, category, tags, is_public, created_at')
+        var baseCols = 'id, title, content, category, tags, is_public, created_at';
+        var query = supabase.from('notes');
+        var { data, error } = await query
+            .select(notesExtraCols ? baseCols + ', summary, source, calendar_date' : baseCols)
             .order('created_at', { ascending: false });
+
+        if (error && notesExtraCols && /summary|source|calendar_date|schema cache/i.test(error.message || '')) {
+            notesExtraCols = false;
+            var retry = await supabase
+                .from('notes')
+                .select(baseCols)
+                .order('created_at', { ascending: false });
+            data = retry.data;
+            error = retry.error;
+        }
 
         if (error) {
             noteListAdmin.innerHTML = '<article class="empty-card"><p>加载失败：' + escapeHtml(error.message) + '</p></article>';
@@ -2046,6 +2085,7 @@
             lines.push('- 日期：' + formatTime(n.created_at));
             lines.push('- 分类：' + categoryLabel(n.category));
             lines.push('- 状态：' + (n.is_public ? '公开' : '私有'));
+            if (n.summary) lines.push('- 摘要：' + n.summary);
             lines.push('');
             lines.push(htmlToMarkdown(n.content) || '（暂无正文）');
             lines.push('');
@@ -2060,7 +2100,8 @@
     function noteMarkdownFile(note) {
         var tags = normalizeTags(note.tags);
         var title = String(note.title || '').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
-        return [
+        var summary = String(note.summary || '').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
+        var fm = [
             '---',
             'title: "' + title + '"',
             'created: ' + formatTime(note.created_at),
@@ -2068,12 +2109,15 @@
             'category: ' + categoryLabel(note.category),
             'tags: [' + tags.join(', ') + ']',
             'public: ' + (note.is_public ? 'true' : 'false'),
-            'id: ' + note.id,
+            'id: ' + note.id
+        ];
+        if (summary) fm.push('summary: "' + summary + '"');
+        return fm.concat([
             '---',
             '',
             htmlToMarkdown(note.content) || '（暂无正文）',
             ''
-        ].join('\n');
+        ]).join('\n');
     }
 
     function buildReadme(notes, stamp) {
@@ -2193,6 +2237,14 @@
             is_public: !(r.is_public === false || r.is_public === 'false' || r.is_public === 0),
             created_at: createdAt.toISOString()
         };
+        if (cat === 'schedule') row.is_public = false;
+        if (notesExtraCols) {
+            row.summary = String(r.summary || '');
+            if (r.source === 'calendar' && r.calendar_date) {
+                row.source = 'calendar';
+                row.calendar_date = String(r.calendar_date).slice(0, 10);
+            }
+        }
         var id = r.id == null ? '' : String(r.id).trim();
         if (UUID_RE.test(id)) row.id = id;
         return row;
@@ -2214,6 +2266,11 @@
             is_public: n.is_public,
             created_at: n.created_at
         };
+        if (notesExtraCols) {
+            if (n.summary != null) out.summary = n.summary;
+            if (n.source) out.source = n.source;
+            if (n.calendar_date) out.calendar_date = n.calendar_date;
+        }
         if (n.id) out.id = n.id;
         return out;
     }
@@ -2279,8 +2336,16 @@
             var current = await notesForExport();
             if (!overwrite) {
                 var existing = {};
-                current.forEach(function (n) { existing[String(n.id)] = true; });
-                var fresh = pendingImport.filter(function (n) { return !n.id || !existing[n.id]; });
+                var existingDates = {};
+                current.forEach(function (n) {
+                    existing[String(n.id)] = true;
+                    if (n.calendar_date) existingDates[String(n.calendar_date)] = true;
+                });
+                var fresh = pendingImport.filter(function (n) {
+                    if (n.id && existing[n.id]) return false;
+                    if (n.calendar_date && existingDates[n.calendar_date]) return false;
+                    return true;
+                });
                 var skipped = pendingImport.length - fresh.length;
                 if (!fresh.length) {
                     toast('没有需要导入的新笔记（ID 都已存在）', 'err');
@@ -2373,7 +2438,7 @@
     baseline = snapshot();
     checkSession();
     </script>
-    <script src="/js/site-search.js?v=20261225-5" defer></script>
-    <script src="/js/pwa.js?v=20261225-5" defer></script>
+    <script src="/js/site-search.js?v=20261225-6" defer></script>
+    <script src="/js/pwa.js?v=20261225-6" defer></script>
 </body>
 </html>

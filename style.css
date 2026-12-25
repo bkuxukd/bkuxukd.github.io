@@ -1144,11 +1144,13 @@ article .note-body {
 .note-card.cat-language { --cat: #ff7a45; }
 .note-card.cat-tools { --cat: #6b6b6b; }
 .note-card.cat-links { --cat: #4da3e8; }
+.note-card.cat-schedule { --cat: #3a8f86; }
 [data-theme="dark"] .note-card.cat-general { --cat: #d9b27a; }
 [data-theme="dark"] .note-card.cat-music { --cat: #9d8be8; }
 [data-theme="dark"] .note-card.cat-language { --cat: #ffa07a; }
 [data-theme="dark"] .note-card.cat-tools { --cat: #9e9e9e; }
 [data-theme="dark"] .note-card.cat-links { --cat: #79bff0; }
+[data-theme="dark"] .note-card.cat-schedule { --cat: #63b8ad; }
 /* 元信息排在标题上方：日期前一条分类色竖条 */
 .note-meta {
   order: 1;
@@ -1597,11 +1599,39 @@ article .note-body {
 .cat-tag.cat-language { --dot: #ff7a45; }
 .cat-tag.cat-tools { --dot: #6b6b6b; }
 .cat-tag.cat-links { --dot: #4da3e8; }
+.cat-tag.cat-schedule { --dot: #3a8f86; }
 [data-theme="dark"] .cat-tag.cat-general { --dot: #d9b27a; }
 [data-theme="dark"] .cat-tag.cat-music { --dot: #9d8be8; }
 [data-theme="dark"] .cat-tag.cat-language { --dot: #ffa07a; }
 [data-theme="dark"] .cat-tag.cat-tools { --dot: #9e9e9e; }
 [data-theme="dark"] .cat-tag.cat-links { --dot: #79bff0; }
+[data-theme="dark"] .cat-tag.cat-schedule { --dot: #63b8ad; }
+
+/* 后台笔记卡片：日程自动笔记摘要与来源标记 */
+.note-summary {
+  margin: -0.15rem 0 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--pico-muted-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-summary mark {
+  background: transparent;
+  color: var(--pico-primary);
+  font-weight: 600;
+}
+.auto-tag {
+  display: inline-block;
+  padding: 0.08rem 0.38rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 0;
+  font-size: 0.64rem;
+  line-height: 1.5;
+  color: var(--pico-muted-color);
+  white-space: nowrap;
+}
 /* ===== 分页 ===== */
 .note-pager {
   display: flex;
@@ -2236,6 +2266,15 @@ body.dialog-open {
 .admin-form-row > div {
   min-width: 0;
 }
+.field-hint[hidden] { display: none; }
+#autoNoteNotice {
+  display: block;
+  margin: -0.2rem 0 0.8rem;
+  padding: 0.5rem 0.65rem;
+  border-left: 2px solid var(--cat-schedule, #3a8f86);
+  background: var(--pico-card-sectioning-background-color);
+  line-height: 1.55;
+}
 .field-hint {
   display: flex;
   justify-content: space-between;
@@ -2340,9 +2379,16 @@ body.dialog-open {
   font-size: 1.02rem;
   line-height: 1.5;
 }
+#noteListAdmin .note-summary {
+  grid-column: 1;
+  grid-row: 3;
+  margin: 0.22rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
 #noteListAdmin .admin-actions {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1 / span 3;
   align-self: center;
   margin: 0;
 }

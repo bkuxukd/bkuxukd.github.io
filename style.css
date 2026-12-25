@@ -86,6 +86,17 @@ header nav > ul:last-of-type > li > a:not(.nav-admin):not(.nav-icon) {
   padding: 0.35rem 0.55rem;
   line-height: 1.2;
 }
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border-radius: 50%;
+}
+.brand-link:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
+}
 .brand-logo {
   height: 2.5rem;
   width: auto;

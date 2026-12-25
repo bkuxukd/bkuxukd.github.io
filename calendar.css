@@ -330,6 +330,42 @@ a.cal-small-btn:hover {
   border: 1px solid rgba(1, 114, 173, 0.55);
 }
 
+/* ===== 日历天气：固定哈尔滨，只显示图标与最高/最低温 ===== */
+.cal-wx-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.cal-wx-icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cal-day-wx {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--pico-muted-color);
+  white-space: nowrap;
+}
+
+.cal-day.is-selected .cal-day-wx {
+  color: var(--pico-color);
+}
+
 .cal-day-dots {
   display: flex;
   flex-wrap: wrap;
@@ -361,6 +397,36 @@ a.cal-small-btn:hover {
   margin: -0.2rem 0 0.75rem;
   font-size: 0.78rem;
   line-height: 1.5;
+  color: var(--pico-muted-color);
+}
+
+.cal-day-modal-wx {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.7rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: 3px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--pico-color);
+}
+
+.cal-day-modal-wx[hidden] {
+  display: none;
+}
+
+.cal-day-modal-wx-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.cal-day-modal-empty,
+.cal-day-modal-hint {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.6;
   color: var(--pico-muted-color);
 }
 
@@ -957,6 +1023,20 @@ dialog.cal-login-dialog::backdrop {
     min-height: 56px;
     padding: 4px 3px 3px;
     border-radius: 2px;
+  }
+
+  .cal-day-wx {
+    right: 3px;
+    bottom: 3px;
+  }
+
+  .cal-wx-icon {
+    width: 11px;
+    height: 11px;
+  }
+
+  .cal-day-temp {
+    display: none;
   }
 
   .cal-day-num {

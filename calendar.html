@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-4">
-    <link rel="stylesheet" href="style.css?v=20261225-4">
-    <link rel="stylesheet" href="calendar.css?v=20261225-4">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-5">
+    <link rel="stylesheet" href="style.css?v=20261225-5">
+    <link rel="stylesheet" href="calendar.css?v=20261225-5">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,9 +27,28 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-4" defer></script>
+    <script src="js/theme.js?v=20261225-5" defer></script>
 </head>
 <body class="container calendar-page">
+
+    <!-- 天气线框图标（晴 / 云 / 雨 / 雪），颜色跟随所在文字 -->
+    <svg class="cal-wx-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="wx-sun" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4.2"/>
+            <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>
+        </symbol>
+        <symbol id="wx-cloud" viewBox="0 0 24 24">
+            <path d="M7.2 18.2h10.1a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.6 3.3 3.3 0 0 0 .2 6.4Z"/>
+        </symbol>
+        <symbol id="wx-rain" viewBox="0 0 24 24">
+            <path d="M7.2 15.2h10.1a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.6 3.3 3.3 0 0 0 .2 6.4Z"/>
+            <path d="M9 18.2l-.8 2.1M12.4 18.2l-.8 2.1M15.8 18.2l-.8 2.1"/>
+        </symbol>
+        <symbol id="wx-snow" viewBox="0 0 24 24">
+            <path d="M7.2 14.4h10.1a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.7 1.6 3.3 3.3 0 0 0 .2 6.4Z"/>
+            <path d="M8.4 18v2.6M7.2 18.7l2.4 1.2M9.6 18.7l-2.4 1.2M15.4 18v2.6M14.2 18.7l2.4 1.2M16.6 18.7l-2.4 1.2"/>
+        </symbol>
+    </svg>
 
     <header>
         <nav>
@@ -92,7 +111,7 @@
             </div>
         </section>
 
-        <p id="calFootnote" class="cal-footnote">农历与节气由本地历法计算；法定节假日与调休以官方公布为准。</p>
+        <p id="calFootnote" class="cal-footnote">农历与节气由本地历法计算；法定节假日与调休以官方公布为准；天气为哈尔滨未来 15 天预报（Open-Meteo）。</p>
     </main>
 
     <!-- ===== 当天日程浮层：沿用首页点击方块的弹窗样式，只在当天有日程时弹出 ===== -->
@@ -104,6 +123,7 @@
             </div>
             <h3 class="heat-modal-title" id="calDayModalTitle"></h3>
             <p class="cal-day-modal-lunar" id="calDayModalLunar"></p>
+            <div class="cal-day-modal-wx" id="calDayModalWx" hidden></div>
             <div class="heat-modal-body cal-day-modal-body" id="calDayModalBody"></div>
         </div>
     </div>
@@ -132,13 +152,17 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-4"></script>
-    <script src="js/calendar-common.js?v=20261225-4"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-5"></script>
+    <script src="js/calendar-common.js?v=20261225-5"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
     var SUPABASE_ANON_KEY = 'sb_publishable_vox3cXHeDsalhdqqcMDSzw_vjE2oy5H';
-    var DEFAULT_FOOTNOTE = '农历与节气由本地历法计算；法定节假日与调休以官方公布为准。';
+    var DEFAULT_FOOTNOTE = '农历与节气由本地历法计算；法定节假日与调休以官方公布为准；天气为哈尔滨未来 15 天预报（Open-Meteo）。';
+    var WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=45.8038&longitude=126.535&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=16';
+    var WEATHER_CACHE_KEY = 'bxd.calendar.weather.v1';
+    var WEATHER_TTL = 2 * 60 * 60 * 1000;
+    var WEATHER_LABELS = { sun: '晴', cloud: '云', rain: '雨', snow: '雪' };
 
     var calGrid = document.getElementById('calGrid');
     var calTitle = document.getElementById('calTitle');
@@ -150,6 +174,7 @@
     var calDayModalClose = document.getElementById('calDayModalClose');
     var calDayModalTitle = document.getElementById('calDayModalTitle');
     var calDayModalLunar = document.getElementById('calDayModalLunar');
+    var calDayModalWx = document.getElementById('calDayModalWx');
     var calDayModalBody = document.getElementById('calDayModalBody');
     var calRemindBar = document.getElementById('calRemindBar');
     var calLegend = document.getElementById('calLegend');
@@ -178,6 +203,8 @@
       loggedIn: false,
       user: null,
       eventsByDate: {},
+      weather: {},
+      weatherAt: 0,
       loadedMonth: '',
       loadError: '',
       pendingOpenDate: ''
@@ -194,6 +221,82 @@
       document.body.appendChild(t);
       setTimeout(function () { t.classList.remove('is-show'); }, 2600);
       setTimeout(function () { if (t.parentNode) t.remove(); }, 3000);
+    }
+
+    function weatherKind(code) {
+      if (code === 0) return 'sun';
+      if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) return 'snow';
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code === 95 || code === 96 || code === 99) return 'rain';
+      return 'cloud';
+    }
+
+    function fmtTemp(n) {
+      return Math.round(n) + '°';
+    }
+
+    function weatherAria(wx) {
+      return '天气：' + WEATHER_LABELS[wx.kind] + '，最高 ' + fmtTemp(wx.max) + '，最低 ' + fmtTemp(wx.min);
+    }
+
+    function makeWxIcon(kind, cls) {
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('class', cls || 'cal-wx-icon');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      var use = document.createElementNS(ns, 'use');
+      use.setAttribute('href', '#wx-' + kind);
+      svg.appendChild(use);
+      return svg;
+    }
+
+    function readWeatherCache() {
+      try {
+        var raw = localStorage.getItem(WEATHER_CACHE_KEY);
+        if (!raw) return null;
+        var obj = JSON.parse(raw);
+        if (!obj || !obj.days || typeof obj.fetchedAt !== 'number') return null;
+        return obj;
+      } catch (e) { return null; }
+    }
+
+    async function initWeather() {
+      var cached = readWeatherCache();
+      if (cached) {
+        state.weather = cached.days;
+        state.weatherAt = cached.fetchedAt;
+        renderCalendar();
+      }
+      if (cached && Date.now() - cached.fetchedAt < WEATHER_TTL) return;
+      try {
+        var res = await fetch(WEATHER_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        var daily = data && data.daily;
+        if (!daily || !Array.isArray(daily.time)) throw new Error('无效天气数据');
+        var days = {};
+        for (var i = 0; i < daily.time.length; i++) {
+          var code = Number(daily.weather_code[i]);
+          var max = Number(daily.temperature_2m_max[i]);
+          var min = Number(daily.temperature_2m_min[i]);
+          if (!isFinite(code) || !isFinite(max) || !isFinite(min)) continue;
+          days[daily.time[i]] = {
+            code: code,
+            kind: weatherKind(code),
+            max: Math.round(max),
+            min: Math.round(min)
+          };
+        }
+        if (!Object.keys(days).length) throw new Error('无天气数据');
+        state.weather = days;
+        state.weatherAt = Date.now();
+        try {
+          localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ fetchedAt: state.weatherAt, days: days }));
+        } catch (e) {}
+        renderCalendar();
+      } catch (e) {
+        // 天气拿不到就留空；有旧缓存时继续用旧缓存，不打断日历
+      }
     }
 
     function hasStoredSession() {
@@ -286,12 +389,13 @@
       if (reminderCtl) reminderCtl.updateButton();
     }
 
-    function ariaForDay(cell, info, count) {
+    function ariaForDay(cell, info, count, wx) {
       var d = BxdCalendar.parseDateKey(cell.key);
       var text = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
         BxdCalendar.weekdayCN(cell.key) + '，农历' + info.lunarText;
       if (info.jieQi) text += '，节气' + info.jieQi;
       if (info.holidayName) text += '，' + info.holidayName + (info.isWork ? '调休上班' : '放假');
+      if (wx) text += '，' + weatherAria(wx);
       if (state.loggedIn) text += '，' + (count ? count + ' 项日程' : '没有日程');
       return text;
     }
@@ -306,6 +410,7 @@
         var d = BxdCalendar.parseDateKey(cell.key);
         var info = BxdCalendar.lunarInfo(cell.key);
         var evs = state.loggedIn ? (state.eventsByDate[cell.key] || []) : [];
+        var wx = state.weather[cell.key] || null;
         var btn = document.createElement('button');
         btn.type = 'button';
         var cls = ['cal-day'];
@@ -315,7 +420,7 @@
         if (cell.key === state.selected) cls.push('is-selected');
         btn.className = cls.join(' ');
         btn.setAttribute('data-date', cell.key);
-        btn.setAttribute('aria-label', ariaForDay(cell, info, evs.length));
+        btn.setAttribute('aria-label', ariaForDay(cell, info, evs.length, wx));
         btn.setAttribute('aria-pressed', cell.key === state.selected ? 'true' : 'false');
 
         var num = document.createElement('span');
@@ -333,6 +438,15 @@
           badge.className = 'cal-day-badge ' + (info.isWork ? 'is-work' : 'is-rest');
           badge.textContent = info.isWork ? '班' : '休';
           btn.appendChild(badge);
+        }
+
+        if (wx) {
+          var wxs = document.createElement('span');
+          wxs.className = 'cal-day-wx kind-' + wx.kind;
+          wxs.title = WEATHER_LABELS[wx.kind] + ' · 最高 ' + fmtTemp(wx.max) + ' / 最低 ' + fmtTemp(wx.min);
+          wxs.appendChild(makeWxIcon(wx.kind, 'cal-wx-icon'));
+          wxs.appendChild(makeEl('span', 'cal-day-temp', fmtTemp(wx.max) + '/' + fmtTemp(wx.min)));
+          btn.appendChild(wxs);
         }
 
         var dots = document.createElement('span');
@@ -414,16 +528,36 @@
       return text;
     }
 
-    function openDayModal(key, evs) {
-      var list = (evs || []).slice().sort(eventStartSort);
-      if (!list.length) return;
+    function openDayModal(key) {
+      var list = state.loggedIn ? (state.eventsByDate[key] || []).slice().sort(eventStartSort) : [];
+      var wx = state.weather[key] || null;
+      if (!list.length && !wx) return;
       calDayModalTitle.textContent = BxdCalendar.fmtFullDate(key);
-      calDayModalMeta.textContent = list.length + ' 项日程';
+      calDayModalMeta.textContent = list.length ? (list.length + ' 项日程') : '哈尔滨天气';
       calDayModalLunar.textContent = dayLunarLine(key);
+
+      calDayModalWx.innerHTML = '';
+      if (wx) {
+        calDayModalWx.hidden = false;
+        calDayModalWx.appendChild(makeWxIcon(wx.kind, 'cal-wx-icon cal-day-modal-wx-icon'));
+        calDayModalWx.appendChild(makeEl('span', '', WEATHER_LABELS[wx.kind] + ' · 最高 ' +
+          fmtTemp(wx.max) + ' / 最低 ' + fmtTemp(wx.min)));
+      } else {
+        calDayModalWx.hidden = true;
+      }
+
       calDayModalBody.innerHTML = '';
-      var wrap = makeEl('div', 'cal-event-list');
-      list.forEach(function (ev) { wrap.appendChild(buildEventCard(ev)); });
-      calDayModalBody.appendChild(wrap);
+      if (list.length) {
+        var wrap = makeEl('div', 'cal-event-list');
+        list.forEach(function (ev) { wrap.appendChild(buildEventCard(ev)); });
+        calDayModalBody.appendChild(wrap);
+      } else if (state.loggedIn) {
+        var emptyText = state.loadError ? ('读取日程失败：' + state.loadError) : '这一天没有安排。';
+        calDayModalBody.appendChild(makeEl('p', 'cal-day-modal-empty', emptyText));
+      } else {
+        calDayModalBody.appendChild(makeEl('p', 'cal-day-modal-hint', '日程为私密内容，登录后可查看。'));
+      }
+
       calDayModal.hidden = false;
       document.body.classList.add('dialog-open');
       setTimeout(function () { try { calDayModalClose.focus(); } catch (e) {} }, 30);
@@ -432,14 +566,14 @@
     function closeDayModal() {
       if (!calDayModal || calDayModal.hidden) return;
       calDayModal.hidden = true;
+      calDayModalWx.innerHTML = '';
+      calDayModalWx.hidden = true;
       calDayModalBody.innerHTML = '';
       document.body.classList.remove('dialog-open');
     }
 
     function maybeOpenDayModal(key) {
-      if (!state.loggedIn) return;
-      var evs = state.eventsByDate[key] || [];
-      if (evs.length) openDayModal(key, evs);
+      openDayModal(key);
     }
 
     function showReminder(ev) {
@@ -492,10 +626,12 @@
         if (res.error) {
           state.eventsByDate = {};
           state.loadError = friendlyError(res.error);
+          var pendingErr = state.pendingOpenDate;
           state.pendingOpenDate = '';
           calFootnote.textContent = '读取日程失败：' + state.loadError;
           showToast('读取日程失败：' + state.loadError, true);
           renderCalendar();
+          if (pendingErr && pendingErr === state.selected) maybeOpenDayModal(pendingErr);
           return;
         }
         var map = {};
@@ -514,10 +650,12 @@
         if (state.loadedMonth !== reqKey) return;
         state.eventsByDate = {};
         state.loadError = friendlyError(e);
+        var pendingCatch = state.pendingOpenDate;
         state.pendingOpenDate = '';
         calFootnote.textContent = '读取日程失败：' + state.loadError;
         showToast('读取日程失败：' + state.loadError, true);
         renderCalendar();
+        if (pendingCatch && pendingCatch === state.selected) maybeOpenDayModal(pendingCatch);
       }
     }
 
@@ -541,6 +679,10 @@
       if (d.getFullYear() !== state.year || d.getMonth() + 1 !== state.month) {
         setMonth(d.getFullYear(), d.getMonth() + 1, key);
         state.pendingOpenDate = key;
+        if (!state.loggedIn) {
+          state.pendingOpenDate = '';
+          maybeOpenDayModal(key);
+        }
       } else {
         state.selected = key;
         state.pendingOpenDate = '';
@@ -716,7 +858,8 @@
     renderCalendar();
     updateAccountUi();
     checkExistingSession();
+    initWeather();
     </script>
-    <script src="js/pwa.js?v=20261225-4" defer></script>
+    <script src="js/pwa.js?v=20261225-5" defer></script>
 </body>
 </html>

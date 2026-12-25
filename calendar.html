@@ -17,9 +17,9 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-12">
-    <link rel="stylesheet" href="style.css?v=20261225-12">
-    <link rel="stylesheet" href="calendar.css?v=20261225-12">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-13">
+    <link rel="stylesheet" href="style.css?v=20261225-13">
+    <link rel="stylesheet" href="calendar.css?v=20261225-13">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -27,7 +27,7 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-12" defer></script>
+    <script src="js/theme.js?v=20261225-13" defer></script>
 </head>
 <body class="container calendar-page">
 
@@ -85,7 +85,7 @@
             <div class="cal-account" id="calAccount">
                 <span id="calAuthState" class="cal-auth-state">未登录</span>
                 <button type="button" id="calLoginBtn" class="outline cal-small-btn">登录</button>
-                <a href="admin-calendar.html" id="calManageLink" class="cal-small-btn outline" hidden>管理日程</a>
+                <a href="admin-notes.html?tab=calendar" id="calManageLink" class="cal-small-btn outline" hidden>管理日程</a>
                 <button type="button" id="calRemindBtn" class="outline cal-small-btn" hidden>开启页面提醒</button>
                 <button type="button" id="calLogoutBtn" class="outline cal-small-btn" hidden>登出</button>
             </div>
@@ -157,8 +157,8 @@
         <small>© 2026 bxd.info</small>
     </footer>
 
-    <script src="assets/vendor/lunar.js?v=20261225-12"></script>
-    <script src="js/calendar-common.js?v=20261225-12"></script>
+    <script src="assets/vendor/lunar.js?v=20261225-13"></script>
+    <script src="js/calendar-common.js?v=20261225-13"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -836,7 +836,7 @@
     calDayAddBtn.addEventListener('click', function () {
       var key = state.modalDate || state.selected;
       if (!BxdCalendar.validDateKey(key)) return;
-      location.href = 'admin-calendar.html?date=' + encodeURIComponent(key) + '&new=1';
+      location.href = 'admin-notes.html?tab=calendar&date=' + encodeURIComponent(key) + '&new=1';
     });
     calDayModal.addEventListener('click', function (e) {
       if (e.target === calDayModal) closeDayModal();
@@ -903,7 +903,7 @@
     checkExistingSession();
     initWeather();
     </script>
-    <script src="js/site-search.js?v=20261225-12" defer></script>
-    <script src="js/pwa.js?v=20261225-12" defer></script>
+    <script src="js/site-search.js?v=20261225-13" defer></script>
+    <script src="js/pwa.js?v=20261225-13" defer></script>
 </body>
 </html>

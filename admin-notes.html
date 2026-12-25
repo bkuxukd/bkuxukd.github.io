@@ -15,9 +15,10 @@
     <link rel="icon" type="image/png" href="assets/favicon-32.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <link rel="stylesheet" href="pico.min.css?v=20261225-12">
-    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-12">
-    <link rel="stylesheet" href="style.css?v=20261225-12">
+    <link rel="stylesheet" href="pico.min.css?v=20261225-13">
+    <link rel="stylesheet" href="assets/vendor/quill.snow.css?v=20261225-13">
+    <link rel="stylesheet" href="style.css?v=20261225-13">
+    <link rel="stylesheet" href="calendar.css?v=20261225-13">
     <script>
     (function () {
         var saved = localStorage.getItem('theme');
@@ -25,9 +26,9 @@
         document.documentElement.setAttribute('data-theme', theme);
     })();
     </script>
-    <script src="js/theme.js?v=20261225-12" defer></script>
+    <script src="js/theme.js?v=20261225-13" defer></script>
 </head>
-<body class="container admin-page">
+<body class="container admin-page calendar-page">
 
     <header>
         <nav>
@@ -74,37 +75,83 @@
             </div>
         </section>
 
-        <!-- ===== 已登录：管理面板 ===== -->
+        <!-- ===== 已登录：管理面板（笔记 / 日程标签切换） ===== -->
         <section id="adminPanel" style="display:none;">
-            <div class="admin-head">
-                <hgroup>
-                    <h2>笔记管理</h2>
-                    <p>点「新建笔记」或列表里的「编辑」，在浮窗里写。</p>
-                </hgroup>
-                <div class="admin-actions">
-                    <button type="button" id="newNoteBtn">新建笔记</button>
-                    <button type="button" id="linkCheckBtn" class="outline">内链检查</button>
-                    <button type="button" id="tagManageBtn" class="outline">标签整理</button>
-                    <button type="button" id="exportBtn" class="outline">导出备份</button>
-                    <button type="button" id="logoutBtn" class="outline">登出</button>
+            <div class="admin-head admin-head--tabs">
+                <div class="admin-head-tabs">
+                    <div class="admin-tabs" role="tablist" aria-label="管理后台">
+                        <button type="button" id="tabBtnNotes" class="admin-tab is-active" role="tab" aria-selected="true" aria-controls="tabPanelNotes">笔记管理</button>
+                        <button type="button" id="tabBtnCalendar" class="admin-tab" role="tab" aria-selected="false" aria-controls="tabPanelCalendar">日程管理</button>
+                    </div>
+                    <p id="tabDescNotes" class="admin-tab-desc">点「新建笔记」或列表里的「编辑」，在浮窗里写。</p>
+                    <p id="tabDescCalendar" class="admin-tab-desc" hidden>新增、编辑、删除私密日程；保存后自动同步为私密笔记（分类：日程）。</p>
+                </div>
+                <div class="admin-head-tools">
+                    <div class="admin-actions" id="notesActions">
+                        <button type="button" id="newNoteBtn">新建笔记</button>
+                        <button type="button" id="linkCheckBtn" class="outline">内链检查</button>
+                        <button type="button" id="tagManageBtn" class="outline">标签整理</button>
+                        <button type="button" id="exportBtn" class="outline">导出备份</button>
+                    </div>
+                    <div class="admin-actions" id="calendarActions" hidden>
+                        <button type="button" id="newEventBtn">新增日程</button>
+                        <button type="button" id="syncNotesBtn" class="outline" title="按当前日程重建全部日程自动笔记，不影响手动笔记">同步日程笔记</button>
+                        <a href="calendar.html" class="outline admin-link-btn">返回 Calendar</a>
+                        <button type="button" id="adminExportAll" class="outline">导出全部 .ics</button>
+                    </div>
+                    <div class="admin-actions admin-logout-actions">
+                        <button type="button" id="logoutBtn" class="outline">登出</button>
+                    </div>
                 </div>
             </div>
 
-            <p id="backupHint" class="backup-hint" hidden></p>
+            <div id="tabPanelNotes" class="admin-tab-panel" role="tabpanel" aria-labelledby="tabBtnNotes">
+                <p id="backupHint" class="backup-hint" hidden></p>
 
-            <div class="admin-bar">
-                <h3>全部笔记 <span id="adminCount" class="count-badge">0</span></h3>
-                <div class="admin-tools">
-                    <input type="search" id="adminSearch" placeholder="搜索标题、摘要或内容" aria-label="搜索笔记">
-                    <select id="adminFilter" aria-label="按分类筛选">
-                        <!-- 选项由脚本生成 -->
-                    </select>
+                <div class="admin-bar">
+                    <h3>全部笔记 <span id="adminCount" class="count-badge">0</span></h3>
+                    <div class="admin-tools">
+                        <input type="search" id="adminSearch" placeholder="搜索标题、摘要或内容" aria-label="搜索笔记">
+                        <select id="adminFilter" aria-label="按分类筛选">
+                            <!-- 选项由脚本生成 -->
+                        </select>
+                    </div>
                 </div>
+
+                <div id="noteListAdmin" aria-live="polite"></div>
+                <div id="adminPager" class="note-pager" role="navigation" aria-label="后台笔记分页"></div>
+                <p id="adminPageSummary" class="page-summary"></p>
             </div>
 
-            <div id="noteListAdmin" aria-live="polite"></div>
-            <div id="adminPager" class="note-pager" role="navigation" aria-label="后台笔记分页"></div>
-            <p id="adminPageSummary" class="page-summary"></p>
+            <div id="tabPanelCalendar" class="admin-tab-panel" role="tabpanel" aria-labelledby="tabBtnCalendar" hidden>
+                <div class="cal-remind-panel">
+                    <div>
+                        <strong style="font-size:0.88rem;">页面提醒</strong>
+                        <p>打开站点页面时弹系统通知；页面关闭后不会提醒，请导出 .ics 到系统日历作为可靠兜底。</p>
+                        <p id="adminRemindStatus" class="cal-remind-status" role="status"></p>
+                    </div>
+                    <div class="cal-remind-actions">
+                        <button type="button" id="adminRemindBtn" class="outline cal-small-btn">开启页面提醒</button>
+                        <button type="button" id="adminTestBtn" class="outline cal-small-btn">测试通知</button>
+                    </div>
+                </div>
+
+                <section class="cal-panel">
+                    <h3>日程列表</h3>
+                    <div class="cal-admin-toolbar">
+                        <input type="month" id="filterMonth" aria-label="按月份筛选">
+                        <input type="search" id="filterSearch" placeholder="搜索标题或备注" aria-label="搜索日程">
+                        <select id="sortSelect" aria-label="日程排序方式">
+                            <option value="created">按发布时间</option>
+                            <option value="start">按开始时间</option>
+                            <option value="deadline" selected>按截止时间</option>
+                        </select>
+                        <button type="button" id="filterAll" class="outline">全部</button>
+                    </div>
+                    <div id="adminList" class="cal-admin-list"></div>
+                    <div id="adminEmpty" class="cal-day-empty" hidden>还没有日程，点右上角“新增日程”添加一条。</div>
+                </section>
+            </div>
         </section>
 
     </main>
@@ -313,6 +360,71 @@
         </div>
     </dialog>
 
+    <!-- ===== 新增 / 编辑日程浮窗：沿用 Notes 管理页的新建笔记模式 ===== -->
+    <dialog id="eventDialog" class="editor-dialog cal-event-dialog" aria-labelledby="calFormTitle">
+        <form id="eventForm" class="editor-form">
+            <header class="editor-head">
+                <h3 id="calFormTitle">新增日程</h3>
+                <button type="button" id="evCloseBtn" class="editor-close" aria-label="关闭日程浮窗">×</button>
+            </header>
+
+            <div class="editor-body">
+                <input type="hidden" id="evId">
+
+                <div class="editor-row">
+                    <div>
+                        <label for="evTitle">标题</label>
+                        <input type="text" id="evTitle" maxlength="80" placeholder="例如：给儿子打疫苗" required>
+                    </div>
+                    <div>
+                        <label for="evType">类型</label>
+                        <select id="evType"></select>
+                    </div>
+                </div>
+
+                <div class="cal-dialog-grid">
+                    <div>
+                        <label for="evDate">日期</label>
+                        <input type="date" id="evDate" required>
+                    </div>
+                    <div>
+                        <label for="evRemind">提醒</label>
+                        <select id="evRemind"></select>
+                    </div>
+                </div>
+
+                <div class="cal-dialog-time-row" id="evTimeRow">
+                    <div>
+                        <label for="evStart">开始时间</label>
+                        <input type="time" id="evStart">
+                    </div>
+                    <div>
+                        <label for="evEnd">结束时间</label>
+                        <input type="time" id="evEnd">
+                    </div>
+                </div>
+
+                <label class="switch-row cal-event-switch" for="evAllDay">
+                    <input type="checkbox" role="switch" id="evAllDay">
+                    <span>全天日程</span>
+                </label>
+
+                <label for="evDetail">备注</label>
+                <textarea id="evDetail" rows="3" maxlength="1000" placeholder="可留空"></textarea>
+                <div class="field-hint">
+                    <span>全天日程按当天 09:00 计算提醒；页面关闭后不会提醒，可导出 .ics 到系统日历。</span>
+                </div>
+                <p id="evFormMsg" class="cal-form-msg" role="alert"></p>
+            </div>
+
+            <footer class="editor-foot">
+                <span class="editor-hint">Ctrl / ⌘ + Enter 保存</span>
+                <button type="button" id="evCancelBtn" class="outline">取消</button>
+                <button type="submit" id="evSaveBtn">保存日程</button>
+            </footer>
+        </form>
+    </dialog>
+
     <footer>
         <small>© 2026 bxd.info · Admin</small>
     </footer>
@@ -320,8 +432,10 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Supabase JS SDK（本地自托管，见 assets/vendor） -->
-    <script src="assets/vendor/supabase.js?v=20261225-12"></script>
-    <script src="assets/vendor/quill.js?v=20261225-12"></script>
+    <script src="assets/vendor/supabase.js?v=20261225-13"></script>
+    <script src="assets/vendor/quill.js?v=20261225-13"></script>
+    <script src="js/calendar-common.js?v=20261225-13"></script>
+    <script src="js/admin-calendar-panel.js?v=20261225-13"></script>
     <script>
     // ===== Supabase 连接参数（publishable 公钥，配合 RLS 使用） =====
     var SUPABASE_URL = 'https://ugvszzraxmsiehoyaeaj.supabase.co';
@@ -341,6 +455,16 @@
 
     var authArea = document.getElementById('authArea');
     var adminPanel = document.getElementById('adminPanel');
+    var tabBtnNotes = document.getElementById('tabBtnNotes');
+    var tabBtnCalendar = document.getElementById('tabBtnCalendar');
+    var tabPanelNotes = document.getElementById('tabPanelNotes');
+    var tabPanelCalendar = document.getElementById('tabPanelCalendar');
+    var notesActions = document.getElementById('notesActions');
+    var calendarActions = document.getElementById('calendarActions');
+    var tabDescNotes = document.getElementById('tabDescNotes');
+    var tabDescCalendar = document.getElementById('tabDescCalendar');
+    var currentAdminTab = 'notes';
+    var notesNeedsRefresh = false;
     var loginForm = document.getElementById('loginForm');
     var loginBtn = document.getElementById('loginBtn');
     var noteForm = document.getElementById('noteForm');
@@ -1238,9 +1362,55 @@
     }
 
     // ===== 登录状态 =====
-    async function showAdmin() {
+    function getInitialAdminTab() {
+        var params = new URLSearchParams(location.search);
+        var tab = params.get('tab');
+        if (tab === 'calendar' || tab === 'notes') return tab;
+        if (params.get('new') === '1' || params.get('id') || params.get('date')) return 'calendar';
+        return 'notes';
+    }
+
+    function setAdminTab(name) {
+        var tab = name === 'calendar' ? 'calendar' : 'notes';
+        var isCal = tab === 'calendar';
+        currentAdminTab = tab;
+        if (tabBtnNotes) {
+            tabBtnNotes.classList.toggle('is-active', !isCal);
+            tabBtnNotes.setAttribute('aria-selected', isCal ? 'false' : 'true');
+        }
+        if (tabBtnCalendar) {
+            tabBtnCalendar.classList.toggle('is-active', isCal);
+            tabBtnCalendar.setAttribute('aria-selected', isCal ? 'true' : 'false');
+        }
+        if (tabPanelNotes) tabPanelNotes.hidden = isCal;
+        if (tabPanelCalendar) tabPanelCalendar.hidden = !isCal;
+        if (notesActions) notesActions.hidden = isCal;
+        if (calendarActions) calendarActions.hidden = !isCal;
+        if (tabDescNotes) tabDescNotes.hidden = isCal;
+        if (tabDescCalendar) tabDescCalendar.hidden = !isCal;
+        document.title = (isCal ? '日程管理' : '笔记管理') + ' · bxd.info';
+        try {
+            var u = new URL(location.href);
+            if (isCal) u.searchParams.set('tab', 'calendar');
+            else u.searchParams.delete('tab');
+            history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+        } catch (e) {}
+        if (isCal) {
+            if (window.BxdAdminCalendar) window.BxdAdminCalendar.activate();
+        } else {
+            if (window.BxdAdminCalendar) window.BxdAdminCalendar.deactivate();
+            if (notesNeedsRefresh) {
+                notesNeedsRefresh = false;
+                loadAdminNotes();
+            }
+        }
+    }
+
+    async function showAdmin(user) {
         authArea.style.display = 'none';
         adminPanel.style.display = 'block';
+        if (window.BxdAdminCalendar) window.BxdAdminCalendar.show(user, supabase);
+        setAdminTab(getInitialAdminTab());
         renderBackupHint();
         await loadAdminNotes();
         if (!draftRestored) {
@@ -1251,14 +1421,16 @@
 
     function showLogin() {
         closeEditor();
+        if (window.BxdAdminCalendar) window.BxdAdminCalendar.hide();
         adminPanel.style.display = 'none';
         authArea.style.display = 'block';
+        notesNeedsRefresh = false;
         resetForm();
     }
 
     async function checkSession() {
         var { data } = await supabase.auth.getUser();
-        if (data && data.user) showAdmin();
+        if (data && data.user) showAdmin(data.user);
         else showLogin();
     }
 
@@ -1268,7 +1440,7 @@
         var password = document.getElementById('loginPwd').value;
         loginBtn.disabled = true;
         loginBtn.textContent = '登录中…';
-        var { error } = await supabase.auth.signInWithPassword({ email: email, password: password });
+        var { data, error } = await supabase.auth.signInWithPassword({ email: email, password: password });
         loginBtn.disabled = false;
         loginBtn.textContent = '登录';
         if (error) {
@@ -1276,7 +1448,7 @@
             return;
         }
         toast('登录成功', 'ok');
-        showAdmin();
+        showAdmin(data && data.user);
     });
 
     logoutBtn.addEventListener('click', async function () {
@@ -2427,9 +2599,22 @@
     });
 
 
+    // ===== 管理标签：笔记 / 日程 =====
+    if (tabBtnNotes) tabBtnNotes.addEventListener('click', function () { setAdminTab('notes'); });
+    if (tabBtnCalendar) tabBtnCalendar.addEventListener('click', function () { setAdminTab('calendar'); });
+
+    // 日程增删改或同步日程笔记后，切回笔记标签时重新拉取列表
+    window.addEventListener('bxd:calendar-changed', function () {
+        notesNeedsRefresh = true;
+        if (currentAdminTab === 'notes' && adminPanel.style.display !== 'none') {
+            notesNeedsRefresh = false;
+            loadAdminNotes();
+        }
+    });
+
     // 登录状态变化时同步界面
     supabase.auth.onAuthStateChange(function (_event, session) {
-        if (session && session.user) showAdmin();
+        if (session && session.user) showAdmin(session.user);
         else showLogin();
     });
 
@@ -2438,7 +2623,7 @@
     baseline = snapshot();
     checkSession();
     </script>
-    <script src="/js/site-search.js?v=20261225-12" defer></script>
-    <script src="/js/pwa.js?v=20261225-12" defer></script>
+    <script src="/js/site-search.js?v=20261225-13" defer></script>
+    <script src="/js/pwa.js?v=20261225-13" defer></script>
 </body>
 </html>

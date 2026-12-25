@@ -1793,6 +1793,96 @@ article .note-body {
   background: transparent;
   color: var(--pico-primary);
 }
+/* 后台：笔记 / 日程标签切换 */
+.admin-head.admin-head--tabs {
+  align-items: flex-start;
+}
+.admin-head .admin-head-tabs {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.admin-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+  flex-wrap: wrap;
+}
+.admin-tab {
+  display: inline-block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 0 0.42rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pico-muted-color);
+  font-size: 1.28rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+.admin-tab:hover {
+  color: inherit;
+  background: transparent;
+}
+.admin-tab.is-active {
+  color: inherit;
+  border-bottom-color: var(--pico-primary);
+}
+.admin-tab:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 3px;
+}
+.admin-head .admin-tab-desc {
+  margin: 0.45rem 0 0;
+  font-size: 0.84rem;
+  color: var(--pico-muted-color);
+}
+.admin-head .admin-head-tools {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* 两个操作组都用 display:contents 参与外层 flex 排布，避免登出被单独挤到下一行 */
+.admin-head .admin-head-tools .admin-actions,
+.admin-head .admin-head-tools .admin-logout-actions {
+  display: contents;
+}
+.admin-head .admin-head-tools .admin-actions[hidden],
+.admin-head .admin-tab-desc[hidden],
+.admin-tab-panel[hidden] {
+  display: none !important;
+}
+.admin-head .admin-actions .admin-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.3rem;
+  margin: 0;
+  padding: 0 0.95rem;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pico-muted-color);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.admin-head .admin-actions .admin-link-btn:hover,
+.admin-head .admin-actions .admin-link-btn:focus {
+  border-color: var(--pico-primary);
+  color: var(--pico-primary);
+  text-decoration: none;
+}
 /* 工具条：搜索 + 筛选 */
 .admin-bar {
   display: flex;

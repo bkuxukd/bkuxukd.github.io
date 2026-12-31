@@ -6,7 +6,8 @@
 -- 安全说明：
 --   1) 所有日程均为私密事件，没有公开读取策略；
 --   2) 仅 authenticated 且 auth.uid() = user_id 可读写；
---   3) anon / public 不授予任何表权限；
+--   3) anon / public 不授予任何表权限；service_role 仅授予表级读写权限，
+--      供本机服务用 Secret key 直写云端（仍绕过 RLS，密钥只存 local/.env）；
 --   4) 建议在 Authentication → Settings 关闭公开注册（Allow new users to sign up），
 --      只保留你自己的管理员账号。
 -- ============================================================
@@ -102,6 +103,11 @@ create policy "calendar_events_delete_own"
 revoke all on table public.calendar_events from public;
 revoke all on table public.calendar_events from anon;
 grant select, insert, update, delete on table public.calendar_events to authenticated;
+
+-- 本机 bxd.info 本地服务用 service_role（sb_secret_... / service_role JWT）直写云端
+-- service_role 绕过 RLS，但 PostgreSQL 仍要求表级授权
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.calendar_events to service_role;
 
 commit;
 
